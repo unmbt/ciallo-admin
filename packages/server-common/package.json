@@ -1,0 +1,9 @@
+{
+  "name": "@server/common",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "test": "moon test -p unmbt/ciallo-admin-common --target native --deny-warn",
+    "test:js": "moon test -p unmbt/ciallo-admin-common --target js --deny-warn"
+  }
+}

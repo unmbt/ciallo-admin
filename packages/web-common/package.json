@@ -1,0 +1,32 @@
+{
+  "name": "@web/common",
+  "type": "module",
+  "version": "0.1.0",
+  "private": true,
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "default": "./src/index.ts"
+    },
+    "./utils": {
+      "types": "./src/utils/format.ts",
+      "default": "./src/utils/format.ts"
+    },
+    "./hooks": {
+      "types": "./src/hooks/usePermission.ts",
+      "default": "./src/hooks/usePermission.ts"
+    }
+  },
+  "main": "./src/index.ts",
+  "types": "./src/index.ts",
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@ciallo-admin/api-client": "workspace:*",
+    "vue": "catalog:build"
+  },
+  "devDependencies": {
+    "typescript": "catalog:dev"
+  }
+}

@@ -1,0 +1,15 @@
+import {
+  "moonbitlang/core/async",
+  "moonbitlang/core/string",
+  "unmbt/ciallo-js" @ciallo_js,
+  "unmbt/ciallo-job-server" @job_server,
+}
+
+supported_targets = "-all+js"
+
+pkgtype(kind: "executable")
+
+options(
+  "allow-experimental-packages": [ "moonbitlang/core/async" ],
+  link: { "js": { "format": "esm" } },
+)

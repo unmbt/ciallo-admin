@@ -1,0 +1,23 @@
+packages:
+  - "apps/*"
+  - "packages/*"
+
+allowBuilds:
+  esbuild: true
+
+catalogs:
+  build:
+    "@vueuse/core": ^13.0.0
+    naive-ui: ^2.41.0
+    pinia: ^3.0.1
+    vant: ^4.9.18
+    vue: ^3.5.13
+    vue-router: ^4.5.0
+  dev:
+    "@types/node": ^22.14.0
+    "@vitejs/plugin-vue": ^5.2.3
+    "@vue/tsconfig": ^0.7.0
+    typescript: ^5.8.2
+    unocss: ^66.1.0
+    vite: ^6.2.6
+    vue-tsc: ^2.2.8

@@ -1,0 +1,12 @@
+{
+  "name": "@server/admin",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "moon run cmd/native --target native",
+    "dev:js": "moon run cmd/node --target js",
+    "build": "moon build cmd/native --target native --release --deny-warn",
+    "build:js": "moon build cmd/node --target js --release --deny-warn",
+    "test": "moon test -p unmbt/ciallo-admin-server --target native --deny-warn"
+  }
+}

@@ -1,0 +1,49 @@
+{
+  "cialloRoot": "../ciallo",
+  "gen": {
+    "schemas": [
+      {
+        "input": "packages/server-common/dto.mbt",
+        "output": "packages/server-common/dto.schema.gen.mbt"
+      }
+    ]
+  },
+  "apps": {
+    "admin-server": {
+      "gen": {
+        "openapiTestPkg": "apps/admin-server",
+        "openapiTestTarget": "native",
+        "eden": [
+          {
+            "from": "apps/admin-server/openapi.json",
+            "out": "packages/api-client/src/generated/admin.client.ts",
+            "target": "ts",
+            "withRuntime": true
+          }
+        ]
+      },
+      "build": {
+        "native": {
+          "pkg": "apps/admin-server/cmd/native",
+          "skipFrontend": true
+        },
+        "js": {
+          "pkg": "apps/admin-server/cmd/node",
+          "skipFrontend": true
+        }
+      }
+    },
+    "job-server": {
+      "build": {
+        "native": {
+          "pkg": "apps/job-server/cmd/native",
+          "skipFrontend": true
+        },
+        "js": {
+          "pkg": "apps/job-server/cmd/node",
+          "skipFrontend": true
+        }
+      }
+    }
+  }
+}

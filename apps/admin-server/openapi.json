@@ -1,0 +1,424 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Ciallo Admin Server API",
+    "version": "0.1.0",
+    "description": "Enterprise fullstack admin API built with unmbt/ciallo (REST + RFC 9457 ProblemDetails + camelCase Eden TS)"
+  },
+  "paths": {
+    "/healthz": {
+      "get": {
+        "operationId": "get_healthz",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        },
+        "x-ciallo-eden": {
+          "operationId": "get_healthz",
+          "method": "GET",
+          "path": "/healthz"
+        }
+      }
+    },
+    "/readyz": {
+      "get": {
+        "operationId": "get_readyz",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        },
+        "x-ciallo-eden": {
+          "operationId": "get_readyz",
+          "method": "GET",
+          "path": "/readyz"
+        }
+      }
+    },
+    "/metrics": {
+      "get": {
+        "operationId": "get_metrics",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        },
+        "x-ciallo-eden": {
+          "operationId": "get_metrics",
+          "method": "GET",
+          "path": "/metrics"
+        }
+      }
+    },
+    "/api/v1/system/info": {
+      "get": {
+        "operationId": "system_info_get",
+        "summary": "Get backend runtime and database dialect metadata",
+        "tags": [
+          "system-info"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SystemInfoResp"
+                }
+              }
+            }
+          }
+        },
+        "x-ciallo-eden": {
+          "operationId": "system_info_get",
+          "method": "GET",
+          "path": "/api/v1/system/info"
+        }
+      }
+    },
+    "/api/v1/system/users": {
+      "get": {
+        "operationId": "system_user_page",
+        "summary": "List system users with camelCase pagination",
+        "tags": [
+          "system-user"
+        ],
+        "parameters": [
+          {
+            "name": "pageNum",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2147483647,
+              "description": "Current page number (1-based)",
+              "format": "int32"
+            },
+            "description": "Current page number (1-based)"
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "description": "Page size (1..200)",
+              "format": "int32"
+            },
+            "description": "Page size (1..200)"
+          },
+          {
+            "name": "keyword",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Optional search keyword"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageResult__UserItem"
+                }
+              }
+            }
+          }
+        },
+        "x-ciallo-eden": {
+          "operationId": "system_user_page",
+          "method": "GET",
+          "path": "/api/v1/system/users"
+        }
+      },
+      "post": {
+        "operationId": "system_user_create",
+        "summary": "Create a new system user",
+        "tags": [
+          "system-user"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateUserReq"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserItem"
+                }
+              }
+            }
+          }
+        },
+        "x-ciallo-eden": {
+          "operationId": "system_user_create",
+          "method": "POST",
+          "path": "/api/v1/system/users"
+        }
+      }
+    },
+    "/api/v1/system/users/{id}": {
+      "delete": {
+        "operationId": "system_user_delete",
+        "summary": "Soft-delete a system user (deleted = id)",
+        "tags": [
+          "system-user"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "x-ciallo-eden": {
+          "operationId": "system_user_delete",
+          "method": "DELETE",
+          "path": "/api/v1/system/users/:id"
+        }
+      }
+    },
+    "/api/v1/system/dicts": {
+      "get": {
+        "operationId": "system_dict_list",
+        "summary": "List system dictionary items",
+        "tags": [
+          "system-dict"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/DictItem"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "x-ciallo-eden": {
+          "operationId": "system_dict_list",
+          "method": "GET",
+          "path": "/api/v1/system/dicts"
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "SystemInfoResp": {
+        "type": "object",
+        "properties": {
+          "appName": {
+            "type": "string"
+          },
+          "runtimeTarget": {
+            "type": "string"
+          },
+          "dbDialect": {
+            "type": "string"
+          },
+          "serverTimeMs": {
+            "type": "string",
+            "format": "int64",
+            "pattern": "^-?[0-9]+$"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "appName",
+          "runtimeTarget",
+          "dbDialect",
+          "serverTimeMs"
+        ],
+        "x-ciallo-schema-id": "SystemInfoResp",
+        "description": "Backend runtime & database metadata response"
+      },
+      "UserItem": {
+        "type": "object",
+        "properties": {
+          "userId": {
+            "type": "string",
+            "format": "int64",
+            "pattern": "^-?[0-9]+$"
+          },
+          "userName": {
+            "type": "string"
+          },
+          "nickName": {
+            "type": "string"
+          },
+          "deptId": {
+            "type": "string",
+            "format": "int64",
+            "pattern": "^-?[0-9]+$"
+          },
+          "status": {
+            "type": "integer",
+            "minimum": -2147483648,
+            "maximum": 2147483647,
+            "format": "int32"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "int64",
+            "pattern": "^-?[0-9]+$"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "userId",
+          "userName",
+          "nickName",
+          "status",
+          "createdAt"
+        ],
+        "x-ciallo-schema-id": "UserItem",
+        "description": "System user view item (sensitive `password_hash` automatically stripped by Track 2 normalization)"
+      },
+      "PageResult__UserItem": {
+        "type": "object",
+        "properties": {
+          "pageNum": {
+            "type": "integer",
+            "minimum": -2147483648,
+            "maximum": 2147483647,
+            "format": "int32"
+          },
+          "pageSize": {
+            "type": "integer",
+            "minimum": -2147483648,
+            "maximum": 2147483647,
+            "format": "int32"
+          },
+          "totalCount": {
+            "type": "string",
+            "format": "int64",
+            "pattern": "^-?[0-9]+$"
+          },
+          "records": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UserItem"
+            }
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "pageNum",
+          "pageSize",
+          "totalCount",
+          "records"
+        ],
+        "x-ciallo-schema-id": "PageResult__UserItem",
+        "description": "Generic paginated response envelope"
+      },
+      "CreateUserReq": {
+        "type": "object",
+        "properties": {
+          "userName": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 64
+          },
+          "nickName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "deptId": {
+            "type": "string",
+            "format": "int64",
+            "pattern": "^-?[0-9]+$"
+          },
+          "password": {
+            "type": "string",
+            "minLength": 6,
+            "maxLength": 128
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "userName",
+          "nickName",
+          "password"
+        ],
+        "x-ciallo-schema-id": "CreateUserReq",
+        "description": "Create system user request"
+      },
+      "DictItem": {
+        "type": "object",
+        "properties": {
+          "dictCode": {
+            "type": "string"
+          },
+          "dictLabel": {
+            "type": "string"
+          },
+          "dictValue": {
+            "type": "string"
+          },
+          "sortOrder": {
+            "type": "integer",
+            "minimum": -2147483648,
+            "maximum": 2147483647,
+            "format": "int32"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "dictCode",
+          "dictLabel",
+          "dictValue",
+          "sortOrder"
+        ],
+        "x-ciallo-schema-id": "DictItem",
+        "description": "Dictionary entry item"
+      }
+    }
+  }
+}

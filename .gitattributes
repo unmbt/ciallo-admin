@@ -1,0 +1,11 @@
+* text=auto eol=lf
+*.mbt text eol=lf
+*.mbti text eol=lf
+*.mod text eol=lf
+*.pkg text eol=lf
+*.work text eol=lf
+*.ts text eol=lf
+*.vue text eol=lf
+*.json text eol=lf
+*.sql text eol=lf
+*.md text eol=lf

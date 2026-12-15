@@ -1,0 +1,24 @@
+import {
+  "unmbt/ciallo/runtime",
+  "unmbt/ciallo/schema",
+  "unmbt/ciallo-data/codec",
+  "unmbt/ciallo-orm/dialect",
+  "unmbt/ciallo-orm/driver",
+  "unmbt/ciallo-orm/query" @orm_query,
+  "unmbt/ciallo-driver-mysql" @driver_mysql,
+  "unmbt/ciallo-driver-sqlite" @driver_sqlite,
+}
+
+import {
+  "moonbitlang/core/async",
+  "moonbitlang/core/json",
+  "unmbt/ciallo-admin-common" @common,
+  "unmbt/ciallo-orm/ast" @orm_ast,
+  "unmbt/ciallo-orm/schema" @orm_schema,
+} for "test"
+
+supported_targets = "-all+native+js"
+
+options(
+  "allow-experimental-packages": [ "moonbitlang/core/async" ],
+)

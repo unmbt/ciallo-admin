@@ -1,0 +1,29 @@
+{
+  "name": "@admin/h5",
+  "type": "module",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "vite --port 5174",
+    "build": "vite build",
+    "preview": "vite preview --port 4174",
+    "typecheck": "vue-tsc --noEmit"
+  },
+  "dependencies": {
+    "@ciallo-admin/api-client": "workspace:*",
+    "@web/common": "workspace:*",
+    "pinia": "catalog:build",
+    "vant": "catalog:build",
+    "vue": "catalog:build",
+    "vue-router": "catalog:build"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:dev",
+    "@vitejs/plugin-vue": "catalog:dev",
+    "@vue/tsconfig": "catalog:dev",
+    "typescript": "catalog:dev",
+    "unocss": "catalog:dev",
+    "vite": "catalog:dev",
+    "vue-tsc": "catalog:dev"
+  }
+}
