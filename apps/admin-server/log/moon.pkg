@@ -1,0 +1,27 @@
+import {
+  "moonbitlang/core/encoding/utf8",
+  "moonbitlang/core/json",
+  "moonbitlang/core/string",
+  "unmbt/webstd/http",
+  "unmbt/ciallo",
+  "unmbt/ciallo/core" @ciallo_core,
+  "unmbt/ciallo-data/codec",
+  "unmbt/ciallo-orm/dialect",
+  "unmbt/ciallo-orm/query" @orm_query,
+  "unmbt/ciallo-orm/schema" @orm_schema,
+  "unmbt/ciallo-security" @security,
+  "unmbt/ciallo-admin-common" @common,
+}
+
+import {
+  "moonbitlang/core/async",
+  "unmbt/ciallo-orm/plugin" @orm_plugin,
+  "unmbt/ciallo-testing" @testing,
+  "unmbt/ciallo-admin-server/log" @log_center,
+} for "test"
+
+supported_targets = "-all+native+js"
+
+options(
+  "allow-experimental-packages": [ "moonbitlang/core/async" ],
+)

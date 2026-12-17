@@ -14,198 +14,590 @@ pub fn admin_api_info() -> @ciallo.OpenApiInfo {
 }
 
 ///|
-fn escape_like_literal(raw : StringView) -> String {
-  let sb = StringBuilder(capacity=raw.length() + 4)
-  for ch in raw {
-    if ch == '\\' || ch == '%' || ch == '_' {
-      sb.write_char('\\')
-    }
-    sb.write_char(ch)
-  }
-  sb.to_string()
+/// Runtime configuration for `apps/admin-server`, loaded via `@config.ConfigLoader`
+/// supporting `.env` defaults overridden by process environment variables.
+#derive(Debug, Eq)
+pub(all) struct AdminServerConfig {
+  host : String
+  port : Int32
+  db_url : String
+  redis_url : String?
+  aead_master_key : String
+  aead_key_id : String
+  storage_local_root : String
+  job_server_url : String?
+  job_server_token : String?
+  cors_allowed_origins : Array[String]
+  cors_allow_localhost_any_port : Bool
+  max_concurrent_requests : Int32
+  admin_init_password : String
+  session_ttl_secs : Int32
+  safe_auth_ttl_secs : Int32
+  application_name : String
 }
 
 ///|
-fn hash_password_argon2id(
-  password : String,
-  salt : Bytes,
-) -> String raise @ciallo.HttpError {
-  let hasher = @security.Argon2idHasher::Argon2idHasher()
-  hasher.hash_password(password, salt=salt[:]) catch {
-    _ => raise @ciallo.HttpError::internal("failed to hash password")
+pub fn default_cors_origins() -> Array[String] {
+  [
+    "http://localhost:5173", "http://localhost:5174", "http://127.0.0.1:5173", "http://127.0.0.1:5174",
+  ]
+}
+
+///|
+pub fn AdminServerConfig::AdminServerConfig(
+  host~ : String = "127.0.0.1",
+  port~ : Int32 = 8080,
+  db_url~ : String = ":memory:",
+  redis_url? : String,
+  aead_master_key~ : String = "ciallo-admin-dev-aead-master-key-change-me",
+  aead_key_id~ : String = "k1",
+  storage_local_root~ : String = "./data/uploads",
+  job_server_url? : String,
+  job_server_token? : String,
+  cors_allowed_origins~ : Array[String] = default_cors_origins(),
+  cors_allow_localhost_any_port~ : Bool = true,
+  max_concurrent_requests~ : Int32 = 256,
+  admin_init_password~ : String = "admin123",
+  session_ttl_secs~ : Int32 = 7200,
+  safe_auth_ttl_secs~ : Int32 = 300,
+  application_name~ : String = "ciallo-admin-server",
+) -> AdminServerConfig {
+  {
+    host,
+    port: if port > 0 {
+      port
+    } else {
+      8080
+    },
+    db_url,
+    redis_url,
+    aead_master_key: if aead_master_key.trim().is_empty() {
+      "ciallo-admin-dev-aead-master-key-change-me"
+    } else {
+      aead_master_key.trim().to_owned()
+    },
+    aead_key_id: if aead_key_id.trim().is_empty() {
+      "k1"
+    } else {
+      aead_key_id.trim().to_owned()
+    },
+    storage_local_root: if storage_local_root.trim().is_empty() {
+      "./data/uploads"
+    } else {
+      storage_local_root.trim().to_owned()
+    },
+    job_server_url,
+    job_server_token,
+    cors_allowed_origins,
+    cors_allow_localhost_any_port,
+    max_concurrent_requests: if max_concurrent_requests > 0 {
+      max_concurrent_requests
+    } else {
+      256
+    },
+    admin_init_password: if admin_init_password.is_empty() {
+      "admin123"
+    } else {
+      admin_init_password
+    },
+    session_ttl_secs: if session_ttl_secs > 0 {
+      session_ttl_secs
+    } else {
+      7200
+    },
+    safe_auth_ttl_secs: if safe_auth_ttl_secs > 0 {
+      safe_auth_ttl_secs
+    } else {
+      300
+    },
+    application_name: if application_name.trim().is_empty() {
+      "ciallo-admin-server"
+    } else {
+      application_name.trim().to_owned()
+    },
   }
 }
 
 ///|
-/// Initializes core starter tables (`sys_user`, `sys_dict`) for MySQL 5.7/8.0 or SQLite.
-pub async fn init_admin_schema(
-  db : @orm_query.Db,
-) -> Unit raise @codec.DataError {
-  match db.dialect() {
-    @dialect.DialectKind::MySql => {
-      ignore(
-        @orm_query.raw_exec(
-          db, "CREATE TABLE IF NOT EXISTS `sys_user` (`id` BIGINT AUTO_INCREMENT PRIMARY KEY, `user_name` VARCHAR(64) NOT NULL, `nick_name` VARCHAR(64) NOT NULL, `dept_id` BIGINT NULL, `status` INT NOT NULL DEFAULT 1, `password_hash` VARCHAR(255) NOT NULL, `deleted` BIGINT NOT NULL DEFAULT 0, `created_at` BIGINT NOT NULL DEFAULT 0, `updated_at` BIGINT NOT NULL DEFAULT 0, `created_by` VARCHAR(64) NULL, `updated_by` VARCHAR(64) NULL, UNIQUE KEY `uk_sys_user_name_deleted` (`user_name`, `deleted`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;",
-        ),
-      )
-      ignore(
-        @orm_query.raw_exec(
-          db, "CREATE TABLE IF NOT EXISTS `sys_dict` (`id` BIGINT AUTO_INCREMENT PRIMARY KEY, `dict_code` VARCHAR(64) NOT NULL, `dict_label` VARCHAR(64) NOT NULL, `dict_value` VARCHAR(64) NOT NULL, `sort_order` INT NOT NULL DEFAULT 0, `created_at` BIGINT NOT NULL DEFAULT 0, `updated_at` BIGINT NOT NULL DEFAULT 0, `created_by` VARCHAR(64) NULL, `updated_by` VARCHAR(64) NULL, UNIQUE KEY `uk_sys_dict_code_value` (`dict_code`, `dict_value`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;",
-        ),
-      )
+fn cfg_string(
+  obj : Map[String, Json],
+  key : String,
+  fallback : String,
+) -> String {
+  match obj.get(key) {
+    Some(String(s)) => {
+      let t = s.trim().to_owned()
+      if t.is_empty() {
+        fallback
+      } else {
+        t
+      }
     }
-    _ => {
-      ignore(
-        @orm_query.raw_exec(
-          db, "CREATE TABLE IF NOT EXISTS sys_user (id INTEGER PRIMARY KEY AUTOINCREMENT, user_name TEXT NOT NULL, nick_name TEXT NOT NULL, dept_id INTEGER, status INTEGER NOT NULL DEFAULT 1, password_hash TEXT NOT NULL, deleted INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL DEFAULT 0, updated_at INTEGER NOT NULL DEFAULT 0, created_by TEXT, updated_by TEXT, UNIQUE(user_name, deleted));",
-        ),
-      )
-      ignore(
-        @orm_query.raw_exec(
-          db, "CREATE TABLE IF NOT EXISTS sys_dict (id INTEGER PRIMARY KEY AUTOINCREMENT, dict_code TEXT NOT NULL, dict_label TEXT NOT NULL, dict_value TEXT NOT NULL, sort_order INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL DEFAULT 0, updated_at INTEGER NOT NULL DEFAULT 0, created_by TEXT, updated_by TEXT, UNIQUE(dict_code, dict_value));",
-        ),
-      )
+    Some(Number(n, ..)) => n.to_int().to_string()
+    _ => fallback
+  }
+}
+
+///|
+fn cfg_opt_string(obj : Map[String, Json], key : String) -> String? {
+  match obj.get(key) {
+    Some(String(s)) => {
+      let t = s.trim().to_owned()
+      if t.is_empty() {
+        None
+      } else {
+        Some(t)
+      }
+    }
+    _ => None
+  }
+}
+
+///|
+fn cfg_int32(obj : Map[String, Json], key : String, fallback : Int32) -> Int32 {
+  match obj.get(key) {
+    Some(Number(n, ..)) => n.to_int()
+    Some(String(s)) => @string.parse_int(s.trim()) catch { _ => fallback }
+    _ => fallback
+  }
+}
+
+///|
+fn cfg_bool(obj : Map[String, Json], key : String, fallback : Bool) -> Bool {
+  match obj.get(key) {
+    Some(True) => true
+    Some(False) => false
+    Some(String(s)) => {
+      let low = s.trim().to_owned().to_lower()
+      if low == "true" || low == "1" || low == "yes" {
+        true
+      } else if low == "false" || low == "0" || low == "no" {
+        false
+      } else {
+        fallback
+      }
+    }
+    _ => fallback
+  }
+}
+
+///|
+fn parse_csv_list(raw : String) -> Array[String] {
+  let out : Array[String] = []
+  for part in raw.split(",") {
+    let trimmed = part.trim().to_owned()
+    if !trimmed.is_empty() {
+      out.push(trimmed)
     }
   }
-  // Atomic multi-replica idempotent seeding using ON CONFLICT DO NOTHING / INSERT IGNORE
-  let seed_id_gen = @id.UuidV7Generator::UuidV7Generator(now_ms=() => 0L)
-  let seed_salt = seed_id_gen.next().as_bytes()
-  let hasher = @security.Argon2idHasher::Argon2idHasher()
-  let seed_hash = hasher.hash_password("admin-init-locked", salt=seed_salt[:]) catch {
-    _ => "$argon2id$locked"
+  out
+}
+
+///|
+/// Loads `AdminServerConfig` using `@config.ConfigLoader` (`.env` defaults overridden
+/// by process environment variables).
+pub fn load_admin_config(
+  env_vars : Map[String, String],
+  dotenv_content? : String,
+) -> AdminServerConfig {
+  let mut loader = @config.ConfigLoader::ConfigLoader()
+  match dotenv_content {
+    Some(raw) if !raw.trim().is_empty() =>
+      loader = loader.with_dotenv(raw) catch { _ => loader }
+    _ => ()
   }
-  let seeded_db = db.with_context(
-    @orm_query.QueryContext::QueryContext(actor_id="system-seed"),
-  )
-  let do_nothing = @orm_ast.OnConflict::OnConflict(
-    target_columns=[],
-    action=@orm_ast.ConflictAction::DoNothing,
-  )
-  ignore(
-    seeded_db.insert(
-      @orm_ast.InsertAst::InsertAst(
-        table="sys_user",
-        columns=["user_name", "nick_name", "dept_id", "status", "password_hash"],
-        values=[
-          [
-            @orm_schema.SqlValue::Text("admin"),
-            @orm_schema.SqlValue::Text("Super Admin"),
-            @orm_schema.SqlValue::Int64(1L),
-            @orm_schema.SqlValue::Int32(1),
-            @orm_schema.SqlValue::Text(seed_hash),
-          ],
-        ],
-        on_conflict=do_nothing,
-      ),
+  loader = loader.with_env_vars(env_vars)
+  let merged = match loader.merged_raw() {
+    Object(m) => m
+    _ => Map([])
+  }
+  let cors_allowed_origins = match
+    cfg_opt_string(merged, "cors_allowed_origins") {
+    Some(raw) => {
+      let parsed = parse_csv_list(raw)
+      if parsed.is_empty() {
+        default_cors_origins()
+      } else {
+        parsed
+      }
+    }
+    None => default_cors_origins()
+  }
+  AdminServerConfig::AdminServerConfig(
+    host=cfg_string(merged, "host", "127.0.0.1"),
+    port=cfg_int32(merged, "port", 8080),
+    db_url=cfg_string(merged, "db_url", ":memory:"),
+    redis_url?=cfg_opt_string(merged, "redis_url"),
+    aead_master_key=cfg_string(
+      merged, "aead_master_key", "ciallo-admin-dev-aead-master-key-change-me",
+    ),
+    aead_key_id=cfg_string(merged, "aead_key_id", "k1"),
+    storage_local_root=cfg_string(
+      merged, "storage_local_root", "./data/uploads",
+    ),
+    job_server_url?=cfg_opt_string(merged, "job_server_url"),
+    job_server_token?=cfg_opt_string(merged, "job_server_token"),
+    cors_allowed_origins~,
+    cors_allow_localhost_any_port=cfg_bool(
+      merged, "cors_allow_localhost_any_port", true,
+    ),
+    max_concurrent_requests=cfg_int32(merged, "max_concurrent_requests", 256),
+    admin_init_password=cfg_string(merged, "admin_init_password", "admin123"),
+    session_ttl_secs=cfg_int32(merged, "session_ttl_secs", 7200),
+    safe_auth_ttl_secs=cfg_int32(merged, "safe_auth_ttl_secs", 300),
+    application_name=cfg_string(
+      merged, "application_name", "ciallo-admin-server",
     ),
   )
-  ignore(
-    seeded_db.insert(
-      @orm_ast.InsertAst::InsertAst(
-        table="sys_dict",
-        columns=["dict_code", "dict_label", "dict_value", "sort_order"],
-        values=[
-          [
-            @orm_schema.SqlValue::Text("sys_user_status"),
-            @orm_schema.SqlValue::Text("Normal"),
-            @orm_schema.SqlValue::Text("1"),
-            @orm_schema.SqlValue::Int32(1),
-          ],
-          [
-            @orm_schema.SqlValue::Text("sys_user_status"),
-            @orm_schema.SqlValue::Text("Disabled"),
-            @orm_schema.SqlValue::Text("0"),
-            @orm_schema.SqlValue::Int32(2),
-          ],
-        ],
-        on_conflict=do_nothing,
+}
+
+///|
+/// Builds an `@security.AeadKeyRing` from `AdminServerConfig` (deriving a 32-byte key
+/// via `@security.derive_session_key` so arbitrary-length env secrets work safely).
+pub fn build_aead_keyring(
+  config : AdminServerConfig,
+) -> @security.AeadKeyRing raise @ciallo.AppBuildError {
+  let raw_bytes = @utf8.encode(config.aead_master_key)
+  let secret = @security.derive_session_key(raw_bytes[:])
+  @security.AeadKeyRing::AeadKeyRing(
+    primary_key_id=config.aead_key_id,
+    primary_key=secret,
+  ) catch {
+    err =>
+      raise @ciallo.AppBuildError::InvalidGuardConfig(
+        reason="failed to build AEAD keyring: \{(err : Error).to_string()}",
+        loc=None,
+      )
+  }
+}
+
+///|
+/// Runs dialect-matched V1 migrations and idempotent starter seeds (31 tables,
+/// super-admin `admin`, 3 roles, 77 RBAC menus, starter dicts, `local-default`
+/// storage instance, and 3 starter jobs).
+pub async fn init_admin_database(
+  handle : @common.DatabaseHandle,
+  admin_init_password~ : String = "admin123",
+  clock~ : &@ciallo.Clock = @ciallo.SystemClock::SystemClock(),
+) -> @common.MigrateAndSeedReport {
+  @common.migrate_and_seed(handle, admin_init_password~, now_ms=clock.now_ms())
+}
+
+///|
+priv struct DbHealthCheck {
+  db : @orm_query.Db
+  clock : &@runtime.Clock
+}
+
+///|
+impl @runtime.HealthCheck for DbHealthCheck with fn check_name(_self) -> String {
+  "database"
+}
+
+///|
+impl @runtime.HealthCheck for DbHealthCheck with fn check(self) -> @runtime.HealthStatus {
+  let started = self.clock.now_micros()
+  let rows : Result[Array[@orm_schema.SqlRow], Error] = Ok(
+    @orm_query.raw_query(self.db, "SELECT 1 AS ok"),
+  ) catch {
+    err => Err(err)
+  }
+  let elapsed = self.clock.now_micros() - started
+  match rows {
+    Ok(_) =>
+      @runtime.HealthStatus::{
+        name: "database",
+        ok: true,
+        detail: Some(@common.dialect_label(self.db.dialect())),
+        elapsed_micros: elapsed,
+      }
+    Err(err) =>
+      @runtime.HealthStatus::{
+        name: "database",
+        ok: false,
+        detail: Some(err.to_string()),
+        elapsed_micros: elapsed,
+      }
+  }
+}
+
+///|
+priv struct RedisHealthCheck {
+  client : @redis_client.RedisClient
+  clock : &@runtime.Clock
+}
+
+///|
+impl @runtime.HealthCheck for RedisHealthCheck with fn check_name(_self) -> String {
+  "redis"
+}
+
+///|
+impl @runtime.HealthCheck for RedisHealthCheck with fn check(self) -> @runtime.HealthStatus {
+  let started = self.clock.now_micros()
+  let ping_res : Result[String, Error] = Ok(self.client.ping()) catch {
+    err => Err(err)
+  }
+  let elapsed = self.clock.now_micros() - started
+  match ping_res {
+    Ok(pong) =>
+      @runtime.HealthStatus::{
+        name: "redis",
+        ok: true,
+        detail: Some(pong),
+        elapsed_micros: elapsed,
+      }
+    Err(err) =>
+      @runtime.HealthStatus::{
+        name: "redis",
+        ok: false,
+        detail: Some(err.to_string()),
+        elapsed_micros: elapsed,
+      }
+  }
+}
+
+///|
+priv struct StorageSyncLifecycle {
+  storage : @file.StorageService
+  local_root : String
+}
+
+///|
+impl @runtime.Lifecycle for StorageSyncLifecycle with fn lifecycle_name(_self) -> String {
+  "ciallo-admin-storage-sync"
+}
+
+///|
+impl @runtime.Lifecycle for StorageSyncLifecycle with fn on_start(self) -> Unit {
+  self.storage.sync_from_db() catch {
+    _ => ()
+  }
+  if self.local_root != "./data/uploads" && !self.local_root.is_empty() {
+    let custom_local = @blob.FsBlobStore::FsBlobStore(
+      root_dir=self.local_root,
+      max_bytes=52_428_800L,
+    )
+    ignore(
+      self.storage.registry.register(
+        instance_id="local-default",
+        custom_local as &@blob.BlobStore,
+        is_default=self.storage.registry.default_instance_id() ==
+          Some("local-default"),
       ),
-    ),
-  )
-}
-
-///|
-fn row_to_user_item(
-  row : @orm_schema.SqlRow,
-) -> @common.UserItem raise @codec.DataError {
-  {
-    user_id: row.decode_by_name("id"),
-    user_name: row.decode_by_name("user_name"),
-    nick_name: row.decode_by_name("nick_name"),
-    dept_id: row.decode_by_name("dept_id"),
-    status: row.decode_by_name("status"),
-    created_at: row.decode_by_name("created_at"),
-    password_hash: row.decode_by_name("password_hash"),
+    )
   }
 }
 
 ///|
-fn row_to_dict_item(
-  row : @orm_schema.SqlRow,
-) -> @common.DictItem raise @codec.DataError {
-  {
-    dict_code: row.decode_by_name("dict_code"),
-    dict_label: row.decode_by_name("dict_label"),
-    dict_value: row.decode_by_name("dict_value"),
-    sort_order: row.decode_by_name("sort_order"),
-  }
+impl @runtime.Lifecycle for StorageSyncLifecycle with fn on_stop(_self) -> Unit {
+  ()
 }
 
 ///|
-fn resolve_actor_id(ctx : @ciallo.Context) -> String {
-  match ctx.get_state(@security.principal_key) {
-    Some(p) if !p.subject.is_empty() => p.subject
-    _ => "dev-admin"
-  }
+fn default_unavailable_http_client() -> &@runtime.HttpClient {
+  @runtime.MockHttpClient::MockHttpClient(fn(_req) raise @runtime.RuntimeError {
+    raise @runtime.RuntimeError::Unavailable(
+      "outbound HttpClient not configured in this build_admin_app instance",
+    )
+  })
+  as &@runtime.HttpClient
 }
 
 ///|
+/// Builds the complete `apps/admin-server` application with all 8 vertical slices,
+/// CORS, concurrency overload protection, stateful `TokenSessionBundle`, operation audit
+/// logging (`op_log_around_hook`), Actuator probes (`/healthz`, `/readyz`, `/metrics`),
+/// and OpenAPI 3.1 + Scalar docs (`/openapi.json`, `/docs`).
 pub fn build_admin_app(
   db~ : @orm_query.Db,
+  kv? : &@runtime.KvStore,
+  stores? : @common.RuntimeStoreHandle,
+  db_handle? : @common.DatabaseHandle,
+  http_client? : &@runtime.HttpClient,
+  config~ : AdminServerConfig = AdminServerConfig::AdminServerConfig(),
   runtime_target~ : String = "native",
   clock~ : &@ciallo.Clock = @ciallo.SystemClock::SystemClock(),
-  auth_secret? : Bytes,
+  storage_service? : @file.StorageService,
+  session_manager? : @security.TokenSessionManager,
+  keyring? : @security.AeadKeyRing,
+  manage_resource_lifecycles~ : Bool = false,
 ) -> @ciallo.App raise @ciallo.AppBuildError {
+  let effective_kv : &@runtime.KvStore = match kv {
+    Some(k) => k
+    None =>
+      match stores {
+        Some(s) => s.kv
+        None => @runtime.MemoryKv::MemoryKv(clock~) as &@runtime.KvStore
+      }
+  }
+  let effective_keyring = match keyring {
+    Some(kr) => kr
+    None => build_aead_keyring(config)
+  }
+  let ids = @common.IdFactory::IdFactory(now_ms=() => clock.now_ms()) catch {
+    err =>
+      raise @ciallo.AppBuildError::InvalidGuardConfig(
+        reason="failed to create IdFactory: \{(err : Error).to_string()}",
+        loc=None,
+      )
+  }
+  let sessions = match session_manager {
+    Some(s) => s
+    None =>
+      @security.TokenSessionManager::TokenSessionManager(
+        kv=effective_kv,
+        clock~,
+        key_prefix="ciallo-admin:sess:",
+        ttl_secs=config.session_ttl_secs,
+        sliding_ttl=true,
+      )
+  }
+  let storage = match storage_service {
+    Some(s) => s
+    None =>
+      @file.StorageService::StorageService(
+        db~,
+        ids~,
+        clock~,
+        keyring=effective_keyring,
+        http_client?,
+      )
+  }
+  let outbound_client : &@runtime.HttpClient = match http_client {
+    Some(c) => c
+    None => default_unavailable_http_client()
+  }
+
+  let auth_ctx = @auth.AuthContext::AuthContext(
+    db~,
+    sessions~,
+    ids~,
+    clock~,
+    safe_ttl_secs=config.safe_auth_ttl_secs,
+    session_ttl_secs=config.session_ttl_secs,
+  )
+  let file_ctx = @file.FileContext::FileContext(db~, ids~, clock~, storage~)
+  let sc_ctx = @service_center.ServiceCenterContext::ServiceCenterContext(
+    db~,
+    ids~,
+    clock~,
+    keyring=effective_keyring,
+    http_client=outbound_client,
+    require_auth=true,
+  )
+  let job_ctx = @job_admin.JobAdminContext::JobAdminContext(
+    db~,
+    ids~,
+    clock~,
+    http_client?,
+    job_server_url?=config.job_server_url,
+    internal_token?=config.job_server_token,
+    require_auth=true,
+  )
+
+  let limiter = @resilience.ConcurrencyLimiter::ConcurrencyLimiter(
+    max_concurrent=config.max_concurrent_requests,
+  )
+
+  let readiness_checks : Array[&@runtime.HealthCheck] = [
+    DbHealthCheck::{ db, clock, } as &@runtime.HealthCheck,
+  ]
+  match stores {
+    Some(s) =>
+      match s.redis_client {
+        Some(rc) =>
+          readiness_checks.push(
+            RedisHealthCheck::{ client: rc, clock, } as &@runtime.HealthCheck,
+          )
+        None => ()
+      }
+    None => ()
+  }
+
   let app = @ciallo.App::App(clock~)
     .provide(admin_db_key, db)
     .on_error(@orm_plugin.data_error_mapper)
-    .use_bundle(@actuator.ActuatorBundle::ActuatorBundle())
+    .on_error(@blob.blob_error_mapper)
+    .use_bundle(
+      @actuator.ActuatorBundle::ActuatorBundle(
+        options=@actuator.ActuatorOptions::ActuatorOptions(
+          extra_checks=readiness_checks,
+        ),
+      ),
+    )
+    .use_bundle(@auth.build_token_session_bundle(db~, sessions~))
+    .on_around(
+      scope=@ciallo.Scope::Global,
+      @resilience.concurrency_limit_guard(
+        limiter,
+        bypass=@resilience.default_concurrency_bypass,
+      ),
+    )
+    .on_around(
+      scope=@ciallo.Scope::Global,
+      @log_mod.op_log_around_hook(
+        db~,
+        id_factory=ids,
+        clock~,
+        options=@log_mod.OpLogHookOptions::OpLogHookOptions(
+          application_name=config.application_name,
+        ),
+      ),
+    )
 
   ignore(
     @security.mount_cors(
       app,
       options=@security.CorsOptions::CorsOptions(
-        allowed_origins=[
-          "http://localhost:5173", "http://localhost:5174", "http://127.0.0.1:5173",
-          "http://127.0.0.1:5174",
-        ],
+        allowed_origins=config.cors_allowed_origins,
         allowed_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-        allowed_headers=["Content-Type", "Authorization", "X-CSRF-Token"],
+        allowed_headers=[
+          "Content-Type", "Authorization", "satoken", "X-CSRF-Token", "X-Client-App",
+          "X-Page-Path", "X-Action-Code", "X-Operation-Id", "X-Proxy-Response-Mode",
+          "Range", "If-None-Match",
+        ],
+        exposed_headers=[
+          "X-Trace-Id", "Content-Disposition", "Content-Range", "Accept-Ranges",
+          "ETag", "X-Proxy-Response-Mode", "X-Proxy-Cache", "X-Proxy-Upstream-Status",
+        ],
         allow_credentials=true,
+        reject_disallowed_preflight=true,
+        allow_localhost_any_port=config.cors_allow_localhost_any_port,
       ),
     ),
   )
 
-  let salt_gen = @id.UuidV7Generator::UuidV7Generator(now_ms=() => {
-    clock.now_ms()
-  })
-  let auth_guards : Array[async (@ciallo.Context) -> @http.Response?] = match
-    auth_secret {
-    Some(secret) if !secret.is_empty() =>
-      [@security.jwt_auth_guard(secret~, clock~)]
-    _ => []
+  for probe in readiness_checks {
+    ignore(app.register_health_check(probe))
   }
-  let require_bearer = !auth_guards.is_empty()
+  ignore(
+    app.register_lifecycle(
+      StorageSyncLifecycle::{ storage, local_root: config.storage_local_root, }
+      as &@runtime.Lifecycle,
+    ),
+  )
+  if manage_resource_lifecycles {
+    match stores {
+      Some(s) => ignore(app.register_lifecycle(s.lifecycle()))
+      None => ()
+    }
+    match db_handle {
+      Some(h) => ignore(app.register_lifecycle(h.lifecycle()))
+      None => ()
+    }
+  }
 
   let api = @ciallo.App::App(clock~)
 
+  // Public runtime info route
   ignore(
     api.get_typed(
       "/system/info",
       ctx => {
         let conn = ctx.state(admin_db_key)
         @common.SystemInfoResp::{
-          app_name: "ciallo-admin-server",
+          app_name: config.application_name,
           runtime_target,
           db_dialect: @common.dialect_label(conn.dialect()),
           server_time_ms: clock.now_ms(),
@@ -219,192 +611,28 @@ pub fn build_admin_app(
     ),
   )
 
-  ignore(
-    api.get_typed(
-      "/system/users",
-      ctx => {
-        let conn = ctx.state(admin_db_key)
-        let q : @common.PageQuery = ctx.query_as()
-        let page_num = q.page_num.unwrap_or(1)
-        let page_size = q.page_size.unwrap_or(20)
-        let where_clause : @orm_ast.Expr? = match q.keyword {
-          Some(kw) if !kw.trim().is_empty() => {
-            let escaped = escape_like_literal(kw.trim())
-            let pat = "%\{escaped}%"
-            Some(
-              @orm_ast.Expr::Binary(
-                left=@orm_ast.Expr::Column(table="sys_user", name="user_name"),
-                op=@orm_ast.BinaryOp::ILike,
-                right=@orm_ast.Expr::Param(@orm_schema.SqlValue::Text(pat)),
-              ),
-            )
-          }
-          _ => None
-        }
-        let page : @schema.Page[@orm_schema.SqlRow] = conn.find_page(
-          @orm_ast.SelectAst::SelectAst(
-            from_table="sys_user",
-            soft_delete_col="deleted",
-            where_clause?,
-            order_by=[
-              @orm_ast.OrderBy::{
-                expr: @orm_ast.Expr::Column(table="sys_user", name="id"),
-                dir: @orm_ast.SortDir::Desc,
-              },
-            ],
-          ),
-          page=page_num,
-          page_size~,
-        )
-        let records : Array[@common.UserItem] = []
-        for row in page.items {
-          records.push(row_to_user_item(row))
-        }
-        @common.PageResult::{
-          page_num,
-          page_size,
-          total_count: page.total,
-          records,
-        }
-      },
-      options=@ciallo.RouteOptions::RouteOptions(
-        operation_id="system_user_page",
-        summary="List system users with camelCase pagination",
-        tags=["system-user"],
-        bearer_auth=require_bearer,
-        before_handle=auth_guards,
-      ).with_query((None : @common.PageQuery?)),
-    ),
+  // Mount all 8 vertical slices under `/api/v1`
+  @auth.mount_auth_routes(api, auth_ctx)
+  @rbac.mount_rbac_routes(api, auth_ctx)
+  @dict.mount_dict_routes(api, db~, id_factory=ids, clock~, require_auth=true)
+  @region.mount_region_routes(
+    api,
+    db~,
+    id_factory=ids,
+    clock~,
+    require_auth=true,
   )
-
-  ignore(
-    api.post_typed(
-      "/system/users",
-      status=201,
-      (ctx, req : @common.CreateUserReq) => {
-        let actor_id = resolve_actor_id(ctx)
-        let conn = ctx
-          .state(admin_db_key)
-          .with_context(@orm_query.QueryContext::QueryContext(actor_id~))
-        let dept_val = match req.dept_id {
-          Some(d) => @orm_schema.SqlValue::Int64(d)
-          None => @orm_schema.SqlValue::Null
-        }
-        let salt = salt_gen.next().as_bytes()
-        let password_hash = hash_password_argon2id(req.password, salt)
-        let ins_res = conn.insert(
-          @orm_ast.InsertAst::InsertAst(
-            table="sys_user",
-            columns=[
-              "user_name", "nick_name", "dept_id", "status", "password_hash",
-            ],
-            values=[
-              [
-                @orm_schema.SqlValue::Text(req.user_name),
-                @orm_schema.SqlValue::Text(req.nick_name),
-                dept_val,
-                @orm_schema.SqlValue::Int32(1),
-                @orm_schema.SqlValue::Text(password_hash),
-              ],
-            ],
-          ),
-        )
-        let new_id = ins_res.last_insert_id.unwrap_or(0L)
-        let rows : Array[@orm_schema.SqlRow] = conn.find_all(
-          @orm_ast.SelectAst::SelectAst(
-            from_table="sys_user",
-            soft_delete_col="deleted",
-            where_clause=@orm_ast.Expr::Binary(
-              left=@orm_ast.Expr::Column(table="sys_user", name="id"),
-              op=@orm_ast.BinaryOp::Eq,
-              right=@orm_ast.Expr::Param(@orm_schema.SqlValue::Int64(new_id)),
-            ),
-            limit=1,
-          ),
-        )
-        if rows.is_empty() {
-          raise @ciallo.HttpError::internal("failed to read created user")
-        }
-        row_to_user_item(rows[0])
-      },
-      options=@ciallo.RouteOptions::RouteOptions(
-        operation_id="system_user_create",
-        summary="Create a new system user",
-        tags=["system-user"],
-        bearer_auth=require_bearer,
-        before_handle=auth_guards,
-      ),
-    ),
+  @log_mod.mount_log_routes(
+    api,
+    db~,
+    id_factory=ids,
+    clock~,
+    application_name=config.application_name,
+    require_auth=true,
   )
-
-  ignore(
-    api.delete(
-      "/system/users/:id",
-      ctx => {
-        let raw_id = ctx.param("id").unwrap_or("")
-        let user_id = @string.parse_int64(raw_id) catch {
-          _ => raise @ciallo.HttpError::bad_request("invalid user id")
-        }
-        let actor_id = resolve_actor_id(ctx)
-        let conn = ctx
-          .state(admin_db_key)
-          .with_context(@orm_query.QueryContext::QueryContext(actor_id~))
-        let res = conn.delete(
-          @orm_ast.DeleteAst::DeleteAst(
-            table="sys_user",
-            soft_delete_col="deleted",
-            where_clause=@orm_ast.Expr::Binary(
-              left=@orm_ast.Expr::Column(table="sys_user", name="id"),
-              op=@orm_ast.BinaryOp::Eq,
-              right=@orm_ast.Expr::Param(@orm_schema.SqlValue::Int64(user_id)),
-            ),
-          ),
-        )
-        if res.rows_affected == 0L {
-          raise @ciallo.HttpError::not_found("user not found")
-        }
-        @http.Response::empty(status=204)
-      },
-      options=@ciallo.RouteOptions::RouteOptions(
-        operation_id="system_user_delete",
-        status=204,
-        summary="Soft-delete a system user (deleted = id)",
-        tags=["system-user"],
-        response_kind=@openapi.ResponseKind::Empty,
-        bearer_auth=require_bearer,
-        before_handle=auth_guards,
-      ),
-    ),
-  )
-
-  ignore(
-    api.get_typed(
-      "/system/dicts",
-      ctx => {
-        let conn = ctx.state(admin_db_key)
-        let rows : Array[@orm_schema.SqlRow] = conn.find_all(
-          @orm_ast.SelectAst::SelectAst(from_table="sys_dict", order_by=[
-            @orm_ast.OrderBy::{
-              expr: @orm_ast.Expr::Column(table="sys_dict", name="sort_order"),
-              dir: @orm_ast.SortDir::Asc,
-            },
-          ]),
-        )
-        let out : Array[@common.DictItem] = []
-        for r in rows {
-          out.push(row_to_dict_item(r))
-        }
-        out
-      },
-      options=@ciallo.RouteOptions::RouteOptions(
-        operation_id="system_dict_list",
-        summary="List system dictionary items",
-        tags=["system-dict"],
-        bearer_auth=require_bearer,
-        before_handle=auth_guards,
-      ),
-    ),
-  )
+  @file.mount_file_routes(api, file_ctx)
+  @service_center.mount_service_center_routes(api, sc_ctx)
+  @job_admin.mount_job_admin_routes(api, job_ctx)
 
   let mounted = app.mount("/api/v1", api)
   ignore(

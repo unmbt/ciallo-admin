@@ -1,8 +1,7 @@
 import {
   "moonbitlang/core/async",
-  "moonbitlang/core/encoding/utf8",
+  "moonbitlang/core/async/fs",
   "moonbitlang/core/env",
-  "moonbitlang/core/string",
   "unmbt/ciallo-native" @ciallo_native,
   "unmbt/ciallo-admin-common" @common,
   "unmbt/ciallo-admin-server" @admin_server,
@@ -13,5 +12,8 @@ supported_targets = "-all+native"
 pkgtype(kind: "executable")
 
 options(
-  "allow-experimental-packages": [ "moonbitlang/core/async" ],
+  "allow-experimental-packages": [
+    "moonbitlang/core/async",
+    "moonbitlang/core/async/fs",
+  ],
 )

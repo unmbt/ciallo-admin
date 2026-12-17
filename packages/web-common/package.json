@@ -8,19 +8,24 @@
       "types": "./src/index.ts",
       "default": "./src/index.ts"
     },
+    "./types": {
+      "types": "./src/types/index.ts",
+      "default": "./src/types/index.ts"
+    },
     "./utils": {
-      "types": "./src/utils/format.ts",
-      "default": "./src/utils/format.ts"
+      "types": "./src/utils/index.ts",
+      "default": "./src/utils/index.ts"
     },
     "./hooks": {
-      "types": "./src/hooks/usePermission.ts",
-      "default": "./src/hooks/usePermission.ts"
+      "types": "./src/hooks/index.ts",
+      "default": "./src/hooks/index.ts"
     }
   },
   "main": "./src/index.ts",
   "types": "./src/index.ts",
   "scripts": {
-    "typecheck": "tsc -p tsconfig.json --noEmit"
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "node --import ./tests/ts-loader.mjs --test tests/*.test.ts"
   },
   "dependencies": {
     "@ciallo-admin/api-client": "workspace:*",

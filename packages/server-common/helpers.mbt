@@ -1,0 +1,329 @@
+///|
+/// Common REST pagination, query escaping, Snowflake ID generation,
+/// RFC 9457 error builders, audit context helpers, and DB lease lock.
+
+///|
+#derive(Debug, Eq)
+pub(all) struct NormalizedPage {
+  page_num : Int32
+  page_size : Int32
+  offset : Int32
+}
+
+///|
+/// Normalizes 1-based pagination query parameters (`pageNum`, `pageSize`) with safe bounds.
+pub fn normalize_page(
+  page_num : Int32?,
+  page_size : Int32?,
+  default_size~ : Int32 = 20,
+  max_size~ : Int32 = 100,
+) -> NormalizedPage {
+  let p = match page_num {
+    Some(v) if v >= 1 => v
+    _ => 1
+  }
+  let raw_sz = match page_size {
+    Some(v) if v >= 1 => v
+    _ => default_size
+  }
+  let sz = if raw_sz > max_size { max_size } else { raw_sz }
+  { page_num: p, page_size: sz, offset: (p - 1) * sz, }
+}
+
+///|
+/// Escapes SQL LIKE wildcards (`\`, `%`, `_`) in user search keywords.
+pub fn escape_like_literal(raw : StringView) -> String {
+  let sb = StringBuilder(capacity=raw.length() + 4)
+  for ch in raw {
+    if ch == '\\' || ch == '%' || ch == '_' {
+      sb.write_char('\\')
+    }
+    sb.write_char(ch)
+  }
+  sb.to_string()
+}
+
+///|
+/// Wraps a trimmed non-empty keyword as `%escaped%` for LIKE/ILIKE filters; returns `None` if blank.
+pub fn like_contains(raw : String?) -> String? {
+  match raw {
+    Some(s) => {
+      let trimmed = s.trim()
+      if trimmed.is_empty() {
+        None
+      } else {
+        let escaped = escape_like_literal(trimmed)
+        Some("%\{escaped}%")
+      }
+    }
+    None => None
+  }
+}
+
+///|
+/// Parses a positive 64-bit path/query ID parameter or raises 400 Bad Request.
+#callsite(autofill(loc))
+pub fn parse_id_param(
+  raw : StringView,
+  field~ : String = "id",
+  loc~ : SourceLoc,
+) -> Int64 raise @ciallo_core.HttpError {
+  let parsed = @string.parse_int64(raw.trim()) catch {
+    _ =>
+      raise @problem.ProblemBuilder::ProblemBuilder(
+        status=400,
+        code="INVALID_PARAMETER",
+        detail="invalid \{field}",
+        loc~,
+      ).into_http_error()
+  }
+  if parsed <= 0L {
+    raise @problem.ProblemBuilder::ProblemBuilder(
+      status=400,
+      code="INVALID_PARAMETER",
+      detail="\{field} must be a positive integer",
+      loc~,
+    ).into_http_error()
+  }
+  parsed
+}
+
+///|
+/// Shared Snowflake 64-bit ID and UUIDv7 trace/token ID generator.
+pub struct IdFactory {
+  snowflake : @id.SnowflakeGenerator
+  uuid : @id.UuidV7Generator
+}
+
+///|
+pub fn IdFactory::IdFactory(
+  worker_id~ : Int32 = 1,
+  now_ms~ : () -> Int64 = () => 0L,
+) -> IdFactory raise @id.IdError {
+  let snowflake = @id.SnowflakeGenerator::SnowflakeGenerator(
+    worker_id~,
+    now_ms~,
+  )
+  let uuid = @id.UuidV7Generator::UuidV7Generator(now_ms~)
+  { snowflake, uuid, }
+}
+
+///|
+pub fn IdFactory::next_id(self : IdFactory) -> Int64 raise @id.IdError {
+  self.snowflake.next().to_int64()
+}
+
+///|
+pub fn IdFactory::next_uuid(self : IdFactory) -> String {
+  self.uuid.next().to_string()
+}
+
+///|
+/// RFC 9457 ProblemDetails error constructors matching `ciallo-admin` wire contract.
+#callsite(autofill(loc))
+pub fn err_bad_request(
+  detail : String,
+  code~ : String = "BAD_REQUEST",
+  loc~ : SourceLoc,
+) -> @ciallo_core.HttpError {
+  @problem.ProblemBuilder::ProblemBuilder(status=400, code~, detail~, loc~).into_http_error()
+}
+
+///|
+#callsite(autofill(loc))
+pub fn err_unauthorized(
+  detail : String,
+  code~ : String = "UNAUTHORIZED",
+  loc~ : SourceLoc,
+) -> @ciallo_core.HttpError {
+  @problem.ProblemBuilder::ProblemBuilder(status=401, code~, detail~, loc~).into_http_error()
+}
+
+///|
+#callsite(autofill(loc))
+pub fn err_forbidden(
+  detail : String,
+  code~ : String = "FORBIDDEN",
+  loc~ : SourceLoc,
+) -> @ciallo_core.HttpError {
+  @problem.ProblemBuilder::ProblemBuilder(status=403, code~, detail~, loc~).into_http_error()
+}
+
+///|
+#callsite(autofill(loc))
+pub fn err_safe_auth_required(
+  detail~ : String = "Secondary password verification required",
+  loc~ : SourceLoc,
+) -> @ciallo_core.HttpError {
+  @problem.ProblemBuilder::ProblemBuilder(
+    status=403,
+    code="SAFE_AUTH_REQUIRED",
+    detail~,
+    loc~,
+  ).into_http_error()
+}
+
+///|
+#callsite(autofill(loc))
+pub fn err_not_found(
+  detail : String,
+  code~ : String = "NOT_FOUND",
+  loc~ : SourceLoc,
+) -> @ciallo_core.HttpError {
+  @problem.ProblemBuilder::ProblemBuilder(status=404, code~, detail~, loc~).into_http_error()
+}
+
+///|
+#callsite(autofill(loc))
+pub fn err_conflict(
+  detail : String,
+  code~ : String = "CONFLICT",
+  loc~ : SourceLoc,
+) -> @ciallo_core.HttpError {
+  @problem.conflict(detail, code~, loc~).into_http_error()
+}
+
+///|
+#callsite(autofill(loc))
+pub fn err_version_conflict(
+  detail~ : String = "Resource was modified concurrently; please refresh and retry",
+  loc~ : SourceLoc,
+) -> @ciallo_core.HttpError {
+  @problem.conflict(detail, code="VERSION_CONFLICT", loc~).into_http_error()
+}
+
+///|
+#callsite(autofill(loc))
+pub fn err_reference_exists(
+  detail : String,
+  loc~ : SourceLoc,
+) -> @ciallo_core.HttpError {
+  @problem.conflict(detail, code="REFERENCE_EXISTS", loc~).into_http_error()
+}
+
+///|
+#callsite(autofill(loc))
+pub fn err_unprocessable(
+  detail : String,
+  code~ : String = "UNPROCESSABLE_ENTITY",
+  loc~ : SourceLoc,
+) -> @ciallo_core.HttpError {
+  @problem.ProblemBuilder::ProblemBuilder(status=422, code~, detail~, loc~).into_http_error()
+}
+
+///|
+/// Attaches actor audit metadata (`created_by`/`updated_by` + optional timestamp) to a `Db` handle.
+pub fn db_with_actor(
+  db : @orm_query.Db,
+  actor_id : String,
+  now_ms? : Int64,
+  skip_soft_delete~ : Bool = false,
+) -> @orm_query.Db {
+  let now_micros : Int64? = match now_ms {
+    Some(ms) => Some(ms * 1000L)
+    None => None
+  }
+  db.with_context(
+    @orm_query.QueryContext::QueryContext(
+      actor_id~,
+      now_micros?,
+      skip_soft_delete~,
+    ),
+  )
+}
+
+///|
+/// Returns a `Db` context configured for append-only tables (no `deleted` column).
+pub fn db_append_only(db : @orm_query.Db, actor_id? : String) -> @orm_query.Db {
+  db.with_context(
+    @orm_query.QueryContext::QueryContext(actor_id?, skip_soft_delete=true),
+  )
+}
+
+///|
+/// Database-backed distributed lease lock (`sys_job_lease`), usable as a zero-Redis fallback
+/// across both MySQL 5.7/8.0 and SQLite.
+pub async fn db_lease_try_acquire(
+  driver : &@driver.SqlDriver,
+  lock_key~ : String,
+  owner~ : String,
+  ttl_ms~ : Int64,
+  now_ms~ : Int64,
+) -> Bool raise @codec.DataError {
+  let until_ms = now_ms + ttl_ms
+  let ins_sql = match driver.dialect() {
+    @dialect.DialectKind::MySql =>
+      "INSERT IGNORE INTO `sys_job_lease` (`lock_key`, `lease_owner`, `lease_until_ms`, `updated_at`) VALUES (?, ?, ?, ?)"
+    _ =>
+      "INSERT OR IGNORE INTO sys_job_lease (lock_key, lease_owner, lease_until_ms, updated_at) VALUES (?, ?, ?, ?)"
+  }
+  let ins_res = driver.execute(ins_sql, [
+    @orm_schema.SqlValue::Text(lock_key),
+    @orm_schema.SqlValue::Text(owner),
+    @orm_schema.SqlValue::Int64(until_ms),
+    @orm_schema.SqlValue::Int64(now_ms),
+  ])
+  if ins_res.rows_affected > 0L {
+    return true
+  }
+  let upd_sql = match driver.dialect() {
+    @dialect.DialectKind::MySql =>
+      "UPDATE `sys_job_lease` SET `lease_owner` = ?, `lease_until_ms` = ?, `updated_at` = ? WHERE `lock_key` = ? AND (`lease_until_ms` <= ? OR `lease_owner` = ?)"
+    _ =>
+      "UPDATE sys_job_lease SET lease_owner = ?, lease_until_ms = ?, updated_at = ? WHERE lock_key = ? AND (lease_until_ms <= ? OR lease_owner = ?)"
+  }
+  let upd_res = driver.execute(upd_sql, [
+    @orm_schema.SqlValue::Text(owner),
+    @orm_schema.SqlValue::Int64(until_ms),
+    @orm_schema.SqlValue::Int64(now_ms),
+    @orm_schema.SqlValue::Text(lock_key),
+    @orm_schema.SqlValue::Int64(now_ms),
+    @orm_schema.SqlValue::Text(owner),
+  ])
+  upd_res.rows_affected > 0L
+}
+
+///|
+/// Extends an active DB lease owned by `owner`.
+pub async fn db_lease_extend(
+  driver : &@driver.SqlDriver,
+  lock_key~ : String,
+  owner~ : String,
+  ttl_ms~ : Int64,
+  now_ms~ : Int64,
+) -> Bool raise @codec.DataError {
+  let until_ms = now_ms + ttl_ms
+  let sql = match driver.dialect() {
+    @dialect.DialectKind::MySql =>
+      "UPDATE `sys_job_lease` SET `lease_until_ms` = ?, `updated_at` = ? WHERE `lock_key` = ? AND `lease_owner` = ? AND `lease_until_ms` > ?"
+    _ =>
+      "UPDATE sys_job_lease SET lease_until_ms = ?, updated_at = ? WHERE lock_key = ? AND lease_owner = ? AND lease_until_ms > ?"
+  }
+  let res = driver.execute(sql, [
+    @orm_schema.SqlValue::Int64(until_ms),
+    @orm_schema.SqlValue::Int64(now_ms),
+    @orm_schema.SqlValue::Text(lock_key),
+    @orm_schema.SqlValue::Text(owner),
+    @orm_schema.SqlValue::Int64(now_ms),
+  ])
+  res.rows_affected > 0L
+}
+
+///|
+/// Releases a DB lease only if currently held by `owner`.
+pub async fn db_lease_release(
+  driver : &@driver.SqlDriver,
+  lock_key~ : String,
+  owner~ : String,
+) -> Bool raise @codec.DataError {
+  let sql = match driver.dialect() {
+    @dialect.DialectKind::MySql =>
+      "DELETE FROM `sys_job_lease` WHERE `lock_key` = ? AND `lease_owner` = ?"
+    _ => "DELETE FROM sys_job_lease WHERE lock_key = ? AND lease_owner = ?"
+  }
+  let res = driver.execute(sql, [
+    @orm_schema.SqlValue::Text(lock_key),
+    @orm_schema.SqlValue::Text(owner),
+  ])
+  res.rows_affected > 0L
+}

@@ -11,6 +11,8 @@ members = [
   "../ciallo/packages/migrate",
   "../ciallo/packages/driver-mysql",
   "../ciallo/packages/driver-sqlite",
+  "../ciallo/packages/redis",
+  "../ciallo/packages/redis-plugin",
   "../ciallo/packages/kit-id",
   "../ciallo/packages/kit-config",
   "../ciallo/packages/kit-problem",
@@ -20,6 +22,7 @@ members = [
   "../ciallo/packages/kit-actuator",
   "../ciallo/packages/kit-queue",
   "../ciallo/packages/kit-blob",
+  "../ciallo/packages/kit-compress",
   "../ciallo/packages/testing",
   "../ciallo/packages/gen",
 ]

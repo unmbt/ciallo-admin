@@ -1,0 +1,45 @@
+:root {
+  --van-primary-color: #2563eb;
+  --van-nav-bar-background: #ffffff;
+  --van-nav-bar-title-text-color: #0f172a;
+  --van-nav-bar-icon-color: #2563eb;
+  --van-tabbar-item-active-color: #2563eb;
+  --h5-bg: #f5f7fb;
+  --h5-card: #ffffff;
+  --h5-border: #e5e7eb;
+  --h5-text: #0f172a;
+  --h5-muted: #64748b;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#app {
+  margin: 0;
+  padding: 0;
+  min-height: 100vh;
+  background-color: var(--h5-bg);
+  color: var(--h5-text);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+.h5-page {
+  padding: 12px 12px 24px;
+}
+
+.h5-card {
+  background: var(--h5-card);
+  border-radius: 12px;
+  border: 1px solid rgba(15, 23, 42, 0.06);
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+  overflow: hidden;
+}
+
+.h5-mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+}

@@ -145,6 +145,66 @@ export type SystemInfoResp = {
   "serverTimeMs": string;
 };
 
+export type LoginReq = {
+  "userName": string;
+  "password": string;
+};
+
+export type UserProfileResp = {
+  "id": string;
+  "userName": string;
+  "nickName": string;
+  "avatar"?: string;
+  "phone"?: string;
+  "email"?: string;
+  "gender": number;
+  "status": number;
+  "isAdmin": boolean;
+  "deptId"?: string;
+  "lastLoginAt"?: string;
+  "lastLoginIp"?: string;
+  "remark"?: string;
+  "createdAt": string;
+  "updatedAt": string;
+};
+
+export type LoginResp = {
+  "token": string;
+  "tokenType": string;
+  "expiresAt": string;
+  "userInfo": UserProfileResp;
+};
+
+export type OpenSafeReq = {
+  "password": string;
+  "scope"?: string;
+};
+
+export type NavMenuItem = {
+  "id": string;
+  "parentId": string;
+  "key": string;
+  "label": string;
+  "icon"?: string;
+  "routePath"?: string;
+  "sortOrder": number;
+  "menuType": string;
+  "visible": number;
+  "keepAlive": number;
+  "isExternal": number;
+  "externalUrl"?: string;
+  "children": Array<NavMenuItem>;
+};
+
+export type CurrentUserResp = {
+  "userInfo": UserProfileResp;
+  "roles": Array<string>;
+  "permissions": Array<string>;
+  "isSuperAdmin": boolean;
+  "revision": string;
+  "navMenus": Array<NavMenuItem>;
+};
+
 export type UserItem = {
   "userId": string;
   "userName": string;
@@ -161,6 +221,23 @@ export type PageResultUserItem = {
   "records": Array<UserItem>;
 };
 
+export type UserDetailResp = {
+  "id": string;
+  "userName": string;
+  "nickName": string;
+  "avatar"?: string;
+  "phone"?: string;
+  "email"?: string;
+  "gender": number;
+  "status": number;
+  "isAdmin": boolean;
+  "deptId"?: string;
+  "remark"?: string;
+  "roleIds": Array<string>;
+  "createdAt": string;
+  "updatedAt": string;
+};
+
 export type CreateUserReq = {
   "userName": string;
   "nickName": string;
@@ -168,11 +245,916 @@ export type CreateUserReq = {
   "password": string;
 };
 
-export type DictItem = {
-  "dictCode": string;
-  "dictLabel": string;
-  "dictValue": string;
+export type UpdateUserReq = {
+  "nickName": string;
+  "avatar"?: string;
+  "phone"?: string;
+  "email"?: string;
+  "gender"?: number;
+  "status"?: number;
+  "deptId"?: string;
+  "remark"?: string;
+  "roleIds"?: Array<string>;
+};
+
+export type ChangeStatusReq = {
+  "status": number;
+};
+
+export type ResetPasswordReq = {
+  "newPassword": string;
+};
+
+export type AssignRolesReq = {
+  "roleIds": Array<string>;
+};
+
+export type RoleTreeItem = {
+  "id": string;
+  "parentId": string;
+  "roleCode": string;
+  "roleName": string;
   "sortOrder": number;
+  "status": number;
+  "dataScope": number;
+  "userCount": string;
+  "remark"?: string;
+  "children": Array<RoleTreeItem>;
+};
+
+export type RoleItem = {
+  "id": string;
+  "parentId": string;
+  "roleCode": string;
+  "roleName": string;
+  "sortOrder": number;
+  "status": number;
+  "dataScope": number;
+  "userCount": string;
+  "remark"?: string;
+  "createdAt": string;
+  "updatedAt": string;
+};
+
+export type PageResultRoleItem = {
+  "pageNum": number;
+  "pageSize": number;
+  "totalCount": string;
+  "records": Array<RoleItem>;
+};
+
+export type CreateRoleReq = {
+  "parentId"?: string;
+  "roleCode": string;
+  "roleName": string;
+  "sortOrder"?: number;
+  "status"?: number;
+  "dataScope"?: number;
+  "remark"?: string;
+};
+
+export type UpdateRoleReq = {
+  "parentId"?: string;
+  "roleName": string;
+  "sortOrder"?: number;
+  "status"?: number;
+  "dataScope"?: number;
+  "remark"?: string;
+};
+
+export type AssignMenusReq = {
+  "menuIds": Array<string>;
+};
+
+export type BatchUserIdsReq = {
+  "userIds": Array<string>;
+};
+
+export type MenuTreeItem = {
+  "id": string;
+  "parentId": string;
+  "menuType": string;
+  "menuName": string;
+  "routePath"?: string;
+  "permissionCode"?: string;
+  "icon"?: string;
+  "sortOrder": number;
+  "status": number;
+  "visible": number;
+  "keepAlive": number;
+  "isExternal": number;
+  "externalUrl"?: string;
+  "remark"?: string;
+  "children": Array<MenuTreeItem>;
+};
+
+export type MenuSelectNode = {
+  "id": string;
+  "parentId": string;
+  "label": string;
+  "menuType": string;
+  "children": Array<MenuSelectNode>;
+};
+
+export type MenuItem = {
+  "id": string;
+  "parentId": string;
+  "menuType": string;
+  "menuName": string;
+  "routePath"?: string;
+  "permissionCode"?: string;
+  "icon"?: string;
+  "sortOrder": number;
+  "status": number;
+  "visible": number;
+  "keepAlive": number;
+  "isExternal": number;
+  "externalUrl"?: string;
+  "remark"?: string;
+  "createdAt": string;
+  "updatedAt": string;
+};
+
+export type CreateMenuReq = {
+  "parentId"?: string;
+  "menuType": string;
+  "menuName": string;
+  "routePath"?: string;
+  "permissionCode"?: string;
+  "icon"?: string;
+  "sortOrder"?: number;
+  "status"?: number;
+  "visible"?: number;
+  "keepAlive"?: number;
+  "isExternal"?: number;
+  "externalUrl"?: string;
+  "remark"?: string;
+};
+
+export type UpdateMenuReq = {
+  "parentId"?: string;
+  "menuType": string;
+  "menuName": string;
+  "routePath"?: string;
+  "permissionCode"?: string;
+  "icon"?: string;
+  "sortOrder"?: number;
+  "status"?: number;
+  "visible"?: number;
+  "keepAlive"?: number;
+  "isExternal"?: number;
+  "externalUrl"?: string;
+  "remark"?: string;
+};
+
+export type DictTypeItem = {
+  "id": string;
+  "parentId": string;
+  "code": string;
+  "name": string;
+  "structure": string;
+  "status": number;
+  "sortOrder": number;
+  "remark"?: string;
+  "version": string;
+};
+
+export type PageResultDictTypeItem = {
+  "pageNum": number;
+  "pageSize": number;
+  "totalCount": string;
+  "records": Array<DictTypeItem>;
+};
+
+export type CreateDictTypeReq = {
+  "parentId"?: string;
+  "code": string;
+  "name": string;
+  "structure": string;
+  "status"?: number;
+  "sortOrder"?: number;
+  "remark"?: string;
+};
+
+export type UpdateDictTypeReq = {
+  "version": string;
+  "parentId"?: string;
+  "name": string;
+  "sortOrder"?: number;
+  "remark"?: string;
+};
+
+export type VersionedStatusReq = {
+  "version": string;
+  "status": number;
+};
+
+export type DictItemResp = {
+  "id": string;
+  "typeId": string;
+  "parentId": string;
+  "value": string;
+  "name": string;
+  "status": number;
+  "sortOrder": number;
+  "remark"?: string;
+  "version": string;
+  "effective": boolean;
+};
+
+export type PageResultDictItemResp = {
+  "pageNum": number;
+  "pageSize": number;
+  "totalCount": string;
+  "records": Array<DictItemResp>;
+};
+
+export type CreateDictItemReq = {
+  "parentId"?: string;
+  "value": string;
+  "name": string;
+  "status"?: number;
+  "sortOrder"?: number;
+  "remark"?: string;
+};
+
+export type UpdateDictItemReq = {
+  "version": string;
+  "name": string;
+  "sortOrder"?: number;
+  "remark"?: string;
+};
+
+export type MoveParentReq = {
+  "version": string;
+  "parentId": string;
+};
+
+export type DictLookupItem = {
+  "id": string;
+  "value": string;
+  "name": string;
+  "parentId": string;
+};
+
+export type PageResultDictLookupItem = {
+  "pageNum": number;
+  "pageSize": number;
+  "totalCount": string;
+  "records": Array<DictLookupItem>;
+};
+
+export type BatchIdsReq = {
+  "ids": Array<string>;
+};
+
+export type RegionLookupItem = {
+  "id": string;
+  "code": string;
+  "name": string;
+  "parentId": string;
+  "level": number;
+};
+
+export type PageResultRegionLookupItem = {
+  "pageNum": number;
+  "pageSize": number;
+  "totalCount": string;
+  "records": Array<RegionLookupItem>;
+};
+
+export type RegionImportJobView = {
+  "id": string;
+  "state": string;
+  "format": string;
+  "baseRevision"?: string;
+  "previewVersion": string;
+  "retryable": boolean;
+  "processed": string;
+  "createdCount": string;
+  "updatedCount": string;
+  "skippedCount": string;
+  "errorCount": string;
+  "failureCode"?: string;
+  "createdAt": string;
+  "updatedAt": string;
+};
+
+export type RegionImportDiffRow = {
+  "nodeId": string;
+  "code": string;
+  "name": string;
+  "level": number;
+  "parentId": string;
+  "parentCode"?: string;
+  "status": number;
+  "action": string;
+  "moved": boolean;
+  "statusChanged": boolean;
+  "beforeName"?: string;
+  "beforeStatus"?: number;
+};
+
+export type PageResultRegionImportDiffRow = {
+  "pageNum": number;
+  "pageSize": number;
+  "totalCount": string;
+  "records": Array<RegionImportDiffRow>;
+};
+
+export type RegionImportErrorRow = {
+  "rowNo": string;
+  "message": string;
+};
+
+export type PageResultRegionImportErrorRow = {
+  "pageNum": number;
+  "pageSize": number;
+  "totalCount": string;
+  "records": Array<RegionImportErrorRow>;
+};
+
+export type ConfirmRegionImportReq = {
+  "previewVersion": string;
+};
+
+export type RegionItem = {
+  "id": string;
+  "parentId": string;
+  "code": string;
+  "name": string;
+  "level": number;
+  "status": number;
+  "sortOrder": number;
+  "remark"?: string;
+  "version": string;
+  "effective": boolean;
+  "hasChildren": boolean;
+};
+
+export type PageResultRegionItem = {
+  "pageNum": number;
+  "pageSize": number;
+  "totalCount": string;
+  "records": Array<RegionItem>;
+};
+
+export type CreateRegionReq = {
+  "parentId"?: string;
+  "code": string;
+  "name": string;
+  "level": number;
+  "status"?: number;
+  "sortOrder"?: number;
+  "remark"?: string;
+};
+
+export type UpdateRegionReq = {
+  "version": string;
+  "name": string;
+  "sortOrder"?: number;
+  "remark"?: string;
+};
+
+export type OpLogSummary = {
+  "id": string;
+  "operateAt": string;
+  "applicationName": string;
+  "operatorId"?: string;
+  "operatorName"?: string;
+  "operatorNickname"?: string;
+  "moduleName": string;
+  "title": string;
+  "opType": string;
+  "targetId"?: string;
+  "requestMethod"?: string;
+  "requestPath"?: string;
+  "clientIp"?: string;
+  "traceId"?: string;
+  "durationMs": string;
+  "status": string;
+  "errorCode"?: string;
+  "errorSummary"?: string;
+};
+
+export type PageResultOpLogSummary = {
+  "pageNum": number;
+  "pageSize": number;
+  "totalCount": string;
+  "records": Array<OpLogSummary>;
+};
+
+export type OpLogDetail = {
+  "operation": OpLogSummary;
+  "requestParams"?: string;
+  "userAgent"?: string;
+  "operationId"?: string;
+  "pagePath"?: string;
+  "uiActionCode"?: string;
+};
+
+export type LoginLogItem = {
+  "id": string;
+  "loginAt": string;
+  "applicationName": string;
+  "operatorId"?: string;
+  "operatorName"?: string;
+  "operatorNickname"?: string;
+  "attemptedUsername"?: string;
+  "loginMethod": string;
+  "status": string;
+  "failureReason"?: string;
+  "errorCode"?: string;
+  "durationMs": string;
+  "clientIp"?: string;
+  "clientApp"?: string;
+  "userAgent"?: string;
+  "traceId"?: string;
+};
+
+export type PageResultLoginLogItem = {
+  "pageNum": number;
+  "pageSize": number;
+  "totalCount": string;
+  "records": Array<LoginLogItem>;
+};
+
+export type ActionEventItem = {
+  "eventId": string;
+  "occurredAt": string;
+  "eventType": string;
+  "actionCode": string;
+  "actionName": string;
+  "targetId"?: string;
+  "pagePath"?: string;
+  "pageName"?: string;
+  "result": string;
+  "detailJson"?: string;
+  "failureReason"?: string;
+  "operationId"?: string;
+};
+
+export type ActionEventBatchReq = {
+  "clientApp"?: string;
+  "events": Array<ActionEventItem>;
+};
+
+export type ActionEventAckResp = {
+  "accepted": number;
+  "deduplicated": number;
+};
+
+export type ActionLogSummary = {
+  "id": string;
+  "operatorId": string;
+  "operatorName"?: string;
+  "eventId": string;
+  "occurredAt": string;
+  "receivedAt": string;
+  "eventType": string;
+  "actionCode": string;
+  "actionName": string;
+  "targetId"?: string;
+  "pagePath"?: string;
+  "result": string;
+  "clientApp"?: string;
+  "traceId"?: string;
+};
+
+export type PageResultActionLogSummary = {
+  "pageNum": number;
+  "pageSize": number;
+  "totalCount": string;
+  "records": Array<ActionLogSummary>;
+};
+
+export type ActionLogDetail = {
+  "action": ActionLogSummary;
+  "pageName"?: string;
+  "detailJson"?: string;
+  "failureReason"?: string;
+  "clientIp"?: string;
+  "operationId"?: string;
+};
+
+export type StorageInstanceResp = {
+  "id": string;
+  "storageId": string;
+  "storageName": string;
+  "provider": string;
+  "isDefault": boolean;
+  "status": number;
+  "configJson": string;
+  "hasSecrets": boolean;
+  "remark"?: string;
+  "updatedAt": string;
+};
+
+export type UpsertStorageReq = {
+  "storageId": string;
+  "storageName": string;
+  "provider": string;
+  "isDefault"?: boolean;
+  "status"?: number;
+  "configJson": string;
+  "secretAccessKey"?: string;
+  "remark"?: string;
+};
+
+export type FileInfoResp = {
+  "id": string;
+  "storageId": string;
+  "originalFilename": string;
+  "size": string;
+  "contentType": string;
+  "sha256": string;
+  "createdAt": string;
+  "createdBy"?: string;
+};
+
+export type PageResultFileInfoResp = {
+  "pageNum": number;
+  "pageSize": number;
+  "totalCount": string;
+  "records": Array<FileInfoResp>;
+};
+
+export type ProxyServiceOption = {
+  "id": string;
+  "serviceCode": string;
+  "serviceName": string;
+  "serviceType": string;
+  "status": number;
+  "revision": string;
+};
+
+export type ProxyServiceItem = {
+  "id": string;
+  "revision": string;
+  "status": number;
+  "serviceCode": string;
+  "serviceName": string;
+  "serviceType": string;
+  "baseUrl": string;
+  "description"?: string;
+  "authServiceId"?: string;
+  "transformMode": string;
+  "structureId"?: string;
+  "secretSlots": Array<string>;
+  "updatedAt": string;
+};
+
+export type PageResultProxyServiceItem = {
+  "pageNum": number;
+  "pageSize": number;
+  "totalCount": string;
+  "records": Array<ProxyServiceItem>;
+};
+
+export type ProxyServiceDetail = {
+  "id": string;
+  "revision": string;
+  "status": number;
+  "serviceCode": string;
+  "serviceName": string;
+  "serviceType": string;
+  "baseUrl": string;
+  "description"?: string;
+  "authServiceId"?: string;
+  "transformMode": string;
+  "structureId"?: string;
+  "transformerKey"?: string;
+  "authConfigJson"?: string;
+  "transportJson": string;
+  "secretSlots": Array<string>;
+  "createdAt": string;
+  "updatedAt": string;
+};
+
+export type SecretSlotUpdate = {
+  "name": string;
+  "value": string;
+};
+
+export type SecretMutationReq = {
+  "setSlots": Array<SecretSlotUpdate>;
+  "removeSlots": Array<string>;
+};
+
+export type CreateProxyServiceReq = {
+  "serviceCode": string;
+  "serviceName": string;
+  "serviceType": string;
+  "baseUrl": string;
+  "description"?: string;
+  "authServiceId"?: string;
+  "transformMode"?: string;
+  "structureId"?: string;
+  "transformerKey"?: string;
+  "authConfigJson"?: string;
+  "transportJson"?: string;
+  "status"?: number;
+  "secrets"?: SecretMutationReq;
+};
+
+export type UpdateProxyServiceReq = {
+  "revision": string;
+  "serviceName": string;
+  "baseUrl": string;
+  "description"?: string;
+  "authServiceId"?: string;
+  "transformMode"?: string;
+  "structureId"?: string;
+  "transformerKey"?: string;
+  "authConfigJson"?: string;
+  "transportJson"?: string;
+  "secrets"?: SecretMutationReq;
+};
+
+export type RevisionStatusReq = {
+  "revision": string;
+  "status": number;
+};
+
+export type ProxyEndpointOption = {
+  "id": string;
+  "interfaceCode": string;
+  "interfaceName": string;
+  "status": number;
+  "revision": string;
+};
+
+export type ProxyEndpointItem = {
+  "id": string;
+  "revision": string;
+  "status": number;
+  "serviceId": string;
+  "interfaceCode": string;
+  "interfaceName": string;
+  "httpMethod": string;
+  "routePath": string;
+  "upstreamPath": string;
+  "requestBodyType": string;
+  "responseMode": string;
+  "invokePermission": string;
+  "updatedAt": string;
+};
+
+export type PageResultProxyEndpointItem = {
+  "pageNum": number;
+  "pageSize": number;
+  "totalCount": string;
+  "records": Array<ProxyEndpointItem>;
+};
+
+export type ProxyDebugContextResp = {
+  "serviceCode": string;
+  "serviceName": string;
+  "baseUrl": string;
+  "interfaceCode": string;
+  "routePath": string;
+  "upstreamPath": string;
+  "httpMethod": string;
+  "requestBodyType": string;
+  "responseMode": string;
+  "presetParamsJson": string;
+  "presetHeadersJson": string;
+  "allowedHeadersJson": string;
+  "accessPoliciesJson": string;
+  "contextBindingsJson": string;
+  "warnings": Array<string>;
+};
+
+export type ProxyEndpointDetail = {
+  "id": string;
+  "revision": string;
+  "status": number;
+  "serviceId": string;
+  "interfaceCode": string;
+  "interfaceName": string;
+  "httpMethod": string;
+  "routePath": string;
+  "upstreamPath": string;
+  "description"?: string;
+  "requestBodyType": string;
+  "responseMode": string;
+  "targetServiceId"?: string;
+  "structureId"?: string;
+  "presetParamsJson": string;
+  "presetHeadersJson": string;
+  "allowedHeadersJson": string;
+  "cachePolicyJson": string;
+  "transportOverrideJson": string;
+  "allowedApplicationsJson": string;
+  "accessPoliciesJson": string;
+  "contextBindingsJson": string;
+  "invokePermission": string;
+  "secretSlots": Array<string>;
+  "createdAt": string;
+  "updatedAt": string;
+};
+
+export type CreateProxyEndpointReq = {
+  "serviceId": string;
+  "interfaceCode": string;
+  "interfaceName": string;
+  "httpMethod": string;
+  "routePath": string;
+  "upstreamPath": string;
+  "description"?: string;
+  "requestBodyType"?: string;
+  "responseMode"?: string;
+  "targetServiceId"?: string;
+  "structureId"?: string;
+  "presetParamsJson"?: string;
+  "presetHeadersJson"?: string;
+  "allowedHeadersJson"?: string;
+  "cachePolicyJson"?: string;
+  "transportOverrideJson"?: string;
+  "allowedApplicationsJson"?: string;
+  "accessPoliciesJson"?: string;
+  "contextBindingsJson"?: string;
+  "invokePermission": string;
+  "status"?: number;
+  "secrets"?: SecretMutationReq;
+};
+
+export type UpdateProxyEndpointReq = {
+  "revision": string;
+  "interfaceName": string;
+  "httpMethod": string;
+  "routePath": string;
+  "upstreamPath": string;
+  "description"?: string;
+  "requestBodyType"?: string;
+  "responseMode"?: string;
+  "targetServiceId"?: string;
+  "structureId"?: string;
+  "presetParamsJson"?: string;
+  "presetHeadersJson"?: string;
+  "allowedHeadersJson"?: string;
+  "cachePolicyJson"?: string;
+  "transportOverrideJson"?: string;
+  "allowedApplicationsJson"?: string;
+  "accessPoliciesJson"?: string;
+  "contextBindingsJson"?: string;
+  "invokePermission": string;
+  "secrets"?: SecretMutationReq;
+};
+
+export type ProxyStructureOption = {
+  "id": string;
+  "title": string;
+  "status": number;
+  "revision": string;
+};
+
+export type ProxyStructureItem = {
+  "id": string;
+  "revision": string;
+  "status": number;
+  "title": string;
+  "description"?: string;
+  "resultKind": string;
+  "updatedAt": string;
+};
+
+export type PageResultProxyStructureItem = {
+  "pageNum": number;
+  "pageSize": number;
+  "totalCount": string;
+  "records": Array<ProxyStructureItem>;
+};
+
+export type ProxyStructureDetail = {
+  "id": string;
+  "revision": string;
+  "status": number;
+  "title": string;
+  "description"?: string;
+  "requestMappingJson": string;
+  "resultKind": string;
+  "statusPointer"?: string;
+  "successValuesJson"?: string;
+  "messagePointer"?: string;
+  "dataPointer": string;
+  "totalPointer"?: string;
+  "createdAt": string;
+  "updatedAt": string;
+};
+
+export type CreateProxyStructureReq = {
+  "title": string;
+  "description"?: string;
+  "requestMappingJson"?: string;
+  "resultKind"?: string;
+  "statusPointer"?: string;
+  "successValuesJson"?: string;
+  "messagePointer"?: string;
+  "dataPointer"?: string;
+  "totalPointer"?: string;
+  "status"?: number;
+};
+
+export type UpdateProxyStructureReq = {
+  "revision": string;
+  "title": string;
+  "description"?: string;
+  "requestMappingJson"?: string;
+  "resultKind"?: string;
+  "statusPointer"?: string;
+  "successValuesJson"?: string;
+  "messagePointer"?: string;
+  "dataPointer"?: string;
+  "totalPointer"?: string;
+};
+
+export type SysJobItem = {
+  "id": string;
+  "jobCode": string;
+  "jobName": string;
+  "jobGroup": string;
+  "handlerKey": string;
+  "cronExpr": string;
+  "tzOffsetMins": number;
+  "payloadJson"?: string;
+  "disallowConcurrent": boolean;
+  "timeoutMs": number;
+  "status": number;
+  "remark"?: string;
+  "version": string;
+  "createdAt": string;
+  "updatedAt": string;
+};
+
+export type PageResultSysJobItem = {
+  "pageNum": number;
+  "pageSize": number;
+  "totalCount": string;
+  "records": Array<SysJobItem>;
+};
+
+export type SysJobLogItem = {
+  "id": string;
+  "jobId": string;
+  "jobCode": string;
+  "jobName": string;
+  "handlerKey": string;
+  "triggerType": string;
+  "traceId"?: string;
+  "nodeId": string;
+  "status": string;
+  "startedAt": string;
+  "finishedAt"?: string;
+  "durationMs": string;
+  "message"?: string;
+  "errorDetail"?: string;
+};
+
+export type PageResultSysJobLogItem = {
+  "pageNum": number;
+  "pageSize": number;
+  "totalCount": string;
+  "records": Array<SysJobLogItem>;
+};
+
+export type CronPreviewReq = {
+  "cronExpr": string;
+  "tzOffsetMins"?: number;
+  "count"?: number;
+};
+
+export type CronPreviewResp = {
+  "valid": boolean;
+  "errorMessage"?: string;
+  "nextRunsMs": Array<string>;
+};
+
+export type CreateJobReq = {
+  "jobCode": string;
+  "jobName": string;
+  "jobGroup"?: string;
+  "handlerKey": string;
+  "cronExpr": string;
+  "tzOffsetMins"?: number;
+  "payloadJson"?: string;
+  "disallowConcurrent"?: boolean;
+  "timeoutMs"?: number;
+  "status"?: number;
+  "remark"?: string;
+};
+
+export type UpdateJobReq = {
+  "version": string;
+  "jobName": string;
+  "jobGroup"?: string;
+  "handlerKey": string;
+  "cronExpr": string;
+  "tzOffsetMins"?: number;
+  "payloadJson"?: string;
+  "disallowConcurrent"?: boolean;
+  "timeoutMs"?: number;
+  "remark"?: string;
 };
 
 export interface CialloOperations {
@@ -200,9 +1182,39 @@ export interface CialloOperations {
     body: never;
     response: SystemInfoResp;
   };
+  authLogin: {
+    params: never;
+    query: never;
+    body: LoginReq;
+    response: LoginResp;
+  };
+  authLogout: {
+    params: never;
+    query: never;
+    body: never;
+    response: void;
+  };
+  authOpenSafe: {
+    params: never;
+    query: never;
+    body: OpenSafeReq;
+    response: void;
+  };
+  authCurrentUser: {
+    params: never;
+    query: never;
+    body: never;
+    response: CurrentUserResp;
+  };
+  authNavMenus: {
+    params: never;
+    query: never;
+    body: never;
+    response: Array<NavMenuItem>;
+  };
   systemUserPage: {
     params: never;
-    query: { pageNum?: number; pageSize?: number; keyword?: string };
+    query: { pageNum?: number; pageSize?: number; keyword?: string; status?: number; deptId?: string };
     body: never;
     response: PageResultUserItem;
   };
@@ -212,17 +1224,771 @@ export interface CialloOperations {
     body: CreateUserReq;
     response: UserItem;
   };
+  systemUserGet: {
+    params: { id: string };
+    query: never;
+    body: never;
+    response: UserDetailResp;
+  };
+  systemUserUpdate: {
+    params: { id: string };
+    query: never;
+    body: UpdateUserReq;
+    response: UserItem;
+  };
   systemUserDelete: {
     params: { id: string };
     query: never;
     body: never;
     response: void;
   };
-  systemDictList: {
+  systemUserChangeStatus: {
+    params: { id: string };
+    query: never;
+    body: ChangeStatusReq;
+    response: void;
+  };
+  systemUserResetPassword: {
+    params: { id: string };
+    query: never;
+    body: ResetPasswordReq;
+    response: void;
+  };
+  systemUserAssignRoles: {
+    params: { id: string };
+    query: never;
+    body: AssignRolesReq;
+    response: void;
+  };
+  systemRoleTree: {
+    params: never;
+    query: { keyword?: string; status?: number };
+    body: never;
+    response: Array<RoleTreeItem>;
+  };
+  systemRoleList: {
     params: never;
     query: never;
     body: never;
-    response: Array<DictItem>;
+    response: Array<RoleItem>;
+  };
+  systemRolePage: {
+    params: never;
+    query: { pageNum?: number; pageSize?: number; keyword?: string; status?: number };
+    body: never;
+    response: PageResultRoleItem;
+  };
+  systemRoleCreate: {
+    params: never;
+    query: never;
+    body: CreateRoleReq;
+    response: RoleItem;
+  };
+  systemRoleGet: {
+    params: { id: string };
+    query: never;
+    body: never;
+    response: RoleItem;
+  };
+  systemRoleUpdate: {
+    params: { id: string };
+    query: never;
+    body: UpdateRoleReq;
+    response: RoleItem;
+  };
+  systemRoleDelete: {
+    params: { id: string };
+    query: never;
+    body: never;
+    response: void;
+  };
+  systemRoleMenuIds: {
+    params: { id: string };
+    query: never;
+    body: never;
+    response: Array<string>;
+  };
+  systemRoleAssignMenus: {
+    params: { id: string };
+    query: never;
+    body: AssignMenusReq;
+    response: void;
+  };
+  systemRoleAddUsers: {
+    params: { id: string };
+    query: never;
+    body: BatchUserIdsReq;
+    response: void;
+  };
+  systemRoleRemoveUser: {
+    params: { id: string; userId: string };
+    query: never;
+    body: never;
+    response: void;
+  };
+  systemMenuTree: {
+    params: never;
+    query: { keyword?: string; status?: number };
+    body: never;
+    response: Array<MenuTreeItem>;
+  };
+  systemMenuSelectTree: {
+    params: never;
+    query: never;
+    body: never;
+    response: Array<MenuSelectNode>;
+  };
+  systemMenuGet: {
+    params: { id: string };
+    query: never;
+    body: never;
+    response: MenuItem;
+  };
+  systemMenuUpdate: {
+    params: { id: string };
+    query: never;
+    body: UpdateMenuReq;
+    response: MenuItem;
+  };
+  systemMenuDelete: {
+    params: { id: string };
+    query: never;
+    body: never;
+    response: void;
+  };
+  systemMenuCreate: {
+    params: never;
+    query: never;
+    body: CreateMenuReq;
+    response: MenuItem;
+  };
+  systemAuthzMenus: {
+    params: never;
+    query: never;
+    body: never;
+    response: Array<MenuTreeItem>;
+  };
+  systemAuthzRoles: {
+    params: never;
+    query: never;
+    body: never;
+    response: Array<RoleItem>;
+  };
+  systemAuthzUsers: {
+    params: never;
+    query: { pageNum?: number; pageSize?: number; keyword?: string; roleId?: string };
+    body: never;
+    response: PageResultUserItem;
+  };
+  systemDictTypeList: {
+    params: never;
+    query: never;
+    body: never;
+    response: Array<DictTypeItem>;
+  };
+  systemDictTypePage: {
+    params: never;
+    query: { pageNum?: number; pageSize?: number; keyword?: string; status?: number };
+    body: never;
+    response: PageResultDictTypeItem;
+  };
+  systemDictTypeCreate: {
+    params: never;
+    query: never;
+    body: CreateDictTypeReq;
+    response: DictTypeItem;
+  };
+  systemDictTypeGet: {
+    params: { id: string };
+    query: never;
+    body: never;
+    response: DictTypeItem;
+  };
+  systemDictTypeUpdate: {
+    params: { id: string };
+    query: never;
+    body: UpdateDictTypeReq;
+    response: DictTypeItem;
+  };
+  systemDictTypeDelete: {
+    params: { id: string };
+    query: never;
+    body: never;
+    response: void;
+  };
+  systemDictTypeChangeStatus: {
+    params: { id: string };
+    query: never;
+    body: VersionedStatusReq;
+    response: DictTypeItem;
+  };
+  systemDictItemList: {
+    params: { id: string };
+    query: never;
+    body: never;
+    response: Array<DictItemResp>;
+  };
+  systemDictItemPage: {
+    params: { id: string };
+    query: { pageNum?: number; pageSize?: number; keyword?: string; status?: number; parentId?: string; ancestorId?: string };
+    body: never;
+    response: PageResultDictItemResp;
+  };
+  systemDictItemCreate: {
+    params: { id: string };
+    query: never;
+    body: CreateDictItemReq;
+    response: DictItemResp;
+  };
+  systemDictItemAncestors: {
+    params: { id: string; itemId: string };
+    query: never;
+    body: never;
+    response: Array<DictItemResp>;
+  };
+  systemDictItemGet: {
+    params: { id: string; itemId: string };
+    query: never;
+    body: never;
+    response: DictItemResp;
+  };
+  systemDictItemUpdate: {
+    params: { id: string; itemId: string };
+    query: never;
+    body: UpdateDictItemReq;
+    response: DictItemResp;
+  };
+  systemDictItemDelete: {
+    params: { id: string; itemId: string };
+    query: never;
+    body: never;
+    response: void;
+  };
+  systemDictItemChangeStatus: {
+    params: { id: string; itemId: string };
+    query: never;
+    body: VersionedStatusReq;
+    response: DictItemResp;
+  };
+  systemDictItemMove: {
+    params: { id: string; itemId: string };
+    query: never;
+    body: MoveParentReq;
+    response: DictItemResp;
+  };
+  lookupDictByCodePage: {
+    params: { code: string };
+    query: { pageNum?: number; pageSize?: number; keyword?: string; parentId?: string };
+    body: never;
+    response: PageResultDictLookupItem;
+  };
+  lookupDictByCodes: {
+    params: never;
+    query: never;
+    body: Array<string>;
+    response: unknown;
+  };
+  lookupDictByIdPage: {
+    params: { typeId: string };
+    query: { pageNum?: number; pageSize?: number; keyword?: string; parentId?: string };
+    body: never;
+    response: PageResultDictLookupItem;
+  };
+  lookupDictResolve: {
+    params: { typeId: string };
+    query: never;
+    body: BatchIdsReq;
+    response: Array<DictLookupItem>;
+  };
+  lookupRegionPage: {
+    params: never;
+    query: { pageNum?: number; pageSize?: number; keyword?: string; parentId?: string };
+    body: never;
+    response: PageResultRegionLookupItem;
+  };
+  lookupRegionResolve: {
+    params: never;
+    query: never;
+    body: BatchIdsReq;
+    response: Array<RegionLookupItem>;
+  };
+  systemRegionImportTemplateCsv: {
+    params: never;
+    query: never;
+    body: never;
+    response: Response;
+  };
+  systemRegionImportUpload: {
+    params: never;
+    query: never;
+    body: never;
+    response: {
+  "id": string;
+  "state": string;
+  "format": string;
+  "baseRevision"?: string;
+  "previewVersion": string;
+  "retryable": boolean;
+  "processed": string;
+  "createdCount": string;
+  "updatedCount": string;
+  "skippedCount": string;
+  "errorCount": string;
+  "failureCode"?: string;
+  "createdAt": string;
+  "updatedAt": string;
+};
+  };
+  systemRegionImportGet: {
+    params: { id: string };
+    query: never;
+    body: never;
+    response: RegionImportJobView;
+  };
+  systemRegionImportDiffPage: {
+    params: { id: string };
+    query: { pageNum?: number; pageSize?: number; keyword?: string };
+    body: never;
+    response: PageResultRegionImportDiffRow;
+  };
+  systemRegionImportErrorsPage: {
+    params: { id: string };
+    query: { pageNum?: number; pageSize?: number; keyword?: string };
+    body: never;
+    response: PageResultRegionImportErrorRow;
+  };
+  systemRegionImportConfirm: {
+    params: { id: string };
+    query: never;
+    body: ConfirmRegionImportReq;
+    response: RegionImportJobView;
+  };
+  systemRegionImportRevalidate: {
+    params: { id: string };
+    query: never;
+    body: never;
+    response: {
+  "id": string;
+  "state": string;
+  "format": string;
+  "baseRevision"?: string;
+  "previewVersion": string;
+  "retryable": boolean;
+  "processed": string;
+  "createdCount": string;
+  "updatedCount": string;
+  "skippedCount": string;
+  "errorCount": string;
+  "failureCode"?: string;
+  "createdAt": string;
+  "updatedAt": string;
+};
+  };
+  systemRegionImportRetry: {
+    params: { id: string };
+    query: never;
+    body: never;
+    response: {
+  "id": string;
+  "state": string;
+  "format": string;
+  "baseRevision"?: string;
+  "previewVersion": string;
+  "retryable": boolean;
+  "processed": string;
+  "createdCount": string;
+  "updatedCount": string;
+  "skippedCount": string;
+  "errorCount": string;
+  "failureCode"?: string;
+  "createdAt": string;
+  "updatedAt": string;
+};
+  };
+  systemRegionImportCancel: {
+    params: { id: string };
+    query: never;
+    body: never;
+    response: {
+  "id": string;
+  "state": string;
+  "format": string;
+  "baseRevision"?: string;
+  "previewVersion": string;
+  "retryable": boolean;
+  "processed": string;
+  "createdCount": string;
+  "updatedCount": string;
+  "skippedCount": string;
+  "errorCount": string;
+  "failureCode"?: string;
+  "createdAt": string;
+  "updatedAt": string;
+};
+  };
+  systemRegionChildren: {
+    params: never;
+    query: { parentId?: string; keyword?: string; status?: number };
+    body: never;
+    response: Array<RegionItem>;
+  };
+  systemRegionPage: {
+    params: never;
+    query: { pageNum?: number; pageSize?: number; keyword?: string; parentId?: string; ancestorId?: string; status?: number };
+    body: never;
+    response: PageResultRegionItem;
+  };
+  systemRegionCreate: {
+    params: never;
+    query: never;
+    body: CreateRegionReq;
+    response: RegionItem;
+  };
+  systemRegionAncestors: {
+    params: { id: string };
+    query: never;
+    body: never;
+    response: Array<RegionItem>;
+  };
+  systemRegionGet: {
+    params: { id: string };
+    query: never;
+    body: never;
+    response: RegionItem;
+  };
+  systemRegionUpdate: {
+    params: { id: string };
+    query: never;
+    body: UpdateRegionReq;
+    response: RegionItem;
+  };
+  systemRegionDelete: {
+    params: { id: string };
+    query: never;
+    body: never;
+    response: void;
+  };
+  systemRegionChangeStatus: {
+    params: { id: string };
+    query: never;
+    body: VersionedStatusReq;
+    response: RegionItem;
+  };
+  systemRegionMove: {
+    params: { id: string };
+    query: never;
+    body: MoveParentReq;
+    response: RegionItem;
+  };
+  systemLogOpPage: {
+    params: never;
+    query: { pageNum?: number; pageSize?: number; operatorId?: string; operatorName?: string; moduleName?: string; opType?: string; status?: string; targetId?: string; traceId?: string; startAt?: string; endAt?: string };
+    body: never;
+    response: PageResultOpLogSummary;
+  };
+  systemLogOpGet: {
+    params: { id: string };
+    query: never;
+    body: never;
+    response: OpLogDetail;
+  };
+  systemLogLoginPage: {
+    params: never;
+    query: { pageNum?: number; pageSize?: number; operatorId?: string; attemptedUsername?: string; status?: string; traceId?: string; startAt?: string; endAt?: string };
+    body: never;
+    response: PageResultLoginLogItem;
+  };
+  systemLogLoginGet: {
+    params: { id: string };
+    query: never;
+    body: never;
+    response: LoginLogItem;
+  };
+  systemLogActionEvents: {
+    params: never;
+    query: never;
+    body: ActionEventBatchReq;
+    response: ActionEventAckResp;
+  };
+  systemLogActionBeacon: {
+    params: never;
+    query: never;
+    body: never;
+    response: unknown;
+  };
+  systemLogActionPage: {
+    params: never;
+    query: { pageNum?: number; pageSize?: number; operatorId?: string; eventType?: string; actionCode?: string; traceId?: string; startAt?: string; endAt?: string };
+    body: never;
+    response: PageResultActionLogSummary;
+  };
+  systemLogActionGet: {
+    params: { id: string };
+    query: never;
+    body: never;
+    response: ActionLogDetail;
+  };
+  systemFileListStorages: {
+    params: never;
+    query: never;
+    body: never;
+    response: Array<StorageInstanceResp>;
+  };
+  systemFileUpsertStorage: {
+    params: never;
+    query: never;
+    body: UpsertStorageReq;
+    response: StorageInstanceResp;
+  };
+  systemFileSetDefaultStorage: {
+    params: { storageId: string };
+    query: never;
+    body: never;
+    response: unknown;
+  };
+  systemFileDeleteStorage: {
+    params: { storageId: string };
+    query: never;
+    body: never;
+    response: unknown;
+  };
+  systemFileUpload: {
+    params: never;
+    query: never;
+    body: never;
+    response: unknown;
+  };
+  systemFileBatch: {
+    params: never;
+    query: never;
+    body: BatchIdsReq;
+    response: Array<FileInfoResp>;
+  };
+  systemFilePage: {
+    params: never;
+    query: { pageNum?: number; pageSize?: number; keyword?: string; storageId?: string };
+    body: never;
+    response: PageResultFileInfoResp;
+  };
+  systemFilePreview: {
+    params: { id: string };
+    query: never;
+    body: never;
+    response: unknown;
+  };
+  systemFileDownload: {
+    params: { id: string };
+    query: never;
+    body: never;
+    response: unknown;
+  };
+  systemFileGet: {
+    params: { id: string };
+    query: never;
+    body: never;
+    response: FileInfoResp;
+  };
+  systemFileDelete: {
+    params: { id: string };
+    query: never;
+    body: never;
+    response: unknown;
+  };
+  serviceCenterServiceList: {
+    params: never;
+    query: never;
+    body: never;
+    response: Array<ProxyServiceOption>;
+  };
+  serviceCenterServicePage: {
+    params: never;
+    query: { pageNum?: number; pageSize?: number; keyword?: string; status?: number; serviceType?: string };
+    body: never;
+    response: PageResultProxyServiceItem;
+  };
+  serviceCenterServiceCreate: {
+    params: never;
+    query: never;
+    body: CreateProxyServiceReq;
+    response: ProxyServiceDetail;
+  };
+  serviceCenterServiceGet: {
+    params: { id: string };
+    query: never;
+    body: never;
+    response: ProxyServiceDetail;
+  };
+  serviceCenterServiceUpdate: {
+    params: { id: string };
+    query: never;
+    body: UpdateProxyServiceReq;
+    response: ProxyServiceDetail;
+  };
+  serviceCenterServiceDelete: {
+    params: { id: string };
+    query: never;
+    body: never;
+    response: void;
+  };
+  serviceCenterServiceChangeStatus: {
+    params: { id: string };
+    query: never;
+    body: RevisionStatusReq;
+    response: ProxyServiceDetail;
+  };
+  serviceCenterEndpointList: {
+    params: never;
+    query: never;
+    body: never;
+    response: Array<ProxyEndpointOption>;
+  };
+  serviceCenterEndpointPage: {
+    params: never;
+    query: { pageNum?: number; pageSize?: number; keyword?: string; status?: number; serviceId?: string };
+    body: never;
+    response: PageResultProxyEndpointItem;
+  };
+  serviceCenterEndpointCreate: {
+    params: never;
+    query: never;
+    body: CreateProxyEndpointReq;
+    response: ProxyEndpointDetail;
+  };
+  serviceCenterEndpointDebugContext: {
+    params: { id: string };
+    query: never;
+    body: never;
+    response: ProxyDebugContextResp;
+  };
+  serviceCenterEndpointGet: {
+    params: { id: string };
+    query: never;
+    body: never;
+    response: ProxyEndpointDetail;
+  };
+  serviceCenterEndpointUpdate: {
+    params: { id: string };
+    query: never;
+    body: UpdateProxyEndpointReq;
+    response: ProxyEndpointDetail;
+  };
+  serviceCenterEndpointDelete: {
+    params: { id: string };
+    query: never;
+    body: never;
+    response: void;
+  };
+  serviceCenterEndpointChangeStatus: {
+    params: { id: string };
+    query: never;
+    body: RevisionStatusReq;
+    response: ProxyEndpointDetail;
+  };
+  serviceCenterStructureList: {
+    params: never;
+    query: never;
+    body: never;
+    response: Array<ProxyStructureOption>;
+  };
+  serviceCenterStructurePage: {
+    params: never;
+    query: { pageNum?: number; pageSize?: number; keyword?: string };
+    body: never;
+    response: PageResultProxyStructureItem;
+  };
+  serviceCenterStructureCreate: {
+    params: never;
+    query: never;
+    body: CreateProxyStructureReq;
+    response: ProxyStructureDetail;
+  };
+  serviceCenterStructureGet: {
+    params: { id: string };
+    query: never;
+    body: never;
+    response: ProxyStructureDetail;
+  };
+  serviceCenterStructureUpdate: {
+    params: { id: string };
+    query: never;
+    body: UpdateProxyStructureReq;
+    response: ProxyStructureDetail;
+  };
+  serviceCenterStructureDelete: {
+    params: { id: string };
+    query: never;
+    body: never;
+    response: void;
+  };
+  serviceCenterStructureChangeStatus: {
+    params: { id: string };
+    query: never;
+    body: RevisionStatusReq;
+    response: ProxyStructureDetail;
+  };
+  systemJobPage: {
+    params: never;
+    query: { pageNum?: number; pageSize?: number; keyword?: string; status?: number };
+    body: never;
+    response: PageResultSysJobItem;
+  };
+  systemJobCreate: {
+    params: never;
+    query: never;
+    body: CreateJobReq;
+    response: SysJobItem;
+  };
+  systemJobLogPage: {
+    params: never;
+    query: { pageNum?: number; pageSize?: number; jobId?: string; jobCode?: string; status?: string; traceId?: string };
+    body: never;
+    response: PageResultSysJobLogItem;
+  };
+  systemJobLogGet: {
+    params: { id: string };
+    query: never;
+    body: never;
+    response: SysJobLogItem;
+  };
+  systemJobPreviewCron: {
+    params: never;
+    query: never;
+    body: CronPreviewReq;
+    response: CronPreviewResp;
+  };
+  systemJobGet: {
+    params: { id: string };
+    query: never;
+    body: never;
+    response: SysJobItem;
+  };
+  systemJobUpdate: {
+    params: { id: string };
+    query: never;
+    body: UpdateJobReq;
+    response: SysJobItem;
+  };
+  systemJobDelete: {
+    params: { id: string };
+    query: never;
+    body: never;
+    response: void;
+  };
+  systemJobChangeStatus: {
+    params: { id: string };
+    query: never;
+    body: VersionedStatusReq;
+    response: SysJobItem;
+  };
+  systemJobTrigger: {
+    params: { id: string };
+    query: never;
+    body: never;
+    response: {
+  "jobCode": string;
+  "traceId": string;
+  "accepted": boolean;
+};
   };
 }
 
@@ -688,7 +2454,25 @@ export function createClient(options: ClientOptions) {
       const resp = await requestRaw("GET", "/api/v1/system/info", undefined, undefined, requestOptions);
       return readJsonOrThrow<SystemInfoResp>(resp);
     },
-    async systemUserPage(input?: { query?: { pageNum?: number; pageSize?: number; keyword?: string } }, requestOptions?: RequestOptions): Promise<PageResultUserItem> {
+    async authLogin(input: { body: LoginReq }, requestOptions?: RequestOptions): Promise<LoginResp> {
+      const resp = await requestRaw("POST", "/api/v1/auth/login", undefined, input.body, requestOptions);
+      return readJsonOrThrow<LoginResp>(resp);
+    },
+    async authLogout(requestOptions?: RequestOptions): Promise<void> {
+      await requestRaw("POST", "/api/v1/auth/logout", undefined, undefined, requestOptions);
+    },
+    async authOpenSafe(input: { body: OpenSafeReq }, requestOptions?: RequestOptions): Promise<void> {
+      await requestRaw("POST", "/api/v1/auth/open-safe", undefined, input.body, requestOptions);
+    },
+    async authCurrentUser(requestOptions?: RequestOptions): Promise<CurrentUserResp> {
+      const resp = await requestRaw("GET", "/api/v1/auth/current-user", undefined, undefined, requestOptions);
+      return readJsonOrThrow<CurrentUserResp>(resp);
+    },
+    async authNavMenus(requestOptions?: RequestOptions): Promise<Array<NavMenuItem>> {
+      const resp = await requestRaw("GET", "/api/v1/auth/nav-menus", undefined, undefined, requestOptions);
+      return readJsonOrThrow<Array<NavMenuItem>>(resp);
+    },
+    async systemUserPage(input?: { query?: { pageNum?: number; pageSize?: number; keyword?: string; status?: number; deptId?: string } }, requestOptions?: RequestOptions): Promise<PageResultUserItem> {
       const resp = await requestRaw("GET", "/api/v1/system/users", input?.query as Record<string, unknown> | undefined, undefined, requestOptions);
       return readJsonOrThrow<PageResultUserItem>(resp);
     },
@@ -696,12 +2480,584 @@ export function createClient(options: ClientOptions) {
       const resp = await requestRaw("POST", "/api/v1/system/users", undefined, input.body, requestOptions);
       return readJsonOrThrow<UserItem>(resp);
     },
+    async systemUserGet(input: { params: { id: string } }, requestOptions?: RequestOptions): Promise<UserDetailResp> {
+      const resp = await requestRaw("GET", "/api/v1/system/users/{id}".replace("{id}", encodeURIComponent(String(input.params.id))), undefined, undefined, requestOptions);
+      return readJsonOrThrow<UserDetailResp>(resp);
+    },
+    async systemUserUpdate(input: { params: { id: string }; body: UpdateUserReq }, requestOptions?: RequestOptions): Promise<UserItem> {
+      const resp = await requestRaw("PUT", "/api/v1/system/users/{id}".replace("{id}", encodeURIComponent(String(input.params.id))), undefined, input.body, requestOptions);
+      return readJsonOrThrow<UserItem>(resp);
+    },
     async systemUserDelete(input: { params: { id: string } }, requestOptions?: RequestOptions): Promise<void> {
       await requestRaw("DELETE", "/api/v1/system/users/{id}".replace("{id}", encodeURIComponent(String(input.params.id))), undefined, undefined, requestOptions);
     },
-    async systemDictList(requestOptions?: RequestOptions): Promise<Array<DictItem>> {
-      const resp = await requestRaw("GET", "/api/v1/system/dicts", undefined, undefined, requestOptions);
-      return readJsonOrThrow<Array<DictItem>>(resp);
+    async systemUserChangeStatus(input: { params: { id: string }; body: ChangeStatusReq }, requestOptions?: RequestOptions): Promise<void> {
+      await requestRaw("PUT", "/api/v1/system/users/{id}/status".replace("{id}", encodeURIComponent(String(input.params.id))), undefined, input.body, requestOptions);
+    },
+    async systemUserResetPassword(input: { params: { id: string }; body: ResetPasswordReq }, requestOptions?: RequestOptions): Promise<void> {
+      await requestRaw("PUT", "/api/v1/system/users/{id}/reset-password".replace("{id}", encodeURIComponent(String(input.params.id))), undefined, input.body, requestOptions);
+    },
+    async systemUserAssignRoles(input: { params: { id: string }; body: AssignRolesReq }, requestOptions?: RequestOptions): Promise<void> {
+      await requestRaw("PUT", "/api/v1/system/users/{id}/roles".replace("{id}", encodeURIComponent(String(input.params.id))), undefined, input.body, requestOptions);
+    },
+    async systemRoleTree(input?: { query?: { keyword?: string; status?: number } }, requestOptions?: RequestOptions): Promise<Array<RoleTreeItem>> {
+      const resp = await requestRaw("GET", "/api/v1/system/roles/tree", input?.query as Record<string, unknown> | undefined, undefined, requestOptions);
+      return readJsonOrThrow<Array<RoleTreeItem>>(resp);
+    },
+    async systemRoleList(requestOptions?: RequestOptions): Promise<Array<RoleItem>> {
+      const resp = await requestRaw("GET", "/api/v1/system/roles/list", undefined, undefined, requestOptions);
+      return readJsonOrThrow<Array<RoleItem>>(resp);
+    },
+    async systemRolePage(input?: { query?: { pageNum?: number; pageSize?: number; keyword?: string; status?: number } }, requestOptions?: RequestOptions): Promise<PageResultRoleItem> {
+      const resp = await requestRaw("GET", "/api/v1/system/roles", input?.query as Record<string, unknown> | undefined, undefined, requestOptions);
+      return readJsonOrThrow<PageResultRoleItem>(resp);
+    },
+    async systemRoleCreate(input: { body: CreateRoleReq }, requestOptions?: RequestOptions): Promise<RoleItem> {
+      const resp = await requestRaw("POST", "/api/v1/system/roles", undefined, input.body, requestOptions);
+      return readJsonOrThrow<RoleItem>(resp);
+    },
+    async systemRoleGet(input: { params: { id: string } }, requestOptions?: RequestOptions): Promise<RoleItem> {
+      const resp = await requestRaw("GET", "/api/v1/system/roles/{id}".replace("{id}", encodeURIComponent(String(input.params.id))), undefined, undefined, requestOptions);
+      return readJsonOrThrow<RoleItem>(resp);
+    },
+    async systemRoleUpdate(input: { params: { id: string }; body: UpdateRoleReq }, requestOptions?: RequestOptions): Promise<RoleItem> {
+      const resp = await requestRaw("PUT", "/api/v1/system/roles/{id}".replace("{id}", encodeURIComponent(String(input.params.id))), undefined, input.body, requestOptions);
+      return readJsonOrThrow<RoleItem>(resp);
+    },
+    async systemRoleDelete(input: { params: { id: string } }, requestOptions?: RequestOptions): Promise<void> {
+      await requestRaw("DELETE", "/api/v1/system/roles/{id}".replace("{id}", encodeURIComponent(String(input.params.id))), undefined, undefined, requestOptions);
+    },
+    async systemRoleMenuIds(input: { params: { id: string } }, requestOptions?: RequestOptions): Promise<Array<string>> {
+      const resp = await requestRaw("GET", "/api/v1/system/roles/{id}/menu-ids".replace("{id}", encodeURIComponent(String(input.params.id))), undefined, undefined, requestOptions);
+      return readJsonOrThrow<Array<string>>(resp);
+    },
+    async systemRoleAssignMenus(input: { params: { id: string }; body: AssignMenusReq }, requestOptions?: RequestOptions): Promise<void> {
+      await requestRaw("PUT", "/api/v1/system/roles/{id}/menus".replace("{id}", encodeURIComponent(String(input.params.id))), undefined, input.body, requestOptions);
+    },
+    async systemRoleAddUsers(input: { params: { id: string }; body: BatchUserIdsReq }, requestOptions?: RequestOptions): Promise<void> {
+      await requestRaw("POST", "/api/v1/system/roles/{id}/users".replace("{id}", encodeURIComponent(String(input.params.id))), undefined, input.body, requestOptions);
+    },
+    async systemRoleRemoveUser(input: { params: { id: string; userId: string } }, requestOptions?: RequestOptions): Promise<void> {
+      await requestRaw("DELETE", "/api/v1/system/roles/{id}/users/{user_id}".replace("{id}", encodeURIComponent(String(input.params.id))).replace("{user_id}", encodeURIComponent(String(input.params.userId))), undefined, undefined, requestOptions);
+    },
+    async systemMenuTree(input?: { query?: { keyword?: string; status?: number } }, requestOptions?: RequestOptions): Promise<Array<MenuTreeItem>> {
+      const resp = await requestRaw("GET", "/api/v1/system/menus/tree", input?.query as Record<string, unknown> | undefined, undefined, requestOptions);
+      return readJsonOrThrow<Array<MenuTreeItem>>(resp);
+    },
+    async systemMenuSelectTree(requestOptions?: RequestOptions): Promise<Array<MenuSelectNode>> {
+      const resp = await requestRaw("GET", "/api/v1/system/menus/select-tree", undefined, undefined, requestOptions);
+      return readJsonOrThrow<Array<MenuSelectNode>>(resp);
+    },
+    async systemMenuGet(input: { params: { id: string } }, requestOptions?: RequestOptions): Promise<MenuItem> {
+      const resp = await requestRaw("GET", "/api/v1/system/menus/{id}".replace("{id}", encodeURIComponent(String(input.params.id))), undefined, undefined, requestOptions);
+      return readJsonOrThrow<MenuItem>(resp);
+    },
+    async systemMenuUpdate(input: { params: { id: string }; body: UpdateMenuReq }, requestOptions?: RequestOptions): Promise<MenuItem> {
+      const resp = await requestRaw("PUT", "/api/v1/system/menus/{id}".replace("{id}", encodeURIComponent(String(input.params.id))), undefined, input.body, requestOptions);
+      return readJsonOrThrow<MenuItem>(resp);
+    },
+    async systemMenuDelete(input: { params: { id: string } }, requestOptions?: RequestOptions): Promise<void> {
+      await requestRaw("DELETE", "/api/v1/system/menus/{id}".replace("{id}", encodeURIComponent(String(input.params.id))), undefined, undefined, requestOptions);
+    },
+    async systemMenuCreate(input: { body: CreateMenuReq }, requestOptions?: RequestOptions): Promise<MenuItem> {
+      const resp = await requestRaw("POST", "/api/v1/system/menus", undefined, input.body, requestOptions);
+      return readJsonOrThrow<MenuItem>(resp);
+    },
+    async systemAuthzMenus(requestOptions?: RequestOptions): Promise<Array<MenuTreeItem>> {
+      const resp = await requestRaw("GET", "/api/v1/system/authorization/menus", undefined, undefined, requestOptions);
+      return readJsonOrThrow<Array<MenuTreeItem>>(resp);
+    },
+    async systemAuthzRoles(requestOptions?: RequestOptions): Promise<Array<RoleItem>> {
+      const resp = await requestRaw("GET", "/api/v1/system/authorization/roles", undefined, undefined, requestOptions);
+      return readJsonOrThrow<Array<RoleItem>>(resp);
+    },
+    async systemAuthzUsers(input?: { query?: { pageNum?: number; pageSize?: number; keyword?: string; roleId?: string } }, requestOptions?: RequestOptions): Promise<PageResultUserItem> {
+      const resp = await requestRaw("GET", "/api/v1/system/authorization/users", input?.query as Record<string, unknown> | undefined, undefined, requestOptions);
+      return readJsonOrThrow<PageResultUserItem>(resp);
+    },
+    async systemDictTypeList(requestOptions?: RequestOptions): Promise<Array<DictTypeItem>> {
+      const resp = await requestRaw("GET", "/api/v1/system/dict-types/list", undefined, undefined, requestOptions);
+      return readJsonOrThrow<Array<DictTypeItem>>(resp);
+    },
+    async systemDictTypePage(input?: { query?: { pageNum?: number; pageSize?: number; keyword?: string; status?: number } }, requestOptions?: RequestOptions): Promise<PageResultDictTypeItem> {
+      const resp = await requestRaw("GET", "/api/v1/system/dict-types", input?.query as Record<string, unknown> | undefined, undefined, requestOptions);
+      return readJsonOrThrow<PageResultDictTypeItem>(resp);
+    },
+    async systemDictTypeCreate(input: { body: CreateDictTypeReq }, requestOptions?: RequestOptions): Promise<DictTypeItem> {
+      const resp = await requestRaw("POST", "/api/v1/system/dict-types", undefined, input.body, requestOptions);
+      return readJsonOrThrow<DictTypeItem>(resp);
+    },
+    async systemDictTypeGet(input: { params: { id: string } }, requestOptions?: RequestOptions): Promise<DictTypeItem> {
+      const resp = await requestRaw("GET", "/api/v1/system/dict-types/{id}".replace("{id}", encodeURIComponent(String(input.params.id))), undefined, undefined, requestOptions);
+      return readJsonOrThrow<DictTypeItem>(resp);
+    },
+    async systemDictTypeUpdate(input: { params: { id: string }; body: UpdateDictTypeReq }, requestOptions?: RequestOptions): Promise<DictTypeItem> {
+      const resp = await requestRaw("PUT", "/api/v1/system/dict-types/{id}".replace("{id}", encodeURIComponent(String(input.params.id))), undefined, input.body, requestOptions);
+      return readJsonOrThrow<DictTypeItem>(resp);
+    },
+    async systemDictTypeDelete(input: { params: { id: string } }, requestOptions?: RequestOptions): Promise<void> {
+      await requestRaw("DELETE", "/api/v1/system/dict-types/{id}".replace("{id}", encodeURIComponent(String(input.params.id))), undefined, undefined, requestOptions);
+    },
+    async systemDictTypeChangeStatus(input: { params: { id: string }; body: VersionedStatusReq }, requestOptions?: RequestOptions): Promise<DictTypeItem> {
+      const resp = await requestRaw("PUT", "/api/v1/system/dict-types/{id}/status".replace("{id}", encodeURIComponent(String(input.params.id))), undefined, input.body, requestOptions);
+      return readJsonOrThrow<DictTypeItem>(resp);
+    },
+    async systemDictItemList(input: { params: { id: string } }, requestOptions?: RequestOptions): Promise<Array<DictItemResp>> {
+      const resp = await requestRaw("GET", "/api/v1/system/dict-types/{id}/items/list".replace("{id}", encodeURIComponent(String(input.params.id))), undefined, undefined, requestOptions);
+      return readJsonOrThrow<Array<DictItemResp>>(resp);
+    },
+    async systemDictItemPage(input: { params: { id: string }; query?: { pageNum?: number; pageSize?: number; keyword?: string; status?: number; parentId?: string; ancestorId?: string } }, requestOptions?: RequestOptions): Promise<PageResultDictItemResp> {
+      const resp = await requestRaw("GET", "/api/v1/system/dict-types/{id}/items".replace("{id}", encodeURIComponent(String(input.params.id))), input?.query as Record<string, unknown> | undefined, undefined, requestOptions);
+      return readJsonOrThrow<PageResultDictItemResp>(resp);
+    },
+    async systemDictItemCreate(input: { params: { id: string }; body: CreateDictItemReq }, requestOptions?: RequestOptions): Promise<DictItemResp> {
+      const resp = await requestRaw("POST", "/api/v1/system/dict-types/{id}/items".replace("{id}", encodeURIComponent(String(input.params.id))), undefined, input.body, requestOptions);
+      return readJsonOrThrow<DictItemResp>(resp);
+    },
+    async systemDictItemAncestors(input: { params: { id: string; itemId: string } }, requestOptions?: RequestOptions): Promise<Array<DictItemResp>> {
+      const resp = await requestRaw("GET", "/api/v1/system/dict-types/{id}/items/{item_id}/ancestors".replace("{id}", encodeURIComponent(String(input.params.id))).replace("{item_id}", encodeURIComponent(String(input.params.itemId))), undefined, undefined, requestOptions);
+      return readJsonOrThrow<Array<DictItemResp>>(resp);
+    },
+    async systemDictItemGet(input: { params: { id: string; itemId: string } }, requestOptions?: RequestOptions): Promise<DictItemResp> {
+      const resp = await requestRaw("GET", "/api/v1/system/dict-types/{id}/items/{item_id}".replace("{id}", encodeURIComponent(String(input.params.id))).replace("{item_id}", encodeURIComponent(String(input.params.itemId))), undefined, undefined, requestOptions);
+      return readJsonOrThrow<DictItemResp>(resp);
+    },
+    async systemDictItemUpdate(input: { params: { id: string; itemId: string }; body: UpdateDictItemReq }, requestOptions?: RequestOptions): Promise<DictItemResp> {
+      const resp = await requestRaw("PUT", "/api/v1/system/dict-types/{id}/items/{item_id}".replace("{id}", encodeURIComponent(String(input.params.id))).replace("{item_id}", encodeURIComponent(String(input.params.itemId))), undefined, input.body, requestOptions);
+      return readJsonOrThrow<DictItemResp>(resp);
+    },
+    async systemDictItemDelete(input: { params: { id: string; itemId: string } }, requestOptions?: RequestOptions): Promise<void> {
+      await requestRaw("DELETE", "/api/v1/system/dict-types/{id}/items/{item_id}".replace("{id}", encodeURIComponent(String(input.params.id))).replace("{item_id}", encodeURIComponent(String(input.params.itemId))), undefined, undefined, requestOptions);
+    },
+    async systemDictItemChangeStatus(input: { params: { id: string; itemId: string }; body: VersionedStatusReq }, requestOptions?: RequestOptions): Promise<DictItemResp> {
+      const resp = await requestRaw("PUT", "/api/v1/system/dict-types/{id}/items/{item_id}/status".replace("{id}", encodeURIComponent(String(input.params.id))).replace("{item_id}", encodeURIComponent(String(input.params.itemId))), undefined, input.body, requestOptions);
+      return readJsonOrThrow<DictItemResp>(resp);
+    },
+    async systemDictItemMove(input: { params: { id: string; itemId: string }; body: MoveParentReq }, requestOptions?: RequestOptions): Promise<DictItemResp> {
+      const resp = await requestRaw("PUT", "/api/v1/system/dict-types/{id}/items/{item_id}/parent".replace("{id}", encodeURIComponent(String(input.params.id))).replace("{item_id}", encodeURIComponent(String(input.params.itemId))), undefined, input.body, requestOptions);
+      return readJsonOrThrow<DictItemResp>(resp);
+    },
+    async lookupDictByCodePage(input: { params: { code: string }; query?: { pageNum?: number; pageSize?: number; keyword?: string; parentId?: string } }, requestOptions?: RequestOptions): Promise<PageResultDictLookupItem> {
+      const resp = await requestRaw("GET", "/api/v1/lookup/dictionaries/by-code/{code}".replace("{code}", encodeURIComponent(String(input.params.code))), input?.query as Record<string, unknown> | undefined, undefined, requestOptions);
+      return readJsonOrThrow<PageResultDictLookupItem>(resp);
+    },
+    async lookupDictByCodes(input: { body: Array<string> }, requestOptions?: RequestOptions): Promise<unknown> {
+      const resp = await requestRaw("POST", "/api/v1/lookup/dictionaries/by-codes", undefined, input.body, requestOptions);
+      return readJsonOrThrow<unknown>(resp);
+    },
+    async lookupDictByIdPage(input: { params: { typeId: string }; query?: { pageNum?: number; pageSize?: number; keyword?: string; parentId?: string } }, requestOptions?: RequestOptions): Promise<PageResultDictLookupItem> {
+      const resp = await requestRaw("GET", "/api/v1/lookup/dictionaries/{type_id}".replace("{type_id}", encodeURIComponent(String(input.params.typeId))), input?.query as Record<string, unknown> | undefined, undefined, requestOptions);
+      return readJsonOrThrow<PageResultDictLookupItem>(resp);
+    },
+    async lookupDictResolve(input: { params: { typeId: string }; body: BatchIdsReq }, requestOptions?: RequestOptions): Promise<Array<DictLookupItem>> {
+      const resp = await requestRaw("POST", "/api/v1/lookup/dictionaries/{type_id}/resolve".replace("{type_id}", encodeURIComponent(String(input.params.typeId))), undefined, input.body, requestOptions);
+      return readJsonOrThrow<Array<DictLookupItem>>(resp);
+    },
+    async lookupRegionPage(input?: { query?: { pageNum?: number; pageSize?: number; keyword?: string; parentId?: string } }, requestOptions?: RequestOptions): Promise<PageResultRegionLookupItem> {
+      const resp = await requestRaw("GET", "/api/v1/lookup/regions", input?.query as Record<string, unknown> | undefined, undefined, requestOptions);
+      return readJsonOrThrow<PageResultRegionLookupItem>(resp);
+    },
+    async lookupRegionResolve(input: { body: BatchIdsReq }, requestOptions?: RequestOptions): Promise<Array<RegionLookupItem>> {
+      const resp = await requestRaw("POST", "/api/v1/lookup/regions/resolve", undefined, input.body, requestOptions);
+      return readJsonOrThrow<Array<RegionLookupItem>>(resp);
+    },
+    async systemRegionImportTemplateCsv(requestOptions?: RequestOptions): Promise<Response> {
+      return requestRaw("GET", "/api/v1/system/regions/imports/template.csv", undefined, undefined, requestOptions);
+    },
+    async systemRegionImportUpload(requestOptions?: RequestOptions): Promise<{
+  "id": string;
+  "state": string;
+  "format": string;
+  "baseRevision"?: string;
+  "previewVersion": string;
+  "retryable": boolean;
+  "processed": string;
+  "createdCount": string;
+  "updatedCount": string;
+  "skippedCount": string;
+  "errorCount": string;
+  "failureCode"?: string;
+  "createdAt": string;
+  "updatedAt": string;
+}> {
+      const resp = await requestRaw("POST", "/api/v1/system/regions/imports", undefined, undefined, requestOptions);
+      return readJsonOrThrow<{
+  "id": string;
+  "state": string;
+  "format": string;
+  "baseRevision"?: string;
+  "previewVersion": string;
+  "retryable": boolean;
+  "processed": string;
+  "createdCount": string;
+  "updatedCount": string;
+  "skippedCount": string;
+  "errorCount": string;
+  "failureCode"?: string;
+  "createdAt": string;
+  "updatedAt": string;
+}>(resp);
+    },
+    async systemRegionImportGet(input: { params: { id: string } }, requestOptions?: RequestOptions): Promise<RegionImportJobView> {
+      const resp = await requestRaw("GET", "/api/v1/system/regions/imports/{id}".replace("{id}", encodeURIComponent(String(input.params.id))), undefined, undefined, requestOptions);
+      return readJsonOrThrow<RegionImportJobView>(resp);
+    },
+    async systemRegionImportDiffPage(input: { params: { id: string }; query?: { pageNum?: number; pageSize?: number; keyword?: string } }, requestOptions?: RequestOptions): Promise<PageResultRegionImportDiffRow> {
+      const resp = await requestRaw("GET", "/api/v1/system/regions/imports/{id}/diff".replace("{id}", encodeURIComponent(String(input.params.id))), input?.query as Record<string, unknown> | undefined, undefined, requestOptions);
+      return readJsonOrThrow<PageResultRegionImportDiffRow>(resp);
+    },
+    async systemRegionImportErrorsPage(input: { params: { id: string }; query?: { pageNum?: number; pageSize?: number; keyword?: string } }, requestOptions?: RequestOptions): Promise<PageResultRegionImportErrorRow> {
+      const resp = await requestRaw("GET", "/api/v1/system/regions/imports/{id}/errors".replace("{id}", encodeURIComponent(String(input.params.id))), input?.query as Record<string, unknown> | undefined, undefined, requestOptions);
+      return readJsonOrThrow<PageResultRegionImportErrorRow>(resp);
+    },
+    async systemRegionImportConfirm(input: { params: { id: string }; body: ConfirmRegionImportReq }, requestOptions?: RequestOptions): Promise<RegionImportJobView> {
+      const resp = await requestRaw("POST", "/api/v1/system/regions/imports/{id}/confirm".replace("{id}", encodeURIComponent(String(input.params.id))), undefined, input.body, requestOptions);
+      return readJsonOrThrow<RegionImportJobView>(resp);
+    },
+    async systemRegionImportRevalidate(input: { params: { id: string } }, requestOptions?: RequestOptions): Promise<{
+  "id": string;
+  "state": string;
+  "format": string;
+  "baseRevision"?: string;
+  "previewVersion": string;
+  "retryable": boolean;
+  "processed": string;
+  "createdCount": string;
+  "updatedCount": string;
+  "skippedCount": string;
+  "errorCount": string;
+  "failureCode"?: string;
+  "createdAt": string;
+  "updatedAt": string;
+}> {
+      const resp = await requestRaw("POST", "/api/v1/system/regions/imports/{id}/revalidate".replace("{id}", encodeURIComponent(String(input.params.id))), undefined, undefined, requestOptions);
+      return readJsonOrThrow<{
+  "id": string;
+  "state": string;
+  "format": string;
+  "baseRevision"?: string;
+  "previewVersion": string;
+  "retryable": boolean;
+  "processed": string;
+  "createdCount": string;
+  "updatedCount": string;
+  "skippedCount": string;
+  "errorCount": string;
+  "failureCode"?: string;
+  "createdAt": string;
+  "updatedAt": string;
+}>(resp);
+    },
+    async systemRegionImportRetry(input: { params: { id: string } }, requestOptions?: RequestOptions): Promise<{
+  "id": string;
+  "state": string;
+  "format": string;
+  "baseRevision"?: string;
+  "previewVersion": string;
+  "retryable": boolean;
+  "processed": string;
+  "createdCount": string;
+  "updatedCount": string;
+  "skippedCount": string;
+  "errorCount": string;
+  "failureCode"?: string;
+  "createdAt": string;
+  "updatedAt": string;
+}> {
+      const resp = await requestRaw("POST", "/api/v1/system/regions/imports/{id}/retry".replace("{id}", encodeURIComponent(String(input.params.id))), undefined, undefined, requestOptions);
+      return readJsonOrThrow<{
+  "id": string;
+  "state": string;
+  "format": string;
+  "baseRevision"?: string;
+  "previewVersion": string;
+  "retryable": boolean;
+  "processed": string;
+  "createdCount": string;
+  "updatedCount": string;
+  "skippedCount": string;
+  "errorCount": string;
+  "failureCode"?: string;
+  "createdAt": string;
+  "updatedAt": string;
+}>(resp);
+    },
+    async systemRegionImportCancel(input: { params: { id: string } }, requestOptions?: RequestOptions): Promise<{
+  "id": string;
+  "state": string;
+  "format": string;
+  "baseRevision"?: string;
+  "previewVersion": string;
+  "retryable": boolean;
+  "processed": string;
+  "createdCount": string;
+  "updatedCount": string;
+  "skippedCount": string;
+  "errorCount": string;
+  "failureCode"?: string;
+  "createdAt": string;
+  "updatedAt": string;
+}> {
+      const resp = await requestRaw("POST", "/api/v1/system/regions/imports/{id}/cancel".replace("{id}", encodeURIComponent(String(input.params.id))), undefined, undefined, requestOptions);
+      return readJsonOrThrow<{
+  "id": string;
+  "state": string;
+  "format": string;
+  "baseRevision"?: string;
+  "previewVersion": string;
+  "retryable": boolean;
+  "processed": string;
+  "createdCount": string;
+  "updatedCount": string;
+  "skippedCount": string;
+  "errorCount": string;
+  "failureCode"?: string;
+  "createdAt": string;
+  "updatedAt": string;
+}>(resp);
+    },
+    async systemRegionChildren(input?: { query?: { parentId?: string; keyword?: string; status?: number } }, requestOptions?: RequestOptions): Promise<Array<RegionItem>> {
+      const resp = await requestRaw("GET", "/api/v1/system/regions/children", input?.query as Record<string, unknown> | undefined, undefined, requestOptions);
+      return readJsonOrThrow<Array<RegionItem>>(resp);
+    },
+    async systemRegionPage(input?: { query?: { pageNum?: number; pageSize?: number; keyword?: string; parentId?: string; ancestorId?: string; status?: number } }, requestOptions?: RequestOptions): Promise<PageResultRegionItem> {
+      const resp = await requestRaw("GET", "/api/v1/system/regions", input?.query as Record<string, unknown> | undefined, undefined, requestOptions);
+      return readJsonOrThrow<PageResultRegionItem>(resp);
+    },
+    async systemRegionCreate(input: { body: CreateRegionReq }, requestOptions?: RequestOptions): Promise<RegionItem> {
+      const resp = await requestRaw("POST", "/api/v1/system/regions", undefined, input.body, requestOptions);
+      return readJsonOrThrow<RegionItem>(resp);
+    },
+    async systemRegionAncestors(input: { params: { id: string } }, requestOptions?: RequestOptions): Promise<Array<RegionItem>> {
+      const resp = await requestRaw("GET", "/api/v1/system/regions/{id}/ancestors".replace("{id}", encodeURIComponent(String(input.params.id))), undefined, undefined, requestOptions);
+      return readJsonOrThrow<Array<RegionItem>>(resp);
+    },
+    async systemRegionGet(input: { params: { id: string } }, requestOptions?: RequestOptions): Promise<RegionItem> {
+      const resp = await requestRaw("GET", "/api/v1/system/regions/{id}".replace("{id}", encodeURIComponent(String(input.params.id))), undefined, undefined, requestOptions);
+      return readJsonOrThrow<RegionItem>(resp);
+    },
+    async systemRegionUpdate(input: { params: { id: string }; body: UpdateRegionReq }, requestOptions?: RequestOptions): Promise<RegionItem> {
+      const resp = await requestRaw("PUT", "/api/v1/system/regions/{id}".replace("{id}", encodeURIComponent(String(input.params.id))), undefined, input.body, requestOptions);
+      return readJsonOrThrow<RegionItem>(resp);
+    },
+    async systemRegionDelete(input: { params: { id: string } }, requestOptions?: RequestOptions): Promise<void> {
+      await requestRaw("DELETE", "/api/v1/system/regions/{id}".replace("{id}", encodeURIComponent(String(input.params.id))), undefined, undefined, requestOptions);
+    },
+    async systemRegionChangeStatus(input: { params: { id: string }; body: VersionedStatusReq }, requestOptions?: RequestOptions): Promise<RegionItem> {
+      const resp = await requestRaw("PUT", "/api/v1/system/regions/{id}/status".replace("{id}", encodeURIComponent(String(input.params.id))), undefined, input.body, requestOptions);
+      return readJsonOrThrow<RegionItem>(resp);
+    },
+    async systemRegionMove(input: { params: { id: string }; body: MoveParentReq }, requestOptions?: RequestOptions): Promise<RegionItem> {
+      const resp = await requestRaw("PUT", "/api/v1/system/regions/{id}/parent".replace("{id}", encodeURIComponent(String(input.params.id))), undefined, input.body, requestOptions);
+      return readJsonOrThrow<RegionItem>(resp);
+    },
+    async systemLogOpPage(input?: { query?: { pageNum?: number; pageSize?: number; operatorId?: string; operatorName?: string; moduleName?: string; opType?: string; status?: string; targetId?: string; traceId?: string; startAt?: string; endAt?: string } }, requestOptions?: RequestOptions): Promise<PageResultOpLogSummary> {
+      const resp = await requestRaw("GET", "/api/v1/system/logs/operations", input?.query as Record<string, unknown> | undefined, undefined, requestOptions);
+      return readJsonOrThrow<PageResultOpLogSummary>(resp);
+    },
+    async systemLogOpGet(input: { params: { id: string } }, requestOptions?: RequestOptions): Promise<OpLogDetail> {
+      const resp = await requestRaw("GET", "/api/v1/system/logs/operations/{id}".replace("{id}", encodeURIComponent(String(input.params.id))), undefined, undefined, requestOptions);
+      return readJsonOrThrow<OpLogDetail>(resp);
+    },
+    async systemLogLoginPage(input?: { query?: { pageNum?: number; pageSize?: number; operatorId?: string; attemptedUsername?: string; status?: string; traceId?: string; startAt?: string; endAt?: string } }, requestOptions?: RequestOptions): Promise<PageResultLoginLogItem> {
+      const resp = await requestRaw("GET", "/api/v1/system/logs/logins", input?.query as Record<string, unknown> | undefined, undefined, requestOptions);
+      return readJsonOrThrow<PageResultLoginLogItem>(resp);
+    },
+    async systemLogLoginGet(input: { params: { id: string } }, requestOptions?: RequestOptions): Promise<LoginLogItem> {
+      const resp = await requestRaw("GET", "/api/v1/system/logs/logins/{id}".replace("{id}", encodeURIComponent(String(input.params.id))), undefined, undefined, requestOptions);
+      return readJsonOrThrow<LoginLogItem>(resp);
+    },
+    async systemLogActionEvents(input: { body: ActionEventBatchReq }, requestOptions?: RequestOptions): Promise<ActionEventAckResp> {
+      const resp = await requestRaw("POST", "/api/v1/system/logs/actions/events", undefined, input.body, requestOptions);
+      return readJsonOrThrow<ActionEventAckResp>(resp);
+    },
+    async systemLogActionBeacon(requestOptions?: RequestOptions): Promise<unknown> {
+      const resp = await requestRaw("POST", "/api/v1/system/logs/actions/beacon", undefined, undefined, requestOptions);
+      return readJsonOrThrow<unknown>(resp);
+    },
+    async systemLogActionPage(input?: { query?: { pageNum?: number; pageSize?: number; operatorId?: string; eventType?: string; actionCode?: string; traceId?: string; startAt?: string; endAt?: string } }, requestOptions?: RequestOptions): Promise<PageResultActionLogSummary> {
+      const resp = await requestRaw("GET", "/api/v1/system/logs/actions", input?.query as Record<string, unknown> | undefined, undefined, requestOptions);
+      return readJsonOrThrow<PageResultActionLogSummary>(resp);
+    },
+    async systemLogActionGet(input: { params: { id: string } }, requestOptions?: RequestOptions): Promise<ActionLogDetail> {
+      const resp = await requestRaw("GET", "/api/v1/system/logs/actions/{id}".replace("{id}", encodeURIComponent(String(input.params.id))), undefined, undefined, requestOptions);
+      return readJsonOrThrow<ActionLogDetail>(resp);
+    },
+    async systemFileListStorages(requestOptions?: RequestOptions): Promise<Array<StorageInstanceResp>> {
+      const resp = await requestRaw("GET", "/api/v1/system/files/storages", undefined, undefined, requestOptions);
+      return readJsonOrThrow<Array<StorageInstanceResp>>(resp);
+    },
+    async systemFileUpsertStorage(input: { body: UpsertStorageReq }, requestOptions?: RequestOptions): Promise<StorageInstanceResp> {
+      const resp = await requestRaw("POST", "/api/v1/system/files/storages", undefined, input.body, requestOptions);
+      return readJsonOrThrow<StorageInstanceResp>(resp);
+    },
+    async systemFileSetDefaultStorage(input: { params: { storageId: string } }, requestOptions?: RequestOptions): Promise<unknown> {
+      const resp = await requestRaw("PUT", "/api/v1/system/files/storages/{storage_id}/default".replace("{storage_id}", encodeURIComponent(String(input.params.storageId))), undefined, undefined, requestOptions);
+      return readJsonOrThrow<unknown>(resp);
+    },
+    async systemFileDeleteStorage(input: { params: { storageId: string } }, requestOptions?: RequestOptions): Promise<unknown> {
+      const resp = await requestRaw("DELETE", "/api/v1/system/files/storages/{storage_id}".replace("{storage_id}", encodeURIComponent(String(input.params.storageId))), undefined, undefined, requestOptions);
+      return readJsonOrThrow<unknown>(resp);
+    },
+    async systemFileUpload(requestOptions?: RequestOptions): Promise<unknown> {
+      const resp = await requestRaw("POST", "/api/v1/system/files/upload", undefined, undefined, requestOptions);
+      return readJsonOrThrow<unknown>(resp);
+    },
+    async systemFileBatch(input: { body: BatchIdsReq }, requestOptions?: RequestOptions): Promise<Array<FileInfoResp>> {
+      const resp = await requestRaw("POST", "/api/v1/system/files/batch", undefined, input.body, requestOptions);
+      return readJsonOrThrow<Array<FileInfoResp>>(resp);
+    },
+    async systemFilePage(input?: { query?: { pageNum?: number; pageSize?: number; keyword?: string; storageId?: string } }, requestOptions?: RequestOptions): Promise<PageResultFileInfoResp> {
+      const resp = await requestRaw("GET", "/api/v1/system/files", input?.query as Record<string, unknown> | undefined, undefined, requestOptions);
+      return readJsonOrThrow<PageResultFileInfoResp>(resp);
+    },
+    async systemFilePreview(input: { params: { id: string } }, requestOptions?: RequestOptions): Promise<unknown> {
+      const resp = await requestRaw("GET", "/api/v1/system/files/{id}/preview".replace("{id}", encodeURIComponent(String(input.params.id))), undefined, undefined, requestOptions);
+      return readJsonOrThrow<unknown>(resp);
+    },
+    async systemFileDownload(input: { params: { id: string } }, requestOptions?: RequestOptions): Promise<unknown> {
+      const resp = await requestRaw("GET", "/api/v1/system/files/{id}/download".replace("{id}", encodeURIComponent(String(input.params.id))), undefined, undefined, requestOptions);
+      return readJsonOrThrow<unknown>(resp);
+    },
+    async systemFileGet(input: { params: { id: string } }, requestOptions?: RequestOptions): Promise<FileInfoResp> {
+      const resp = await requestRaw("GET", "/api/v1/system/files/{id}".replace("{id}", encodeURIComponent(String(input.params.id))), undefined, undefined, requestOptions);
+      return readJsonOrThrow<FileInfoResp>(resp);
+    },
+    async systemFileDelete(input: { params: { id: string } }, requestOptions?: RequestOptions): Promise<unknown> {
+      const resp = await requestRaw("DELETE", "/api/v1/system/files/{id}".replace("{id}", encodeURIComponent(String(input.params.id))), undefined, undefined, requestOptions);
+      return readJsonOrThrow<unknown>(resp);
+    },
+    async serviceCenterServiceList(requestOptions?: RequestOptions): Promise<Array<ProxyServiceOption>> {
+      const resp = await requestRaw("GET", "/api/v1/service-center/services/list", undefined, undefined, requestOptions);
+      return readJsonOrThrow<Array<ProxyServiceOption>>(resp);
+    },
+    async serviceCenterServicePage(input?: { query?: { pageNum?: number; pageSize?: number; keyword?: string; status?: number; serviceType?: string } }, requestOptions?: RequestOptions): Promise<PageResultProxyServiceItem> {
+      const resp = await requestRaw("GET", "/api/v1/service-center/services", input?.query as Record<string, unknown> | undefined, undefined, requestOptions);
+      return readJsonOrThrow<PageResultProxyServiceItem>(resp);
+    },
+    async serviceCenterServiceCreate(input: { body: CreateProxyServiceReq }, requestOptions?: RequestOptions): Promise<ProxyServiceDetail> {
+      const resp = await requestRaw("POST", "/api/v1/service-center/services", undefined, input.body, requestOptions);
+      return readJsonOrThrow<ProxyServiceDetail>(resp);
+    },
+    async serviceCenterServiceGet(input: { params: { id: string } }, requestOptions?: RequestOptions): Promise<ProxyServiceDetail> {
+      const resp = await requestRaw("GET", "/api/v1/service-center/services/{id}".replace("{id}", encodeURIComponent(String(input.params.id))), undefined, undefined, requestOptions);
+      return readJsonOrThrow<ProxyServiceDetail>(resp);
+    },
+    async serviceCenterServiceUpdate(input: { params: { id: string }; body: UpdateProxyServiceReq }, requestOptions?: RequestOptions): Promise<ProxyServiceDetail> {
+      const resp = await requestRaw("PUT", "/api/v1/service-center/services/{id}".replace("{id}", encodeURIComponent(String(input.params.id))), undefined, input.body, requestOptions);
+      return readJsonOrThrow<ProxyServiceDetail>(resp);
+    },
+    async serviceCenterServiceDelete(input: { params: { id: string } }, requestOptions?: RequestOptions): Promise<void> {
+      await requestRaw("DELETE", "/api/v1/service-center/services/{id}".replace("{id}", encodeURIComponent(String(input.params.id))), undefined, undefined, requestOptions);
+    },
+    async serviceCenterServiceChangeStatus(input: { params: { id: string }; body: RevisionStatusReq }, requestOptions?: RequestOptions): Promise<ProxyServiceDetail> {
+      const resp = await requestRaw("PUT", "/api/v1/service-center/services/{id}/status".replace("{id}", encodeURIComponent(String(input.params.id))), undefined, input.body, requestOptions);
+      return readJsonOrThrow<ProxyServiceDetail>(resp);
+    },
+    async serviceCenterEndpointList(requestOptions?: RequestOptions): Promise<Array<ProxyEndpointOption>> {
+      const resp = await requestRaw("GET", "/api/v1/service-center/endpoints/list", undefined, undefined, requestOptions);
+      return readJsonOrThrow<Array<ProxyEndpointOption>>(resp);
+    },
+    async serviceCenterEndpointPage(input?: { query?: { pageNum?: number; pageSize?: number; keyword?: string; status?: number; serviceId?: string } }, requestOptions?: RequestOptions): Promise<PageResultProxyEndpointItem> {
+      const resp = await requestRaw("GET", "/api/v1/service-center/endpoints", input?.query as Record<string, unknown> | undefined, undefined, requestOptions);
+      return readJsonOrThrow<PageResultProxyEndpointItem>(resp);
+    },
+    async serviceCenterEndpointCreate(input: { body: CreateProxyEndpointReq }, requestOptions?: RequestOptions): Promise<ProxyEndpointDetail> {
+      const resp = await requestRaw("POST", "/api/v1/service-center/endpoints", undefined, input.body, requestOptions);
+      return readJsonOrThrow<ProxyEndpointDetail>(resp);
+    },
+    async serviceCenterEndpointDebugContext(input: { params: { id: string } }, requestOptions?: RequestOptions): Promise<ProxyDebugContextResp> {
+      const resp = await requestRaw("GET", "/api/v1/service-center/endpoints/{id}/debug-context".replace("{id}", encodeURIComponent(String(input.params.id))), undefined, undefined, requestOptions);
+      return readJsonOrThrow<ProxyDebugContextResp>(resp);
+    },
+    async serviceCenterEndpointGet(input: { params: { id: string } }, requestOptions?: RequestOptions): Promise<ProxyEndpointDetail> {
+      const resp = await requestRaw("GET", "/api/v1/service-center/endpoints/{id}".replace("{id}", encodeURIComponent(String(input.params.id))), undefined, undefined, requestOptions);
+      return readJsonOrThrow<ProxyEndpointDetail>(resp);
+    },
+    async serviceCenterEndpointUpdate(input: { params: { id: string }; body: UpdateProxyEndpointReq }, requestOptions?: RequestOptions): Promise<ProxyEndpointDetail> {
+      const resp = await requestRaw("PUT", "/api/v1/service-center/endpoints/{id}".replace("{id}", encodeURIComponent(String(input.params.id))), undefined, input.body, requestOptions);
+      return readJsonOrThrow<ProxyEndpointDetail>(resp);
+    },
+    async serviceCenterEndpointDelete(input: { params: { id: string } }, requestOptions?: RequestOptions): Promise<void> {
+      await requestRaw("DELETE", "/api/v1/service-center/endpoints/{id}".replace("{id}", encodeURIComponent(String(input.params.id))), undefined, undefined, requestOptions);
+    },
+    async serviceCenterEndpointChangeStatus(input: { params: { id: string }; body: RevisionStatusReq }, requestOptions?: RequestOptions): Promise<ProxyEndpointDetail> {
+      const resp = await requestRaw("PUT", "/api/v1/service-center/endpoints/{id}/status".replace("{id}", encodeURIComponent(String(input.params.id))), undefined, input.body, requestOptions);
+      return readJsonOrThrow<ProxyEndpointDetail>(resp);
+    },
+    async serviceCenterStructureList(requestOptions?: RequestOptions): Promise<Array<ProxyStructureOption>> {
+      const resp = await requestRaw("GET", "/api/v1/service-center/structures/list", undefined, undefined, requestOptions);
+      return readJsonOrThrow<Array<ProxyStructureOption>>(resp);
+    },
+    async serviceCenterStructurePage(input?: { query?: { pageNum?: number; pageSize?: number; keyword?: string } }, requestOptions?: RequestOptions): Promise<PageResultProxyStructureItem> {
+      const resp = await requestRaw("GET", "/api/v1/service-center/structures", input?.query as Record<string, unknown> | undefined, undefined, requestOptions);
+      return readJsonOrThrow<PageResultProxyStructureItem>(resp);
+    },
+    async serviceCenterStructureCreate(input: { body: CreateProxyStructureReq }, requestOptions?: RequestOptions): Promise<ProxyStructureDetail> {
+      const resp = await requestRaw("POST", "/api/v1/service-center/structures", undefined, input.body, requestOptions);
+      return readJsonOrThrow<ProxyStructureDetail>(resp);
+    },
+    async serviceCenterStructureGet(input: { params: { id: string } }, requestOptions?: RequestOptions): Promise<ProxyStructureDetail> {
+      const resp = await requestRaw("GET", "/api/v1/service-center/structures/{id}".replace("{id}", encodeURIComponent(String(input.params.id))), undefined, undefined, requestOptions);
+      return readJsonOrThrow<ProxyStructureDetail>(resp);
+    },
+    async serviceCenterStructureUpdate(input: { params: { id: string }; body: UpdateProxyStructureReq }, requestOptions?: RequestOptions): Promise<ProxyStructureDetail> {
+      const resp = await requestRaw("PUT", "/api/v1/service-center/structures/{id}".replace("{id}", encodeURIComponent(String(input.params.id))), undefined, input.body, requestOptions);
+      return readJsonOrThrow<ProxyStructureDetail>(resp);
+    },
+    async serviceCenterStructureDelete(input: { params: { id: string } }, requestOptions?: RequestOptions): Promise<void> {
+      await requestRaw("DELETE", "/api/v1/service-center/structures/{id}".replace("{id}", encodeURIComponent(String(input.params.id))), undefined, undefined, requestOptions);
+    },
+    async serviceCenterStructureChangeStatus(input: { params: { id: string }; body: RevisionStatusReq }, requestOptions?: RequestOptions): Promise<ProxyStructureDetail> {
+      const resp = await requestRaw("PUT", "/api/v1/service-center/structures/{id}/status".replace("{id}", encodeURIComponent(String(input.params.id))), undefined, input.body, requestOptions);
+      return readJsonOrThrow<ProxyStructureDetail>(resp);
+    },
+    async systemJobPage(input?: { query?: { pageNum?: number; pageSize?: number; keyword?: string; status?: number } }, requestOptions?: RequestOptions): Promise<PageResultSysJobItem> {
+      const resp = await requestRaw("GET", "/api/v1/system/jobs", input?.query as Record<string, unknown> | undefined, undefined, requestOptions);
+      return readJsonOrThrow<PageResultSysJobItem>(resp);
+    },
+    async systemJobCreate(input: { body: CreateJobReq }, requestOptions?: RequestOptions): Promise<SysJobItem> {
+      const resp = await requestRaw("POST", "/api/v1/system/jobs", undefined, input.body, requestOptions);
+      return readJsonOrThrow<SysJobItem>(resp);
+    },
+    async systemJobLogPage(input?: { query?: { pageNum?: number; pageSize?: number; jobId?: string; jobCode?: string; status?: string; traceId?: string } }, requestOptions?: RequestOptions): Promise<PageResultSysJobLogItem> {
+      const resp = await requestRaw("GET", "/api/v1/system/jobs/logs", input?.query as Record<string, unknown> | undefined, undefined, requestOptions);
+      return readJsonOrThrow<PageResultSysJobLogItem>(resp);
+    },
+    async systemJobLogGet(input: { params: { id: string } }, requestOptions?: RequestOptions): Promise<SysJobLogItem> {
+      const resp = await requestRaw("GET", "/api/v1/system/jobs/logs/{id}".replace("{id}", encodeURIComponent(String(input.params.id))), undefined, undefined, requestOptions);
+      return readJsonOrThrow<SysJobLogItem>(resp);
+    },
+    async systemJobPreviewCron(input: { body: CronPreviewReq }, requestOptions?: RequestOptions): Promise<CronPreviewResp> {
+      const resp = await requestRaw("POST", "/api/v1/system/jobs/cron-preview", undefined, input.body, requestOptions);
+      return readJsonOrThrow<CronPreviewResp>(resp);
+    },
+    async systemJobGet(input: { params: { id: string } }, requestOptions?: RequestOptions): Promise<SysJobItem> {
+      const resp = await requestRaw("GET", "/api/v1/system/jobs/{id}".replace("{id}", encodeURIComponent(String(input.params.id))), undefined, undefined, requestOptions);
+      return readJsonOrThrow<SysJobItem>(resp);
+    },
+    async systemJobUpdate(input: { params: { id: string }; body: UpdateJobReq }, requestOptions?: RequestOptions): Promise<SysJobItem> {
+      const resp = await requestRaw("PUT", "/api/v1/system/jobs/{id}".replace("{id}", encodeURIComponent(String(input.params.id))), undefined, input.body, requestOptions);
+      return readJsonOrThrow<SysJobItem>(resp);
+    },
+    async systemJobDelete(input: { params: { id: string } }, requestOptions?: RequestOptions): Promise<void> {
+      await requestRaw("DELETE", "/api/v1/system/jobs/{id}".replace("{id}", encodeURIComponent(String(input.params.id))), undefined, undefined, requestOptions);
+    },
+    async systemJobChangeStatus(input: { params: { id: string }; body: VersionedStatusReq }, requestOptions?: RequestOptions): Promise<SysJobItem> {
+      const resp = await requestRaw("PUT", "/api/v1/system/jobs/{id}/status".replace("{id}", encodeURIComponent(String(input.params.id))), undefined, input.body, requestOptions);
+      return readJsonOrThrow<SysJobItem>(resp);
+    },
+    async systemJobTrigger(input: { params: { id: string } }, requestOptions?: RequestOptions): Promise<{
+  "jobCode": string;
+  "traceId": string;
+  "accepted": boolean;
+}> {
+      const resp = await requestRaw("POST", "/api/v1/system/jobs/{id}/trigger".replace("{id}", encodeURIComponent(String(input.params.id))), undefined, undefined, requestOptions);
+      return readJsonOrThrow<{
+  "jobCode": string;
+  "traceId": string;
+  "accepted": boolean;
+}>(resp);
     },
   };
   const safeOps = {
@@ -737,7 +3093,47 @@ export function createClient(options: ClientOptions) {
         return toApiError(err);
       }
     },
-    async systemUserPage(input?: { query?: { pageNum?: number; pageSize?: number; keyword?: string } }, requestOptions?: RequestOptions): Promise<ApiResult<PageResultUserItem>> {
+    async authLogin(input: { body: LoginReq }, requestOptions?: RequestOptions): Promise<ApiResult<LoginResp>> {
+      try {
+        const resp = await requestRaw("POST", "/api/v1/auth/login", undefined, input.body, requestOptions);
+        return { ok: true, status: resp.status, data: await readJsonOrThrow<LoginResp>(resp) };
+      } catch (err) {
+        return toApiError(err);
+      }
+    },
+    async authLogout(requestOptions?: RequestOptions): Promise<ApiResult<void>> {
+      try {
+        const resp = await requestRaw("POST", "/api/v1/auth/logout", undefined, undefined, requestOptions);
+        return { ok: true, status: resp.status, data: undefined };
+      } catch (err) {
+        return toApiError(err);
+      }
+    },
+    async authOpenSafe(input: { body: OpenSafeReq }, requestOptions?: RequestOptions): Promise<ApiResult<void>> {
+      try {
+        const resp = await requestRaw("POST", "/api/v1/auth/open-safe", undefined, input.body, requestOptions);
+        return { ok: true, status: resp.status, data: undefined };
+      } catch (err) {
+        return toApiError(err);
+      }
+    },
+    async authCurrentUser(requestOptions?: RequestOptions): Promise<ApiResult<CurrentUserResp>> {
+      try {
+        const resp = await requestRaw("GET", "/api/v1/auth/current-user", undefined, undefined, requestOptions);
+        return { ok: true, status: resp.status, data: await readJsonOrThrow<CurrentUserResp>(resp) };
+      } catch (err) {
+        return toApiError(err);
+      }
+    },
+    async authNavMenus(requestOptions?: RequestOptions): Promise<ApiResult<Array<NavMenuItem>>> {
+      try {
+        const resp = await requestRaw("GET", "/api/v1/auth/nav-menus", undefined, undefined, requestOptions);
+        return { ok: true, status: resp.status, data: await readJsonOrThrow<Array<NavMenuItem>>(resp) };
+      } catch (err) {
+        return toApiError(err);
+      }
+    },
+    async systemUserPage(input?: { query?: { pageNum?: number; pageSize?: number; keyword?: string; status?: number; deptId?: string } }, requestOptions?: RequestOptions): Promise<ApiResult<PageResultUserItem>> {
       try {
         const resp = await requestRaw("GET", "/api/v1/system/users", input?.query as Record<string, unknown> | undefined, undefined, requestOptions);
         return { ok: true, status: resp.status, data: await readJsonOrThrow<PageResultUserItem>(resp) };
@@ -753,6 +3149,22 @@ export function createClient(options: ClientOptions) {
         return toApiError(err);
       }
     },
+    async systemUserGet(input: { params: { id: string } }, requestOptions?: RequestOptions): Promise<ApiResult<UserDetailResp>> {
+      try {
+        const resp = await requestRaw("GET", "/api/v1/system/users/{id}".replace("{id}", encodeURIComponent(String(input.params.id))), undefined, undefined, requestOptions);
+        return { ok: true, status: resp.status, data: await readJsonOrThrow<UserDetailResp>(resp) };
+      } catch (err) {
+        return toApiError(err);
+      }
+    },
+    async systemUserUpdate(input: { params: { id: string }; body: UpdateUserReq }, requestOptions?: RequestOptions): Promise<ApiResult<UserItem>> {
+      try {
+        const resp = await requestRaw("PUT", "/api/v1/system/users/{id}".replace("{id}", encodeURIComponent(String(input.params.id))), undefined, input.body, requestOptions);
+        return { ok: true, status: resp.status, data: await readJsonOrThrow<UserItem>(resp) };
+      } catch (err) {
+        return toApiError(err);
+      }
+    },
     async systemUserDelete(input: { params: { id: string } }, requestOptions?: RequestOptions): Promise<ApiResult<void>> {
       try {
         const resp = await requestRaw("DELETE", "/api/v1/system/users/{id}".replace("{id}", encodeURIComponent(String(input.params.id))), undefined, undefined, requestOptions);
@@ -761,10 +3173,1042 @@ export function createClient(options: ClientOptions) {
         return toApiError(err);
       }
     },
-    async systemDictList(requestOptions?: RequestOptions): Promise<ApiResult<Array<DictItem>>> {
+    async systemUserChangeStatus(input: { params: { id: string }; body: ChangeStatusReq }, requestOptions?: RequestOptions): Promise<ApiResult<void>> {
       try {
-        const resp = await requestRaw("GET", "/api/v1/system/dicts", undefined, undefined, requestOptions);
-        return { ok: true, status: resp.status, data: await readJsonOrThrow<Array<DictItem>>(resp) };
+        const resp = await requestRaw("PUT", "/api/v1/system/users/{id}/status".replace("{id}", encodeURIComponent(String(input.params.id))), undefined, input.body, requestOptions);
+        return { ok: true, status: resp.status, data: undefined };
+      } catch (err) {
+        return toApiError(err);
+      }
+    },
+    async systemUserResetPassword(input: { params: { id: string }; body: ResetPasswordReq }, requestOptions?: RequestOptions): Promise<ApiResult<void>> {
+      try {
+        const resp = await requestRaw("PUT", "/api/v1/system/users/{id}/reset-password".replace("{id}", encodeURIComponent(String(input.params.id))), undefined, input.body, requestOptions);
+        return { ok: true, status: resp.status, data: undefined };
+      } catch (err) {
+        return toApiError(err);
+      }
+    },
+    async systemUserAssignRoles(input: { params: { id: string }; body: AssignRolesReq }, requestOptions?: RequestOptions): Promise<ApiResult<void>> {
+      try {
+        const resp = await requestRaw("PUT", "/api/v1/system/users/{id}/roles".replace("{id}", encodeURIComponent(String(input.params.id))), undefined, input.body, requestOptions);
+        return { ok: true, status: resp.status, data: undefined };
+      } catch (err) {
+        return toApiError(err);
+      }
+    },
+    async systemRoleTree(input?: { query?: { keyword?: string; status?: number } }, requestOptions?: RequestOptions): Promise<ApiResult<Array<RoleTreeItem>>> {
+      try {
+        const resp = await requestRaw("GET", "/api/v1/system/roles/tree", input?.query as Record<string, unknown> | undefined, undefined, requestOptions);
+        return { ok: true, status: resp.status, data: await readJsonOrThrow<Array<RoleTreeItem>>(resp) };
+      } catch (err) {
+        return toApiError(err);
+      }
+    },
+    async systemRoleList(requestOptions?: RequestOptions): Promise<ApiResult<Array<RoleItem>>> {
+      try {
+        const resp = await requestRaw("GET", "/api/v1/system/roles/list", undefined, undefined, requestOptions);
+        return { ok: true, status: resp.status, data: await readJsonOrThrow<Array<RoleItem>>(resp) };
+      } catch (err) {
+        return toApiError(err);
+      }
+    },
+    async systemRolePage(input?: { query?: { pageNum?: number; pageSize?: number; keyword?: string; status?: number } }, requestOptions?: RequestOptions): Promise<ApiResult<PageResultRoleItem>> {
+      try {
+        const resp = await requestRaw("GET", "/api/v1/system/roles", input?.query as Record<string, unknown> | undefined, undefined, requestOptions);
+        return { ok: true, status: resp.status, data: await readJsonOrThrow<PageResultRoleItem>(resp) };
+      } catch (err) {
+        return toApiError(err);
+      }
+    },
+    async systemRoleCreate(input: { body: CreateRoleReq }, requestOptions?: RequestOptions): Promise<ApiResult<RoleItem>> {
+      try {
+        const resp = await requestRaw("POST", "/api/v1/system/roles", undefined, input.body, requestOptions);
+        return { ok: true, status: resp.status, data: await readJsonOrThrow<RoleItem>(resp) };
+      } catch (err) {
+        return toApiError(err);
+      }
+    },
+    async systemRoleGet(input: { params: { id: string } }, requestOptions?: RequestOptions): Promise<ApiResult<RoleItem>> {
+      try {
+        const resp = await requestRaw("GET", "/api/v1/system/roles/{id}".replace("{id}", encodeURIComponent(String(input.params.id))), undefined, undefined, requestOptions);
+        return { ok: true, status: resp.status, data: await readJsonOrThrow<RoleItem>(resp) };
+      } catch (err) {
+        return toApiError(err);
+      }
+    },
+    async systemRoleUpdate(input: { params: { id: string }; body: UpdateRoleReq }, requestOptions?: RequestOptions): Promise<ApiResult<RoleItem>> {
+      try {
+        const resp = await requestRaw("PUT", "/api/v1/system/roles/{id}".replace("{id}", encodeURIComponent(String(input.params.id))), undefined, input.body, requestOptions);
+        return { ok: true, status: resp.status, data: await readJsonOrThrow<RoleItem>(resp) };
+      } catch (err) {
+        return toApiError(err);
+      }
+    },
+    async systemRoleDelete(input: { params: { id: string } }, requestOptions?: RequestOptions): Promise<ApiResult<void>> {
+      try {
+        const resp = await requestRaw("DELETE", "/api/v1/system/roles/{id}".replace("{id}", encodeURIComponent(String(input.params.id))), undefined, undefined, requestOptions);
+        return { ok: true, status: resp.status, data: undefined };
+      } catch (err) {
+        return toApiError(err);
+      }
+    },
+    async systemRoleMenuIds(input: { params: { id: string } }, requestOptions?: RequestOptions): Promise<ApiResult<Array<string>>> {
+      try {
+        const resp = await requestRaw("GET", "/api/v1/system/roles/{id}/menu-ids".replace("{id}", encodeURIComponent(String(input.params.id))), undefined, undefined, requestOptions);
+        return { ok: true, status: resp.status, data: await readJsonOrThrow<Array<string>>(resp) };
+      } catch (err) {
+        return toApiError(err);
+      }
+    },
+    async systemRoleAssignMenus(input: { params: { id: string }; body: AssignMenusReq }, requestOptions?: RequestOptions): Promise<ApiResult<void>> {
+      try {
+        const resp = await requestRaw("PUT", "/api/v1/system/roles/{id}/menus".replace("{id}", encodeURIComponent(String(input.params.id))), undefined, input.body, requestOptions);
+        return { ok: true, status: resp.status, data: undefined };
+      } catch (err) {
+        return toApiError(err);
+      }
+    },
+    async systemRoleAddUsers(input: { params: { id: string }; body: BatchUserIdsReq }, requestOptions?: RequestOptions): Promise<ApiResult<void>> {
+      try {
+        const resp = await requestRaw("POST", "/api/v1/system/roles/{id}/users".replace("{id}", encodeURIComponent(String(input.params.id))), undefined, input.body, requestOptions);
+        return { ok: true, status: resp.status, data: undefined };
+      } catch (err) {
+        return toApiError(err);
+      }
+    },
+    async systemRoleRemoveUser(input: { params: { id: string; userId: string } }, requestOptions?: RequestOptions): Promise<ApiResult<void>> {
+      try {
+        const resp = await requestRaw("DELETE", "/api/v1/system/roles/{id}/users/{user_id}".replace("{id}", encodeURIComponent(String(input.params.id))).replace("{user_id}", encodeURIComponent(String(input.params.userId))), undefined, undefined, requestOptions);
+        return { ok: true, status: resp.status, data: undefined };
+      } catch (err) {
+        return toApiError(err);
+      }
+    },
+    async systemMenuTree(input?: { query?: { keyword?: string; status?: number } }, requestOptions?: RequestOptions): Promise<ApiResult<Array<MenuTreeItem>>> {
+      try {
+        const resp = await requestRaw("GET", "/api/v1/system/menus/tree", input?.query as Record<string, unknown> | undefined, undefined, requestOptions);
+        return { ok: true, status: resp.status, data: await readJsonOrThrow<Array<MenuTreeItem>>(resp) };
+      } catch (err) {
+        return toApiError(err);
+      }
+    },
+    async systemMenuSelectTree(requestOptions?: RequestOptions): Promise<ApiResult<Array<MenuSelectNode>>> {
+      try {
+        const resp = await requestRaw("GET", "/api/v1/system/menus/select-tree", undefined, undefined, requestOptions);
+        return { ok: true, status: resp.status, data: await readJsonOrThrow<Array<MenuSelectNode>>(resp) };
+      } catch (err) {
+        return toApiError(err);
+      }
+    },
+    async systemMenuGet(input: { params: { id: string } }, requestOptions?: RequestOptions): Promise<ApiResult<MenuItem>> {
+      try {
+        const resp = await requestRaw("GET", "/api/v1/system/menus/{id}".replace("{id}", encodeURIComponent(String(input.params.id))), undefined, undefined, requestOptions);
+        return { ok: true, status: resp.status, data: await readJsonOrThrow<MenuItem>(resp) };
+      } catch (err) {
+        return toApiError(err);
+      }
+    },
+    async systemMenuUpdate(input: { params: { id: string }; body: UpdateMenuReq }, requestOptions?: RequestOptions): Promise<ApiResult<MenuItem>> {
+      try {
+        const resp = await requestRaw("PUT", "/api/v1/system/menus/{id}".replace("{id}", encodeURIComponent(String(input.params.id))), undefined, input.body, requestOptions);
+        return { ok: true, status: resp.status, data: await readJsonOrThrow<MenuItem>(resp) };
+      } catch (err) {
+        return toApiError(err);
+      }
+    },
+    async systemMenuDelete(input: { params: { id: string } }, requestOptions?: RequestOptions): Promise<ApiResult<void>> {
+      try {
+        const resp = await requestRaw("DELETE", "/api/v1/system/menus/{id}".replace("{id}", encodeURIComponent(String(input.params.id))), undefined, undefined, requestOptions);
+        return { ok: true, status: resp.status, data: undefined };
+      } catch (err) {
+        return toApiError(err);
+      }
+    },
+    async systemMenuCreate(input: { body: CreateMenuReq }, requestOptions?: RequestOptions): Promise<ApiResult<MenuItem>> {
+      try {
+        const resp = await requestRaw("POST", "/api/v1/system/menus", undefined, input.body, requestOptions);
+        return { ok: true, status: resp.status, data: await readJsonOrThrow<MenuItem>(resp) };
+      } catch (err) {
+        return toApiError(err);
+      }
+    },
+    async systemAuthzMenus(requestOptions?: RequestOptions): Promise<ApiResult<Array<MenuTreeItem>>> {
+      try {
+        const resp = await requestRaw("GET", "/api/v1/system/authorization/menus", undefined, undefined, requestOptions);
+        return { ok: true, status: resp.status, data: await readJsonOrThrow<Array<MenuTreeItem>>(resp) };
+      } catch (err) {
+        return toApiError(err);
+      }
+    },
+    async systemAuthzRoles(requestOptions?: RequestOptions): Promise<ApiResult<Array<RoleItem>>> {
+      try {
+        const resp = await requestRaw("GET", "/api/v1/system/authorization/roles", undefined, undefined, requestOptions);
+        return { ok: true, status: resp.status, data: await readJsonOrThrow<Array<RoleItem>>(resp) };
+      } catch (err) {
+        return toApiError(err);
+      }
+    },
+    async systemAuthzUsers(input?: { query?: { pageNum?: number; pageSize?: number; keyword?: string; roleId?: string } }, requestOptions?: RequestOptions): Promise<ApiResult<PageResultUserItem>> {
+      try {
+        const resp = await requestRaw("GET", "/api/v1/system/authorization/users", input?.query as Record<string, unknown> | undefined, undefined, requestOptions);
+        return { ok: true, status: resp.status, data: await readJsonOrThrow<PageResultUserItem>(resp) };
+      } catch (err) {
+        return toApiError(err);
+      }
+    },
+    async systemDictTypeList(requestOptions?: RequestOptions): Promise<ApiResult<Array<DictTypeItem>>> {
+      try {
+        const resp = await requestRaw("GET", "/api/v1/system/dict-types/list", undefined, undefined, requestOptions);
+        return { ok: true, status: resp.status, data: await readJsonOrThrow<Array<DictTypeItem>>(resp) };
+      } catch (err) {
+        return toApiError(err);
+      }
+    },
+    async systemDictTypePage(input?: { query?: { pageNum?: number; pageSize?: number; keyword?: string; status?: number } }, requestOptions?: RequestOptions): Promise<ApiResult<PageResultDictTypeItem>> {
+      try {
+        const resp = await requestRaw("GET", "/api/v1/system/dict-types", input?.query as Record<string, unknown> | undefined, undefined, requestOptions);
+        return { ok: true, status: resp.status, data: await readJsonOrThrow<PageResultDictTypeItem>(resp) };
+      } catch (err) {
+        return toApiError(err);
+      }
+    },
+    async systemDictTypeCreate(input: { body: CreateDictTypeReq }, requestOptions?: RequestOptions): Promise<ApiResult<DictTypeItem>> {
+      try {
+        const resp = await requestRaw("POST", "/api/v1/system/dict-types", undefined, input.body, requestOptions);
+        return { ok: true, status: resp.status, data: await readJsonOrThrow<DictTypeItem>(resp) };
+      } catch (err) {
+        return toApiError(err);
+      }
+    },
+    async systemDictTypeGet(input: { params: { id: string } }, requestOptions?: RequestOptions): Promise<ApiResult<DictTypeItem>> {
+      try {
+        const resp = await requestRaw("GET", "/api/v1/system/dict-types/{id}".replace("{id}", encodeURIComponent(String(input.params.id))), undefined, undefined, requestOptions);
+        return { ok: true, status: resp.status, data: await readJsonOrThrow<DictTypeItem>(resp) };
+      } catch (err) {
+        return toApiError(err);
+      }
+    },
+    async systemDictTypeUpdate(input: { params: { id: string }; body: UpdateDictTypeReq }, requestOptions?: RequestOptions): Promise<ApiResult<DictTypeItem>> {
+      try {
+        const resp = await requestRaw("PUT", "/api/v1/system/dict-types/{id}".replace("{id}", encodeURIComponent(String(input.params.id))), undefined, input.body, requestOptions);
+        return { ok: true, status: resp.status, data: await readJsonOrThrow<DictTypeItem>(resp) };
+      } catch (err) {
+        return toApiError(err);
+      }
+    },
+    async systemDictTypeDelete(input: { params: { id: string } }, requestOptions?: RequestOptions): Promise<ApiResult<void>> {
+      try {
+        const resp = await requestRaw("DELETE", "/api/v1/system/dict-types/{id}".replace("{id}", encodeURIComponent(String(input.params.id))), undefined, undefined, requestOptions);
+        return { ok: true, status: resp.status, data: undefined };
+      } catch (err) {
+        return toApiError(err);
+      }
+    },
+    async systemDictTypeChangeStatus(input: { params: { id: string }; body: VersionedStatusReq }, requestOptions?: RequestOptions): Promise<ApiResult<DictTypeItem>> {
+      try {
+        const resp = await requestRaw("PUT", "/api/v1/system/dict-types/{id}/status".replace("{id}", encodeURIComponent(String(input.params.id))), undefined, input.body, requestOptions);
+        return { ok: true, status: resp.status, data: await readJsonOrThrow<DictTypeItem>(resp) };
+      } catch (err) {
+        return toApiError(err);
+      }
+    },
+    async systemDictItemList(input: { params: { id: string } }, requestOptions?: RequestOptions): Promise<ApiResult<Array<DictItemResp>>> {
+      try {
+        const resp = await requestRaw("GET", "/api/v1/system/dict-types/{id}/items/list".replace("{id}", encodeURIComponent(String(input.params.id))), undefined, undefined, requestOptions);
+        return { ok: true, status: resp.status, data: await readJsonOrThrow<Array<DictItemResp>>(resp) };
+      } catch (err) {
+        return toApiError(err);
+      }
+    },
+    async systemDictItemPage(input: { params: { id: string }; query?: { pageNum?: number; pageSize?: number; keyword?: string; status?: number; parentId?: string; ancestorId?: string } }, requestOptions?: RequestOptions): Promise<ApiResult<PageResultDictItemResp>> {
+      try {
+        const resp = await requestRaw("GET", "/api/v1/system/dict-types/{id}/items".replace("{id}", encodeURIComponent(String(input.params.id))), input?.query as Record<string, unknown> | undefined, undefined, requestOptions);
+        return { ok: true, status: resp.status, data: await readJsonOrThrow<PageResultDictItemResp>(resp) };
+      } catch (err) {
+        return toApiError(err);
+      }
+    },
+    async systemDictItemCreate(input: { params: { id: string }; body: CreateDictItemReq }, requestOptions?: RequestOptions): Promise<ApiResult<DictItemResp>> {
+      try {
+        const resp = await requestRaw("POST", "/api/v1/system/dict-types/{id}/items".replace("{id}", encodeURIComponent(String(input.params.id))), undefined, input.body, requestOptions);
+        return { ok: true, status: resp.status, data: await readJsonOrThrow<DictItemResp>(resp) };
+      } catch (err) {
+        return toApiError(err);
+      }
+    },
+    async systemDictItemAncestors(input: { params: { id: string; itemId: string } }, requestOptions?: RequestOptions): Promise<ApiResult<Array<DictItemResp>>> {
+      try {
+        const resp = await requestRaw("GET", "/api/v1/system/dict-types/{id}/items/{item_id}/ancestors".replace("{id}", encodeURIComponent(String(input.params.id))).replace("{item_id}", encodeURIComponent(String(input.params.itemId))), undefined, undefined, requestOptions);
+        return { ok: true, status: resp.status, data: await readJsonOrThrow<Array<DictItemResp>>(resp) };
+      } catch (err) {
+        return toApiError(err);
+      }
+    },
+    async systemDictItemGet(input: { params: { id: string; itemId: string } }, requestOptions?: RequestOptions): Promise<ApiResult<DictItemResp>> {
+      try {
+        const resp = await requestRaw("GET", "/api/v1/system/dict-types/{id}/items/{item_id}".replace("{id}", encodeURIComponent(String(input.params.id))).replace("{item_id}", encodeURIComponent(String(input.params.itemId))), undefined, undefined, requestOptions);
+        return { ok: true, status: resp.status, data: await readJsonOrThrow<DictItemResp>(resp) };
+      } catch (err) {
+        return toApiError(err);
+      }
+    },
+    async systemDictItemUpdate(input: { params: { id: string; itemId: string }; body: UpdateDictItemReq }, requestOptions?: RequestOptions): Promise<ApiResult<DictItemResp>> {
+      try {
+        const resp = await requestRaw("PUT", "/api/v1/system/dict-types/{id}/items/{item_id}".replace("{id}", encodeURIComponent(String(input.params.id))).replace("{item_id}", encodeURIComponent(String(input.params.itemId))), undefined, input.body, requestOptions);
+        return { ok: true, status: resp.status, data: await readJsonOrThrow<DictItemResp>(resp) };
+      } catch (err) {
+        return toApiError(err);
+      }
+    },
+    async systemDictItemDelete(input: { params: { id: string; itemId: string } }, requestOptions?: RequestOptions): Promise<ApiResult<void>> {
+      try {
+        const resp = await requestRaw("DELETE", "/api/v1/system/dict-types/{id}/items/{item_id}".replace("{id}", encodeURIComponent(String(input.params.id))).replace("{item_id}", encodeURIComponent(String(input.params.itemId))), undefined, undefined, requestOptions);
+        return { ok: true, status: resp.status, data: undefined };
+      } catch (err) {
+        return toApiError(err);
+      }
+    },
+    async systemDictItemChangeStatus(input: { params: { id: string; itemId: string }; body: VersionedStatusReq }, requestOptions?: RequestOptions): Promise<ApiResult<DictItemResp>> {
+      try {
+        const resp = await requestRaw("PUT", "/api/v1/system/dict-types/{id}/items/{item_id}/status".replace("{id}", encodeURIComponent(String(input.params.id))).replace("{item_id}", encodeURIComponent(String(input.params.itemId))), undefined, input.body, requestOptions);
+        return { ok: true, status: resp.status, data: await readJsonOrThrow<DictItemResp>(resp) };
+      } catch (err) {
+        return toApiError(err);
+      }
+    },
+    async systemDictItemMove(input: { params: { id: string; itemId: string }; body: MoveParentReq }, requestOptions?: RequestOptions): Promise<ApiResult<DictItemResp>> {
+      try {
+        const resp = await requestRaw("PUT", "/api/v1/system/dict-types/{id}/items/{item_id}/parent".replace("{id}", encodeURIComponent(String(input.params.id))).replace("{item_id}", encodeURIComponent(String(input.params.itemId))), undefined, input.body, requestOptions);
+        return { ok: true, status: resp.status, data: await readJsonOrThrow<DictItemResp>(resp) };
+      } catch (err) {
+        return toApiError(err);
+      }
+    },
+    async lookupDictByCodePage(input: { params: { code: string }; query?: { pageNum?: number; pageSize?: number; keyword?: string; parentId?: string } }, requestOptions?: RequestOptions): Promise<ApiResult<PageResultDictLookupItem>> {
+      try {
+        const resp = await requestRaw("GET", "/api/v1/lookup/dictionaries/by-code/{code}".replace("{code}", encodeURIComponent(String(input.params.code))), input?.query as Record<string, unknown> | undefined, undefined, requestOptions);
+        return { ok: true, status: resp.status, data: await readJsonOrThrow<PageResultDictLookupItem>(resp) };
+      } catch (err) {
+        return toApiError(err);
+      }
+    },
+    async lookupDictByCodes(input: { body: Array<string> }, requestOptions?: RequestOptions): Promise<ApiResult<unknown>> {
+      try {
+        const resp = await requestRaw("POST", "/api/v1/lookup/dictionaries/by-codes", undefined, input.body, requestOptions);
+        return { ok: true, status: resp.status, data: await readJsonOrThrow<unknown>(resp) };
+      } catch (err) {
+        return toApiError(err);
+      }
+    },
+    async lookupDictByIdPage(input: { params: { typeId: string }; query?: { pageNum?: number; pageSize?: number; keyword?: string; parentId?: string } }, requestOptions?: RequestOptions): Promise<ApiResult<PageResultDictLookupItem>> {
+      try {
+        const resp = await requestRaw("GET", "/api/v1/lookup/dictionaries/{type_id}".replace("{type_id}", encodeURIComponent(String(input.params.typeId))), input?.query as Record<string, unknown> | undefined, undefined, requestOptions);
+        return { ok: true, status: resp.status, data: await readJsonOrThrow<PageResultDictLookupItem>(resp) };
+      } catch (err) {
+        return toApiError(err);
+      }
+    },
+    async lookupDictResolve(input: { params: { typeId: string }; body: BatchIdsReq }, requestOptions?: RequestOptions): Promise<ApiResult<Array<DictLookupItem>>> {
+      try {
+        const resp = await requestRaw("POST", "/api/v1/lookup/dictionaries/{type_id}/resolve".replace("{type_id}", encodeURIComponent(String(input.params.typeId))), undefined, input.body, requestOptions);
+        return { ok: true, status: resp.status, data: await readJsonOrThrow<Array<DictLookupItem>>(resp) };
+      } catch (err) {
+        return toApiError(err);
+      }
+    },
+    async lookupRegionPage(input?: { query?: { pageNum?: number; pageSize?: number; keyword?: string; parentId?: string } }, requestOptions?: RequestOptions): Promise<ApiResult<PageResultRegionLookupItem>> {
+      try {
+        const resp = await requestRaw("GET", "/api/v1/lookup/regions", input?.query as Record<string, unknown> | undefined, undefined, requestOptions);
+        return { ok: true, status: resp.status, data: await readJsonOrThrow<PageResultRegionLookupItem>(resp) };
+      } catch (err) {
+        return toApiError(err);
+      }
+    },
+    async lookupRegionResolve(input: { body: BatchIdsReq }, requestOptions?: RequestOptions): Promise<ApiResult<Array<RegionLookupItem>>> {
+      try {
+        const resp = await requestRaw("POST", "/api/v1/lookup/regions/resolve", undefined, input.body, requestOptions);
+        return { ok: true, status: resp.status, data: await readJsonOrThrow<Array<RegionLookupItem>>(resp) };
+      } catch (err) {
+        return toApiError(err);
+      }
+    },
+    async systemRegionImportTemplateCsv(requestOptions?: RequestOptions): Promise<ApiResult<Response>> {
+      try {
+        const resp = await requestRaw("GET", "/api/v1/system/regions/imports/template.csv", undefined, undefined, requestOptions);
+        return { ok: true, status: resp.status, data: resp };
+      } catch (err) {
+        return toApiError(err);
+      }
+    },
+    async systemRegionImportUpload(requestOptions?: RequestOptions): Promise<ApiResult<{
+  "id": string;
+  "state": string;
+  "format": string;
+  "baseRevision"?: string;
+  "previewVersion": string;
+  "retryable": boolean;
+  "processed": string;
+  "createdCount": string;
+  "updatedCount": string;
+  "skippedCount": string;
+  "errorCount": string;
+  "failureCode"?: string;
+  "createdAt": string;
+  "updatedAt": string;
+}>> {
+      try {
+        const resp = await requestRaw("POST", "/api/v1/system/regions/imports", undefined, undefined, requestOptions);
+        return { ok: true, status: resp.status, data: await readJsonOrThrow<{
+  "id": string;
+  "state": string;
+  "format": string;
+  "baseRevision"?: string;
+  "previewVersion": string;
+  "retryable": boolean;
+  "processed": string;
+  "createdCount": string;
+  "updatedCount": string;
+  "skippedCount": string;
+  "errorCount": string;
+  "failureCode"?: string;
+  "createdAt": string;
+  "updatedAt": string;
+}>(resp) };
+      } catch (err) {
+        return toApiError(err);
+      }
+    },
+    async systemRegionImportGet(input: { params: { id: string } }, requestOptions?: RequestOptions): Promise<ApiResult<RegionImportJobView>> {
+      try {
+        const resp = await requestRaw("GET", "/api/v1/system/regions/imports/{id}".replace("{id}", encodeURIComponent(String(input.params.id))), undefined, undefined, requestOptions);
+        return { ok: true, status: resp.status, data: await readJsonOrThrow<RegionImportJobView>(resp) };
+      } catch (err) {
+        return toApiError(err);
+      }
+    },
+    async systemRegionImportDiffPage(input: { params: { id: string }; query?: { pageNum?: number; pageSize?: number; keyword?: string } }, requestOptions?: RequestOptions): Promise<ApiResult<PageResultRegionImportDiffRow>> {
+      try {
+        const resp = await requestRaw("GET", "/api/v1/system/regions/imports/{id}/diff".replace("{id}", encodeURIComponent(String(input.params.id))), input?.query as Record<string, unknown> | undefined, undefined, requestOptions);
+        return { ok: true, status: resp.status, data: await readJsonOrThrow<PageResultRegionImportDiffRow>(resp) };
+      } catch (err) {
+        return toApiError(err);
+      }
+    },
+    async systemRegionImportErrorsPage(input: { params: { id: string }; query?: { pageNum?: number; pageSize?: number; keyword?: string } }, requestOptions?: RequestOptions): Promise<ApiResult<PageResultRegionImportErrorRow>> {
+      try {
+        const resp = await requestRaw("GET", "/api/v1/system/regions/imports/{id}/errors".replace("{id}", encodeURIComponent(String(input.params.id))), input?.query as Record<string, unknown> | undefined, undefined, requestOptions);
+        return { ok: true, status: resp.status, data: await readJsonOrThrow<PageResultRegionImportErrorRow>(resp) };
+      } catch (err) {
+        return toApiError(err);
+      }
+    },
+    async systemRegionImportConfirm(input: { params: { id: string }; body: ConfirmRegionImportReq }, requestOptions?: RequestOptions): Promise<ApiResult<RegionImportJobView>> {
+      try {
+        const resp = await requestRaw("POST", "/api/v1/system/regions/imports/{id}/confirm".replace("{id}", encodeURIComponent(String(input.params.id))), undefined, input.body, requestOptions);
+        return { ok: true, status: resp.status, data: await readJsonOrThrow<RegionImportJobView>(resp) };
+      } catch (err) {
+        return toApiError(err);
+      }
+    },
+    async systemRegionImportRevalidate(input: { params: { id: string } }, requestOptions?: RequestOptions): Promise<ApiResult<{
+  "id": string;
+  "state": string;
+  "format": string;
+  "baseRevision"?: string;
+  "previewVersion": string;
+  "retryable": boolean;
+  "processed": string;
+  "createdCount": string;
+  "updatedCount": string;
+  "skippedCount": string;
+  "errorCount": string;
+  "failureCode"?: string;
+  "createdAt": string;
+  "updatedAt": string;
+}>> {
+      try {
+        const resp = await requestRaw("POST", "/api/v1/system/regions/imports/{id}/revalidate".replace("{id}", encodeURIComponent(String(input.params.id))), undefined, undefined, requestOptions);
+        return { ok: true, status: resp.status, data: await readJsonOrThrow<{
+  "id": string;
+  "state": string;
+  "format": string;
+  "baseRevision"?: string;
+  "previewVersion": string;
+  "retryable": boolean;
+  "processed": string;
+  "createdCount": string;
+  "updatedCount": string;
+  "skippedCount": string;
+  "errorCount": string;
+  "failureCode"?: string;
+  "createdAt": string;
+  "updatedAt": string;
+}>(resp) };
+      } catch (err) {
+        return toApiError(err);
+      }
+    },
+    async systemRegionImportRetry(input: { params: { id: string } }, requestOptions?: RequestOptions): Promise<ApiResult<{
+  "id": string;
+  "state": string;
+  "format": string;
+  "baseRevision"?: string;
+  "previewVersion": string;
+  "retryable": boolean;
+  "processed": string;
+  "createdCount": string;
+  "updatedCount": string;
+  "skippedCount": string;
+  "errorCount": string;
+  "failureCode"?: string;
+  "createdAt": string;
+  "updatedAt": string;
+}>> {
+      try {
+        const resp = await requestRaw("POST", "/api/v1/system/regions/imports/{id}/retry".replace("{id}", encodeURIComponent(String(input.params.id))), undefined, undefined, requestOptions);
+        return { ok: true, status: resp.status, data: await readJsonOrThrow<{
+  "id": string;
+  "state": string;
+  "format": string;
+  "baseRevision"?: string;
+  "previewVersion": string;
+  "retryable": boolean;
+  "processed": string;
+  "createdCount": string;
+  "updatedCount": string;
+  "skippedCount": string;
+  "errorCount": string;
+  "failureCode"?: string;
+  "createdAt": string;
+  "updatedAt": string;
+}>(resp) };
+      } catch (err) {
+        return toApiError(err);
+      }
+    },
+    async systemRegionImportCancel(input: { params: { id: string } }, requestOptions?: RequestOptions): Promise<ApiResult<{
+  "id": string;
+  "state": string;
+  "format": string;
+  "baseRevision"?: string;
+  "previewVersion": string;
+  "retryable": boolean;
+  "processed": string;
+  "createdCount": string;
+  "updatedCount": string;
+  "skippedCount": string;
+  "errorCount": string;
+  "failureCode"?: string;
+  "createdAt": string;
+  "updatedAt": string;
+}>> {
+      try {
+        const resp = await requestRaw("POST", "/api/v1/system/regions/imports/{id}/cancel".replace("{id}", encodeURIComponent(String(input.params.id))), undefined, undefined, requestOptions);
+        return { ok: true, status: resp.status, data: await readJsonOrThrow<{
+  "id": string;
+  "state": string;
+  "format": string;
+  "baseRevision"?: string;
+  "previewVersion": string;
+  "retryable": boolean;
+  "processed": string;
+  "createdCount": string;
+  "updatedCount": string;
+  "skippedCount": string;
+  "errorCount": string;
+  "failureCode"?: string;
+  "createdAt": string;
+  "updatedAt": string;
+}>(resp) };
+      } catch (err) {
+        return toApiError(err);
+      }
+    },
+    async systemRegionChildren(input?: { query?: { parentId?: string; keyword?: string; status?: number } }, requestOptions?: RequestOptions): Promise<ApiResult<Array<RegionItem>>> {
+      try {
+        const resp = await requestRaw("GET", "/api/v1/system/regions/children", input?.query as Record<string, unknown> | undefined, undefined, requestOptions);
+        return { ok: true, status: resp.status, data: await readJsonOrThrow<Array<RegionItem>>(resp) };
+      } catch (err) {
+        return toApiError(err);
+      }
+    },
+    async systemRegionPage(input?: { query?: { pageNum?: number; pageSize?: number; keyword?: string; parentId?: string; ancestorId?: string; status?: number } }, requestOptions?: RequestOptions): Promise<ApiResult<PageResultRegionItem>> {
+      try {
+        const resp = await requestRaw("GET", "/api/v1/system/regions", input?.query as Record<string, unknown> | undefined, undefined, requestOptions);
+        return { ok: true, status: resp.status, data: await readJsonOrThrow<PageResultRegionItem>(resp) };
+      } catch (err) {
+        return toApiError(err);
+      }
+    },
+    async systemRegionCreate(input: { body: CreateRegionReq }, requestOptions?: RequestOptions): Promise<ApiResult<RegionItem>> {
+      try {
+        const resp = await requestRaw("POST", "/api/v1/system/regions", undefined, input.body, requestOptions);
+        return { ok: true, status: resp.status, data: await readJsonOrThrow<RegionItem>(resp) };
+      } catch (err) {
+        return toApiError(err);
+      }
+    },
+    async systemRegionAncestors(input: { params: { id: string } }, requestOptions?: RequestOptions): Promise<ApiResult<Array<RegionItem>>> {
+      try {
+        const resp = await requestRaw("GET", "/api/v1/system/regions/{id}/ancestors".replace("{id}", encodeURIComponent(String(input.params.id))), undefined, undefined, requestOptions);
+        return { ok: true, status: resp.status, data: await readJsonOrThrow<Array<RegionItem>>(resp) };
+      } catch (err) {
+        return toApiError(err);
+      }
+    },
+    async systemRegionGet(input: { params: { id: string } }, requestOptions?: RequestOptions): Promise<ApiResult<RegionItem>> {
+      try {
+        const resp = await requestRaw("GET", "/api/v1/system/regions/{id}".replace("{id}", encodeURIComponent(String(input.params.id))), undefined, undefined, requestOptions);
+        return { ok: true, status: resp.status, data: await readJsonOrThrow<RegionItem>(resp) };
+      } catch (err) {
+        return toApiError(err);
+      }
+    },
+    async systemRegionUpdate(input: { params: { id: string }; body: UpdateRegionReq }, requestOptions?: RequestOptions): Promise<ApiResult<RegionItem>> {
+      try {
+        const resp = await requestRaw("PUT", "/api/v1/system/regions/{id}".replace("{id}", encodeURIComponent(String(input.params.id))), undefined, input.body, requestOptions);
+        return { ok: true, status: resp.status, data: await readJsonOrThrow<RegionItem>(resp) };
+      } catch (err) {
+        return toApiError(err);
+      }
+    },
+    async systemRegionDelete(input: { params: { id: string } }, requestOptions?: RequestOptions): Promise<ApiResult<void>> {
+      try {
+        const resp = await requestRaw("DELETE", "/api/v1/system/regions/{id}".replace("{id}", encodeURIComponent(String(input.params.id))), undefined, undefined, requestOptions);
+        return { ok: true, status: resp.status, data: undefined };
+      } catch (err) {
+        return toApiError(err);
+      }
+    },
+    async systemRegionChangeStatus(input: { params: { id: string }; body: VersionedStatusReq }, requestOptions?: RequestOptions): Promise<ApiResult<RegionItem>> {
+      try {
+        const resp = await requestRaw("PUT", "/api/v1/system/regions/{id}/status".replace("{id}", encodeURIComponent(String(input.params.id))), undefined, input.body, requestOptions);
+        return { ok: true, status: resp.status, data: await readJsonOrThrow<RegionItem>(resp) };
+      } catch (err) {
+        return toApiError(err);
+      }
+    },
+    async systemRegionMove(input: { params: { id: string }; body: MoveParentReq }, requestOptions?: RequestOptions): Promise<ApiResult<RegionItem>> {
+      try {
+        const resp = await requestRaw("PUT", "/api/v1/system/regions/{id}/parent".replace("{id}", encodeURIComponent(String(input.params.id))), undefined, input.body, requestOptions);
+        return { ok: true, status: resp.status, data: await readJsonOrThrow<RegionItem>(resp) };
+      } catch (err) {
+        return toApiError(err);
+      }
+    },
+    async systemLogOpPage(input?: { query?: { pageNum?: number; pageSize?: number; operatorId?: string; operatorName?: string; moduleName?: string; opType?: string; status?: string; targetId?: string; traceId?: string; startAt?: string; endAt?: string } }, requestOptions?: RequestOptions): Promise<ApiResult<PageResultOpLogSummary>> {
+      try {
+        const resp = await requestRaw("GET", "/api/v1/system/logs/operations", input?.query as Record<string, unknown> | undefined, undefined, requestOptions);
+        return { ok: true, status: resp.status, data: await readJsonOrThrow<PageResultOpLogSummary>(resp) };
+      } catch (err) {
+        return toApiError(err);
+      }
+    },
+    async systemLogOpGet(input: { params: { id: string } }, requestOptions?: RequestOptions): Promise<ApiResult<OpLogDetail>> {
+      try {
+        const resp = await requestRaw("GET", "/api/v1/system/logs/operations/{id}".replace("{id}", encodeURIComponent(String(input.params.id))), undefined, undefined, requestOptions);
+        return { ok: true, status: resp.status, data: await readJsonOrThrow<OpLogDetail>(resp) };
+      } catch (err) {
+        return toApiError(err);
+      }
+    },
+    async systemLogLoginPage(input?: { query?: { pageNum?: number; pageSize?: number; operatorId?: string; attemptedUsername?: string; status?: string; traceId?: string; startAt?: string; endAt?: string } }, requestOptions?: RequestOptions): Promise<ApiResult<PageResultLoginLogItem>> {
+      try {
+        const resp = await requestRaw("GET", "/api/v1/system/logs/logins", input?.query as Record<string, unknown> | undefined, undefined, requestOptions);
+        return { ok: true, status: resp.status, data: await readJsonOrThrow<PageResultLoginLogItem>(resp) };
+      } catch (err) {
+        return toApiError(err);
+      }
+    },
+    async systemLogLoginGet(input: { params: { id: string } }, requestOptions?: RequestOptions): Promise<ApiResult<LoginLogItem>> {
+      try {
+        const resp = await requestRaw("GET", "/api/v1/system/logs/logins/{id}".replace("{id}", encodeURIComponent(String(input.params.id))), undefined, undefined, requestOptions);
+        return { ok: true, status: resp.status, data: await readJsonOrThrow<LoginLogItem>(resp) };
+      } catch (err) {
+        return toApiError(err);
+      }
+    },
+    async systemLogActionEvents(input: { body: ActionEventBatchReq }, requestOptions?: RequestOptions): Promise<ApiResult<ActionEventAckResp>> {
+      try {
+        const resp = await requestRaw("POST", "/api/v1/system/logs/actions/events", undefined, input.body, requestOptions);
+        return { ok: true, status: resp.status, data: await readJsonOrThrow<ActionEventAckResp>(resp) };
+      } catch (err) {
+        return toApiError(err);
+      }
+    },
+    async systemLogActionBeacon(requestOptions?: RequestOptions): Promise<ApiResult<unknown>> {
+      try {
+        const resp = await requestRaw("POST", "/api/v1/system/logs/actions/beacon", undefined, undefined, requestOptions);
+        return { ok: true, status: resp.status, data: await readJsonOrThrow<unknown>(resp) };
+      } catch (err) {
+        return toApiError(err);
+      }
+    },
+    async systemLogActionPage(input?: { query?: { pageNum?: number; pageSize?: number; operatorId?: string; eventType?: string; actionCode?: string; traceId?: string; startAt?: string; endAt?: string } }, requestOptions?: RequestOptions): Promise<ApiResult<PageResultActionLogSummary>> {
+      try {
+        const resp = await requestRaw("GET", "/api/v1/system/logs/actions", input?.query as Record<string, unknown> | undefined, undefined, requestOptions);
+        return { ok: true, status: resp.status, data: await readJsonOrThrow<PageResultActionLogSummary>(resp) };
+      } catch (err) {
+        return toApiError(err);
+      }
+    },
+    async systemLogActionGet(input: { params: { id: string } }, requestOptions?: RequestOptions): Promise<ApiResult<ActionLogDetail>> {
+      try {
+        const resp = await requestRaw("GET", "/api/v1/system/logs/actions/{id}".replace("{id}", encodeURIComponent(String(input.params.id))), undefined, undefined, requestOptions);
+        return { ok: true, status: resp.status, data: await readJsonOrThrow<ActionLogDetail>(resp) };
+      } catch (err) {
+        return toApiError(err);
+      }
+    },
+    async systemFileListStorages(requestOptions?: RequestOptions): Promise<ApiResult<Array<StorageInstanceResp>>> {
+      try {
+        const resp = await requestRaw("GET", "/api/v1/system/files/storages", undefined, undefined, requestOptions);
+        return { ok: true, status: resp.status, data: await readJsonOrThrow<Array<StorageInstanceResp>>(resp) };
+      } catch (err) {
+        return toApiError(err);
+      }
+    },
+    async systemFileUpsertStorage(input: { body: UpsertStorageReq }, requestOptions?: RequestOptions): Promise<ApiResult<StorageInstanceResp>> {
+      try {
+        const resp = await requestRaw("POST", "/api/v1/system/files/storages", undefined, input.body, requestOptions);
+        return { ok: true, status: resp.status, data: await readJsonOrThrow<StorageInstanceResp>(resp) };
+      } catch (err) {
+        return toApiError(err);
+      }
+    },
+    async systemFileSetDefaultStorage(input: { params: { storageId: string } }, requestOptions?: RequestOptions): Promise<ApiResult<unknown>> {
+      try {
+        const resp = await requestRaw("PUT", "/api/v1/system/files/storages/{storage_id}/default".replace("{storage_id}", encodeURIComponent(String(input.params.storageId))), undefined, undefined, requestOptions);
+        return { ok: true, status: resp.status, data: await readJsonOrThrow<unknown>(resp) };
+      } catch (err) {
+        return toApiError(err);
+      }
+    },
+    async systemFileDeleteStorage(input: { params: { storageId: string } }, requestOptions?: RequestOptions): Promise<ApiResult<unknown>> {
+      try {
+        const resp = await requestRaw("DELETE", "/api/v1/system/files/storages/{storage_id}".replace("{storage_id}", encodeURIComponent(String(input.params.storageId))), undefined, undefined, requestOptions);
+        return { ok: true, status: resp.status, data: await readJsonOrThrow<unknown>(resp) };
+      } catch (err) {
+        return toApiError(err);
+      }
+    },
+    async systemFileUpload(requestOptions?: RequestOptions): Promise<ApiResult<unknown>> {
+      try {
+        const resp = await requestRaw("POST", "/api/v1/system/files/upload", undefined, undefined, requestOptions);
+        return { ok: true, status: resp.status, data: await readJsonOrThrow<unknown>(resp) };
+      } catch (err) {
+        return toApiError(err);
+      }
+    },
+    async systemFileBatch(input: { body: BatchIdsReq }, requestOptions?: RequestOptions): Promise<ApiResult<Array<FileInfoResp>>> {
+      try {
+        const resp = await requestRaw("POST", "/api/v1/system/files/batch", undefined, input.body, requestOptions);
+        return { ok: true, status: resp.status, data: await readJsonOrThrow<Array<FileInfoResp>>(resp) };
+      } catch (err) {
+        return toApiError(err);
+      }
+    },
+    async systemFilePage(input?: { query?: { pageNum?: number; pageSize?: number; keyword?: string; storageId?: string } }, requestOptions?: RequestOptions): Promise<ApiResult<PageResultFileInfoResp>> {
+      try {
+        const resp = await requestRaw("GET", "/api/v1/system/files", input?.query as Record<string, unknown> | undefined, undefined, requestOptions);
+        return { ok: true, status: resp.status, data: await readJsonOrThrow<PageResultFileInfoResp>(resp) };
+      } catch (err) {
+        return toApiError(err);
+      }
+    },
+    async systemFilePreview(input: { params: { id: string } }, requestOptions?: RequestOptions): Promise<ApiResult<unknown>> {
+      try {
+        const resp = await requestRaw("GET", "/api/v1/system/files/{id}/preview".replace("{id}", encodeURIComponent(String(input.params.id))), undefined, undefined, requestOptions);
+        return { ok: true, status: resp.status, data: await readJsonOrThrow<unknown>(resp) };
+      } catch (err) {
+        return toApiError(err);
+      }
+    },
+    async systemFileDownload(input: { params: { id: string } }, requestOptions?: RequestOptions): Promise<ApiResult<unknown>> {
+      try {
+        const resp = await requestRaw("GET", "/api/v1/system/files/{id}/download".replace("{id}", encodeURIComponent(String(input.params.id))), undefined, undefined, requestOptions);
+        return { ok: true, status: resp.status, data: await readJsonOrThrow<unknown>(resp) };
+      } catch (err) {
+        return toApiError(err);
+      }
+    },
+    async systemFileGet(input: { params: { id: string } }, requestOptions?: RequestOptions): Promise<ApiResult<FileInfoResp>> {
+      try {
+        const resp = await requestRaw("GET", "/api/v1/system/files/{id}".replace("{id}", encodeURIComponent(String(input.params.id))), undefined, undefined, requestOptions);
+        return { ok: true, status: resp.status, data: await readJsonOrThrow<FileInfoResp>(resp) };
+      } catch (err) {
+        return toApiError(err);
+      }
+    },
+    async systemFileDelete(input: { params: { id: string } }, requestOptions?: RequestOptions): Promise<ApiResult<unknown>> {
+      try {
+        const resp = await requestRaw("DELETE", "/api/v1/system/files/{id}".replace("{id}", encodeURIComponent(String(input.params.id))), undefined, undefined, requestOptions);
+        return { ok: true, status: resp.status, data: await readJsonOrThrow<unknown>(resp) };
+      } catch (err) {
+        return toApiError(err);
+      }
+    },
+    async serviceCenterServiceList(requestOptions?: RequestOptions): Promise<ApiResult<Array<ProxyServiceOption>>> {
+      try {
+        const resp = await requestRaw("GET", "/api/v1/service-center/services/list", undefined, undefined, requestOptions);
+        return { ok: true, status: resp.status, data: await readJsonOrThrow<Array<ProxyServiceOption>>(resp) };
+      } catch (err) {
+        return toApiError(err);
+      }
+    },
+    async serviceCenterServicePage(input?: { query?: { pageNum?: number; pageSize?: number; keyword?: string; status?: number; serviceType?: string } }, requestOptions?: RequestOptions): Promise<ApiResult<PageResultProxyServiceItem>> {
+      try {
+        const resp = await requestRaw("GET", "/api/v1/service-center/services", input?.query as Record<string, unknown> | undefined, undefined, requestOptions);
+        return { ok: true, status: resp.status, data: await readJsonOrThrow<PageResultProxyServiceItem>(resp) };
+      } catch (err) {
+        return toApiError(err);
+      }
+    },
+    async serviceCenterServiceCreate(input: { body: CreateProxyServiceReq }, requestOptions?: RequestOptions): Promise<ApiResult<ProxyServiceDetail>> {
+      try {
+        const resp = await requestRaw("POST", "/api/v1/service-center/services", undefined, input.body, requestOptions);
+        return { ok: true, status: resp.status, data: await readJsonOrThrow<ProxyServiceDetail>(resp) };
+      } catch (err) {
+        return toApiError(err);
+      }
+    },
+    async serviceCenterServiceGet(input: { params: { id: string } }, requestOptions?: RequestOptions): Promise<ApiResult<ProxyServiceDetail>> {
+      try {
+        const resp = await requestRaw("GET", "/api/v1/service-center/services/{id}".replace("{id}", encodeURIComponent(String(input.params.id))), undefined, undefined, requestOptions);
+        return { ok: true, status: resp.status, data: await readJsonOrThrow<ProxyServiceDetail>(resp) };
+      } catch (err) {
+        return toApiError(err);
+      }
+    },
+    async serviceCenterServiceUpdate(input: { params: { id: string }; body: UpdateProxyServiceReq }, requestOptions?: RequestOptions): Promise<ApiResult<ProxyServiceDetail>> {
+      try {
+        const resp = await requestRaw("PUT", "/api/v1/service-center/services/{id}".replace("{id}", encodeURIComponent(String(input.params.id))), undefined, input.body, requestOptions);
+        return { ok: true, status: resp.status, data: await readJsonOrThrow<ProxyServiceDetail>(resp) };
+      } catch (err) {
+        return toApiError(err);
+      }
+    },
+    async serviceCenterServiceDelete(input: { params: { id: string } }, requestOptions?: RequestOptions): Promise<ApiResult<void>> {
+      try {
+        const resp = await requestRaw("DELETE", "/api/v1/service-center/services/{id}".replace("{id}", encodeURIComponent(String(input.params.id))), undefined, undefined, requestOptions);
+        return { ok: true, status: resp.status, data: undefined };
+      } catch (err) {
+        return toApiError(err);
+      }
+    },
+    async serviceCenterServiceChangeStatus(input: { params: { id: string }; body: RevisionStatusReq }, requestOptions?: RequestOptions): Promise<ApiResult<ProxyServiceDetail>> {
+      try {
+        const resp = await requestRaw("PUT", "/api/v1/service-center/services/{id}/status".replace("{id}", encodeURIComponent(String(input.params.id))), undefined, input.body, requestOptions);
+        return { ok: true, status: resp.status, data: await readJsonOrThrow<ProxyServiceDetail>(resp) };
+      } catch (err) {
+        return toApiError(err);
+      }
+    },
+    async serviceCenterEndpointList(requestOptions?: RequestOptions): Promise<ApiResult<Array<ProxyEndpointOption>>> {
+      try {
+        const resp = await requestRaw("GET", "/api/v1/service-center/endpoints/list", undefined, undefined, requestOptions);
+        return { ok: true, status: resp.status, data: await readJsonOrThrow<Array<ProxyEndpointOption>>(resp) };
+      } catch (err) {
+        return toApiError(err);
+      }
+    },
+    async serviceCenterEndpointPage(input?: { query?: { pageNum?: number; pageSize?: number; keyword?: string; status?: number; serviceId?: string } }, requestOptions?: RequestOptions): Promise<ApiResult<PageResultProxyEndpointItem>> {
+      try {
+        const resp = await requestRaw("GET", "/api/v1/service-center/endpoints", input?.query as Record<string, unknown> | undefined, undefined, requestOptions);
+        return { ok: true, status: resp.status, data: await readJsonOrThrow<PageResultProxyEndpointItem>(resp) };
+      } catch (err) {
+        return toApiError(err);
+      }
+    },
+    async serviceCenterEndpointCreate(input: { body: CreateProxyEndpointReq }, requestOptions?: RequestOptions): Promise<ApiResult<ProxyEndpointDetail>> {
+      try {
+        const resp = await requestRaw("POST", "/api/v1/service-center/endpoints", undefined, input.body, requestOptions);
+        return { ok: true, status: resp.status, data: await readJsonOrThrow<ProxyEndpointDetail>(resp) };
+      } catch (err) {
+        return toApiError(err);
+      }
+    },
+    async serviceCenterEndpointDebugContext(input: { params: { id: string } }, requestOptions?: RequestOptions): Promise<ApiResult<ProxyDebugContextResp>> {
+      try {
+        const resp = await requestRaw("GET", "/api/v1/service-center/endpoints/{id}/debug-context".replace("{id}", encodeURIComponent(String(input.params.id))), undefined, undefined, requestOptions);
+        return { ok: true, status: resp.status, data: await readJsonOrThrow<ProxyDebugContextResp>(resp) };
+      } catch (err) {
+        return toApiError(err);
+      }
+    },
+    async serviceCenterEndpointGet(input: { params: { id: string } }, requestOptions?: RequestOptions): Promise<ApiResult<ProxyEndpointDetail>> {
+      try {
+        const resp = await requestRaw("GET", "/api/v1/service-center/endpoints/{id}".replace("{id}", encodeURIComponent(String(input.params.id))), undefined, undefined, requestOptions);
+        return { ok: true, status: resp.status, data: await readJsonOrThrow<ProxyEndpointDetail>(resp) };
+      } catch (err) {
+        return toApiError(err);
+      }
+    },
+    async serviceCenterEndpointUpdate(input: { params: { id: string }; body: UpdateProxyEndpointReq }, requestOptions?: RequestOptions): Promise<ApiResult<ProxyEndpointDetail>> {
+      try {
+        const resp = await requestRaw("PUT", "/api/v1/service-center/endpoints/{id}".replace("{id}", encodeURIComponent(String(input.params.id))), undefined, input.body, requestOptions);
+        return { ok: true, status: resp.status, data: await readJsonOrThrow<ProxyEndpointDetail>(resp) };
+      } catch (err) {
+        return toApiError(err);
+      }
+    },
+    async serviceCenterEndpointDelete(input: { params: { id: string } }, requestOptions?: RequestOptions): Promise<ApiResult<void>> {
+      try {
+        const resp = await requestRaw("DELETE", "/api/v1/service-center/endpoints/{id}".replace("{id}", encodeURIComponent(String(input.params.id))), undefined, undefined, requestOptions);
+        return { ok: true, status: resp.status, data: undefined };
+      } catch (err) {
+        return toApiError(err);
+      }
+    },
+    async serviceCenterEndpointChangeStatus(input: { params: { id: string }; body: RevisionStatusReq }, requestOptions?: RequestOptions): Promise<ApiResult<ProxyEndpointDetail>> {
+      try {
+        const resp = await requestRaw("PUT", "/api/v1/service-center/endpoints/{id}/status".replace("{id}", encodeURIComponent(String(input.params.id))), undefined, input.body, requestOptions);
+        return { ok: true, status: resp.status, data: await readJsonOrThrow<ProxyEndpointDetail>(resp) };
+      } catch (err) {
+        return toApiError(err);
+      }
+    },
+    async serviceCenterStructureList(requestOptions?: RequestOptions): Promise<ApiResult<Array<ProxyStructureOption>>> {
+      try {
+        const resp = await requestRaw("GET", "/api/v1/service-center/structures/list", undefined, undefined, requestOptions);
+        return { ok: true, status: resp.status, data: await readJsonOrThrow<Array<ProxyStructureOption>>(resp) };
+      } catch (err) {
+        return toApiError(err);
+      }
+    },
+    async serviceCenterStructurePage(input?: { query?: { pageNum?: number; pageSize?: number; keyword?: string } }, requestOptions?: RequestOptions): Promise<ApiResult<PageResultProxyStructureItem>> {
+      try {
+        const resp = await requestRaw("GET", "/api/v1/service-center/structures", input?.query as Record<string, unknown> | undefined, undefined, requestOptions);
+        return { ok: true, status: resp.status, data: await readJsonOrThrow<PageResultProxyStructureItem>(resp) };
+      } catch (err) {
+        return toApiError(err);
+      }
+    },
+    async serviceCenterStructureCreate(input: { body: CreateProxyStructureReq }, requestOptions?: RequestOptions): Promise<ApiResult<ProxyStructureDetail>> {
+      try {
+        const resp = await requestRaw("POST", "/api/v1/service-center/structures", undefined, input.body, requestOptions);
+        return { ok: true, status: resp.status, data: await readJsonOrThrow<ProxyStructureDetail>(resp) };
+      } catch (err) {
+        return toApiError(err);
+      }
+    },
+    async serviceCenterStructureGet(input: { params: { id: string } }, requestOptions?: RequestOptions): Promise<ApiResult<ProxyStructureDetail>> {
+      try {
+        const resp = await requestRaw("GET", "/api/v1/service-center/structures/{id}".replace("{id}", encodeURIComponent(String(input.params.id))), undefined, undefined, requestOptions);
+        return { ok: true, status: resp.status, data: await readJsonOrThrow<ProxyStructureDetail>(resp) };
+      } catch (err) {
+        return toApiError(err);
+      }
+    },
+    async serviceCenterStructureUpdate(input: { params: { id: string }; body: UpdateProxyStructureReq }, requestOptions?: RequestOptions): Promise<ApiResult<ProxyStructureDetail>> {
+      try {
+        const resp = await requestRaw("PUT", "/api/v1/service-center/structures/{id}".replace("{id}", encodeURIComponent(String(input.params.id))), undefined, input.body, requestOptions);
+        return { ok: true, status: resp.status, data: await readJsonOrThrow<ProxyStructureDetail>(resp) };
+      } catch (err) {
+        return toApiError(err);
+      }
+    },
+    async serviceCenterStructureDelete(input: { params: { id: string } }, requestOptions?: RequestOptions): Promise<ApiResult<void>> {
+      try {
+        const resp = await requestRaw("DELETE", "/api/v1/service-center/structures/{id}".replace("{id}", encodeURIComponent(String(input.params.id))), undefined, undefined, requestOptions);
+        return { ok: true, status: resp.status, data: undefined };
+      } catch (err) {
+        return toApiError(err);
+      }
+    },
+    async serviceCenterStructureChangeStatus(input: { params: { id: string }; body: RevisionStatusReq }, requestOptions?: RequestOptions): Promise<ApiResult<ProxyStructureDetail>> {
+      try {
+        const resp = await requestRaw("PUT", "/api/v1/service-center/structures/{id}/status".replace("{id}", encodeURIComponent(String(input.params.id))), undefined, input.body, requestOptions);
+        return { ok: true, status: resp.status, data: await readJsonOrThrow<ProxyStructureDetail>(resp) };
+      } catch (err) {
+        return toApiError(err);
+      }
+    },
+    async systemJobPage(input?: { query?: { pageNum?: number; pageSize?: number; keyword?: string; status?: number } }, requestOptions?: RequestOptions): Promise<ApiResult<PageResultSysJobItem>> {
+      try {
+        const resp = await requestRaw("GET", "/api/v1/system/jobs", input?.query as Record<string, unknown> | undefined, undefined, requestOptions);
+        return { ok: true, status: resp.status, data: await readJsonOrThrow<PageResultSysJobItem>(resp) };
+      } catch (err) {
+        return toApiError(err);
+      }
+    },
+    async systemJobCreate(input: { body: CreateJobReq }, requestOptions?: RequestOptions): Promise<ApiResult<SysJobItem>> {
+      try {
+        const resp = await requestRaw("POST", "/api/v1/system/jobs", undefined, input.body, requestOptions);
+        return { ok: true, status: resp.status, data: await readJsonOrThrow<SysJobItem>(resp) };
+      } catch (err) {
+        return toApiError(err);
+      }
+    },
+    async systemJobLogPage(input?: { query?: { pageNum?: number; pageSize?: number; jobId?: string; jobCode?: string; status?: string; traceId?: string } }, requestOptions?: RequestOptions): Promise<ApiResult<PageResultSysJobLogItem>> {
+      try {
+        const resp = await requestRaw("GET", "/api/v1/system/jobs/logs", input?.query as Record<string, unknown> | undefined, undefined, requestOptions);
+        return { ok: true, status: resp.status, data: await readJsonOrThrow<PageResultSysJobLogItem>(resp) };
+      } catch (err) {
+        return toApiError(err);
+      }
+    },
+    async systemJobLogGet(input: { params: { id: string } }, requestOptions?: RequestOptions): Promise<ApiResult<SysJobLogItem>> {
+      try {
+        const resp = await requestRaw("GET", "/api/v1/system/jobs/logs/{id}".replace("{id}", encodeURIComponent(String(input.params.id))), undefined, undefined, requestOptions);
+        return { ok: true, status: resp.status, data: await readJsonOrThrow<SysJobLogItem>(resp) };
+      } catch (err) {
+        return toApiError(err);
+      }
+    },
+    async systemJobPreviewCron(input: { body: CronPreviewReq }, requestOptions?: RequestOptions): Promise<ApiResult<CronPreviewResp>> {
+      try {
+        const resp = await requestRaw("POST", "/api/v1/system/jobs/cron-preview", undefined, input.body, requestOptions);
+        return { ok: true, status: resp.status, data: await readJsonOrThrow<CronPreviewResp>(resp) };
+      } catch (err) {
+        return toApiError(err);
+      }
+    },
+    async systemJobGet(input: { params: { id: string } }, requestOptions?: RequestOptions): Promise<ApiResult<SysJobItem>> {
+      try {
+        const resp = await requestRaw("GET", "/api/v1/system/jobs/{id}".replace("{id}", encodeURIComponent(String(input.params.id))), undefined, undefined, requestOptions);
+        return { ok: true, status: resp.status, data: await readJsonOrThrow<SysJobItem>(resp) };
+      } catch (err) {
+        return toApiError(err);
+      }
+    },
+    async systemJobUpdate(input: { params: { id: string }; body: UpdateJobReq }, requestOptions?: RequestOptions): Promise<ApiResult<SysJobItem>> {
+      try {
+        const resp = await requestRaw("PUT", "/api/v1/system/jobs/{id}".replace("{id}", encodeURIComponent(String(input.params.id))), undefined, input.body, requestOptions);
+        return { ok: true, status: resp.status, data: await readJsonOrThrow<SysJobItem>(resp) };
+      } catch (err) {
+        return toApiError(err);
+      }
+    },
+    async systemJobDelete(input: { params: { id: string } }, requestOptions?: RequestOptions): Promise<ApiResult<void>> {
+      try {
+        const resp = await requestRaw("DELETE", "/api/v1/system/jobs/{id}".replace("{id}", encodeURIComponent(String(input.params.id))), undefined, undefined, requestOptions);
+        return { ok: true, status: resp.status, data: undefined };
+      } catch (err) {
+        return toApiError(err);
+      }
+    },
+    async systemJobChangeStatus(input: { params: { id: string }; body: VersionedStatusReq }, requestOptions?: RequestOptions): Promise<ApiResult<SysJobItem>> {
+      try {
+        const resp = await requestRaw("PUT", "/api/v1/system/jobs/{id}/status".replace("{id}", encodeURIComponent(String(input.params.id))), undefined, input.body, requestOptions);
+        return { ok: true, status: resp.status, data: await readJsonOrThrow<SysJobItem>(resp) };
+      } catch (err) {
+        return toApiError(err);
+      }
+    },
+    async systemJobTrigger(input: { params: { id: string } }, requestOptions?: RequestOptions): Promise<ApiResult<{
+  "jobCode": string;
+  "traceId": string;
+  "accepted": boolean;
+}>> {
+      try {
+        const resp = await requestRaw("POST", "/api/v1/system/jobs/{id}/trigger".replace("{id}", encodeURIComponent(String(input.params.id))), undefined, undefined, requestOptions);
+        return { ok: true, status: resp.status, data: await readJsonOrThrow<{
+  "jobCode": string;
+  "traceId": string;
+  "accepted": boolean;
+}>(resp) };
       } catch (err) {
         return toApiError(err);
       }
@@ -774,26 +4218,318 @@ export function createClient(options: ClientOptions) {
     systemInfo: {
       get: ops.systemInfoGet,
     },
+    auth: {
+      login: ops.authLogin,
+      logout: ops.authLogout,
+      openSafe: ops.authOpenSafe,
+      currentUser: ops.authCurrentUser,
+      navMenus: ops.authNavMenus,
+    },
     systemUser: {
       page: ops.systemUserPage,
       create: ops.systemUserCreate,
+      get: ops.systemUserGet,
+      update: ops.systemUserUpdate,
       delete: ops.systemUserDelete,
+      changeStatus: ops.systemUserChangeStatus,
+      resetPassword: ops.systemUserResetPassword,
+      assignRoles: ops.systemUserAssignRoles,
     },
-    systemDict: {
-      list: ops.systemDictList,
+    systemRole: {
+      tree: ops.systemRoleTree,
+      list: ops.systemRoleList,
+      page: ops.systemRolePage,
+      create: ops.systemRoleCreate,
+      get: ops.systemRoleGet,
+      update: ops.systemRoleUpdate,
+      delete: ops.systemRoleDelete,
+      menuIds: ops.systemRoleMenuIds,
+      assignMenus: ops.systemRoleAssignMenus,
+      addUsers: ops.systemRoleAddUsers,
+      removeUser: ops.systemRoleRemoveUser,
+    },
+    systemMenu: {
+      tree: ops.systemMenuTree,
+      selectTree: ops.systemMenuSelectTree,
+      get: ops.systemMenuGet,
+      update: ops.systemMenuUpdate,
+      delete: ops.systemMenuDelete,
+      create: ops.systemMenuCreate,
+    },
+    systemAuthz: {
+      menus: ops.systemAuthzMenus,
+      roles: ops.systemAuthzRoles,
+      users: ops.systemAuthzUsers,
+    },
+    systemDictType: {
+      list: ops.systemDictTypeList,
+      page: ops.systemDictTypePage,
+      create: ops.systemDictTypeCreate,
+      get: ops.systemDictTypeGet,
+      update: ops.systemDictTypeUpdate,
+      delete: ops.systemDictTypeDelete,
+      changeStatus: ops.systemDictTypeChangeStatus,
+    },
+    systemDictItem: {
+      list: ops.systemDictItemList,
+      page: ops.systemDictItemPage,
+      create: ops.systemDictItemCreate,
+      ancestors: ops.systemDictItemAncestors,
+      get: ops.systemDictItemGet,
+      update: ops.systemDictItemUpdate,
+      delete: ops.systemDictItemDelete,
+      changeStatus: ops.systemDictItemChangeStatus,
+      move: ops.systemDictItemMove,
+    },
+    lookup: {
+      dictByCodePage: ops.lookupDictByCodePage,
+      dictByCodes: ops.lookupDictByCodes,
+      dictByIdPage: ops.lookupDictByIdPage,
+      dictResolve: ops.lookupDictResolve,
+      regionPage: ops.lookupRegionPage,
+      regionResolve: ops.lookupRegionResolve,
+    },
+    systemRegionImport: {
+      templateCsv: ops.systemRegionImportTemplateCsv,
+      upload: ops.systemRegionImportUpload,
+      get: ops.systemRegionImportGet,
+      diffPage: ops.systemRegionImportDiffPage,
+      errorsPage: ops.systemRegionImportErrorsPage,
+      confirm: ops.systemRegionImportConfirm,
+      revalidate: ops.systemRegionImportRevalidate,
+      retry: ops.systemRegionImportRetry,
+      cancel: ops.systemRegionImportCancel,
+    },
+    systemRegion: {
+      children: ops.systemRegionChildren,
+      page: ops.systemRegionPage,
+      create: ops.systemRegionCreate,
+      ancestors: ops.systemRegionAncestors,
+      get: ops.systemRegionGet,
+      update: ops.systemRegionUpdate,
+      delete: ops.systemRegionDelete,
+      changeStatus: ops.systemRegionChangeStatus,
+      move: ops.systemRegionMove,
+    },
+    systemLog: {
+      opPage: ops.systemLogOpPage,
+      opGet: ops.systemLogOpGet,
+      loginPage: ops.systemLogLoginPage,
+      loginGet: ops.systemLogLoginGet,
+      actionEvents: ops.systemLogActionEvents,
+      actionBeacon: ops.systemLogActionBeacon,
+      actionPage: ops.systemLogActionPage,
+      actionGet: ops.systemLogActionGet,
+    },
+    systemStorage: {
+      systemFileListStorages: ops.systemFileListStorages,
+      systemFileUpsertStorage: ops.systemFileUpsertStorage,
+      systemFileSetDefaultStorage: ops.systemFileSetDefaultStorage,
+      systemFileDeleteStorage: ops.systemFileDeleteStorage,
+    },
+    systemFile: {
+      upload: ops.systemFileUpload,
+      batch: ops.systemFileBatch,
+      page: ops.systemFilePage,
+      preview: ops.systemFilePreview,
+      download: ops.systemFileDownload,
+      get: ops.systemFileGet,
+      delete: ops.systemFileDelete,
+    },
+    serviceCenter: {
+      serviceList: ops.serviceCenterServiceList,
+      servicePage: ops.serviceCenterServicePage,
+      serviceCreate: ops.serviceCenterServiceCreate,
+      serviceGet: ops.serviceCenterServiceGet,
+      serviceUpdate: ops.serviceCenterServiceUpdate,
+      serviceDelete: ops.serviceCenterServiceDelete,
+      serviceChangeStatus: ops.serviceCenterServiceChangeStatus,
+      endpointList: ops.serviceCenterEndpointList,
+      endpointPage: ops.serviceCenterEndpointPage,
+      endpointCreate: ops.serviceCenterEndpointCreate,
+      endpointDebugContext: ops.serviceCenterEndpointDebugContext,
+      endpointGet: ops.serviceCenterEndpointGet,
+      endpointUpdate: ops.serviceCenterEndpointUpdate,
+      endpointDelete: ops.serviceCenterEndpointDelete,
+      endpointChangeStatus: ops.serviceCenterEndpointChangeStatus,
+      structureList: ops.serviceCenterStructureList,
+      structurePage: ops.serviceCenterStructurePage,
+      structureCreate: ops.serviceCenterStructureCreate,
+      structureGet: ops.serviceCenterStructureGet,
+      structureUpdate: ops.serviceCenterStructureUpdate,
+      structureDelete: ops.serviceCenterStructureDelete,
+      structureChangeStatus: ops.serviceCenterStructureChangeStatus,
+    },
+    systemJob: {
+      page: ops.systemJobPage,
+      create: ops.systemJobCreate,
+      logPage: ops.systemJobLogPage,
+      logGet: ops.systemJobLogGet,
+      previewCron: ops.systemJobPreviewCron,
+      get: ops.systemJobGet,
+      update: ops.systemJobUpdate,
+      delete: ops.systemJobDelete,
+      changeStatus: ops.systemJobChangeStatus,
+      trigger: ops.systemJobTrigger,
     },
   };
   const safeTags = {
     systemInfo: {
       get: safeOps.systemInfoGet,
     },
+    auth: {
+      login: safeOps.authLogin,
+      logout: safeOps.authLogout,
+      openSafe: safeOps.authOpenSafe,
+      currentUser: safeOps.authCurrentUser,
+      navMenus: safeOps.authNavMenus,
+    },
     systemUser: {
       page: safeOps.systemUserPage,
       create: safeOps.systemUserCreate,
+      get: safeOps.systemUserGet,
+      update: safeOps.systemUserUpdate,
       delete: safeOps.systemUserDelete,
+      changeStatus: safeOps.systemUserChangeStatus,
+      resetPassword: safeOps.systemUserResetPassword,
+      assignRoles: safeOps.systemUserAssignRoles,
     },
-    systemDict: {
-      list: safeOps.systemDictList,
+    systemRole: {
+      tree: safeOps.systemRoleTree,
+      list: safeOps.systemRoleList,
+      page: safeOps.systemRolePage,
+      create: safeOps.systemRoleCreate,
+      get: safeOps.systemRoleGet,
+      update: safeOps.systemRoleUpdate,
+      delete: safeOps.systemRoleDelete,
+      menuIds: safeOps.systemRoleMenuIds,
+      assignMenus: safeOps.systemRoleAssignMenus,
+      addUsers: safeOps.systemRoleAddUsers,
+      removeUser: safeOps.systemRoleRemoveUser,
+    },
+    systemMenu: {
+      tree: safeOps.systemMenuTree,
+      selectTree: safeOps.systemMenuSelectTree,
+      get: safeOps.systemMenuGet,
+      update: safeOps.systemMenuUpdate,
+      delete: safeOps.systemMenuDelete,
+      create: safeOps.systemMenuCreate,
+    },
+    systemAuthz: {
+      menus: safeOps.systemAuthzMenus,
+      roles: safeOps.systemAuthzRoles,
+      users: safeOps.systemAuthzUsers,
+    },
+    systemDictType: {
+      list: safeOps.systemDictTypeList,
+      page: safeOps.systemDictTypePage,
+      create: safeOps.systemDictTypeCreate,
+      get: safeOps.systemDictTypeGet,
+      update: safeOps.systemDictTypeUpdate,
+      delete: safeOps.systemDictTypeDelete,
+      changeStatus: safeOps.systemDictTypeChangeStatus,
+    },
+    systemDictItem: {
+      list: safeOps.systemDictItemList,
+      page: safeOps.systemDictItemPage,
+      create: safeOps.systemDictItemCreate,
+      ancestors: safeOps.systemDictItemAncestors,
+      get: safeOps.systemDictItemGet,
+      update: safeOps.systemDictItemUpdate,
+      delete: safeOps.systemDictItemDelete,
+      changeStatus: safeOps.systemDictItemChangeStatus,
+      move: safeOps.systemDictItemMove,
+    },
+    lookup: {
+      dictByCodePage: safeOps.lookupDictByCodePage,
+      dictByCodes: safeOps.lookupDictByCodes,
+      dictByIdPage: safeOps.lookupDictByIdPage,
+      dictResolve: safeOps.lookupDictResolve,
+      regionPage: safeOps.lookupRegionPage,
+      regionResolve: safeOps.lookupRegionResolve,
+    },
+    systemRegionImport: {
+      templateCsv: safeOps.systemRegionImportTemplateCsv,
+      upload: safeOps.systemRegionImportUpload,
+      get: safeOps.systemRegionImportGet,
+      diffPage: safeOps.systemRegionImportDiffPage,
+      errorsPage: safeOps.systemRegionImportErrorsPage,
+      confirm: safeOps.systemRegionImportConfirm,
+      revalidate: safeOps.systemRegionImportRevalidate,
+      retry: safeOps.systemRegionImportRetry,
+      cancel: safeOps.systemRegionImportCancel,
+    },
+    systemRegion: {
+      children: safeOps.systemRegionChildren,
+      page: safeOps.systemRegionPage,
+      create: safeOps.systemRegionCreate,
+      ancestors: safeOps.systemRegionAncestors,
+      get: safeOps.systemRegionGet,
+      update: safeOps.systemRegionUpdate,
+      delete: safeOps.systemRegionDelete,
+      changeStatus: safeOps.systemRegionChangeStatus,
+      move: safeOps.systemRegionMove,
+    },
+    systemLog: {
+      opPage: safeOps.systemLogOpPage,
+      opGet: safeOps.systemLogOpGet,
+      loginPage: safeOps.systemLogLoginPage,
+      loginGet: safeOps.systemLogLoginGet,
+      actionEvents: safeOps.systemLogActionEvents,
+      actionBeacon: safeOps.systemLogActionBeacon,
+      actionPage: safeOps.systemLogActionPage,
+      actionGet: safeOps.systemLogActionGet,
+    },
+    systemStorage: {
+      systemFileListStorages: safeOps.systemFileListStorages,
+      systemFileUpsertStorage: safeOps.systemFileUpsertStorage,
+      systemFileSetDefaultStorage: safeOps.systemFileSetDefaultStorage,
+      systemFileDeleteStorage: safeOps.systemFileDeleteStorage,
+    },
+    systemFile: {
+      upload: safeOps.systemFileUpload,
+      batch: safeOps.systemFileBatch,
+      page: safeOps.systemFilePage,
+      preview: safeOps.systemFilePreview,
+      download: safeOps.systemFileDownload,
+      get: safeOps.systemFileGet,
+      delete: safeOps.systemFileDelete,
+    },
+    serviceCenter: {
+      serviceList: safeOps.serviceCenterServiceList,
+      servicePage: safeOps.serviceCenterServicePage,
+      serviceCreate: safeOps.serviceCenterServiceCreate,
+      serviceGet: safeOps.serviceCenterServiceGet,
+      serviceUpdate: safeOps.serviceCenterServiceUpdate,
+      serviceDelete: safeOps.serviceCenterServiceDelete,
+      serviceChangeStatus: safeOps.serviceCenterServiceChangeStatus,
+      endpointList: safeOps.serviceCenterEndpointList,
+      endpointPage: safeOps.serviceCenterEndpointPage,
+      endpointCreate: safeOps.serviceCenterEndpointCreate,
+      endpointDebugContext: safeOps.serviceCenterEndpointDebugContext,
+      endpointGet: safeOps.serviceCenterEndpointGet,
+      endpointUpdate: safeOps.serviceCenterEndpointUpdate,
+      endpointDelete: safeOps.serviceCenterEndpointDelete,
+      endpointChangeStatus: safeOps.serviceCenterEndpointChangeStatus,
+      structureList: safeOps.serviceCenterStructureList,
+      structurePage: safeOps.serviceCenterStructurePage,
+      structureCreate: safeOps.serviceCenterStructureCreate,
+      structureGet: safeOps.serviceCenterStructureGet,
+      structureUpdate: safeOps.serviceCenterStructureUpdate,
+      structureDelete: safeOps.serviceCenterStructureDelete,
+      structureChangeStatus: safeOps.serviceCenterStructureChangeStatus,
+    },
+    systemJob: {
+      page: safeOps.systemJobPage,
+      create: safeOps.systemJobCreate,
+      logPage: safeOps.systemJobLogPage,
+      logGet: safeOps.systemJobLogGet,
+      previewCron: safeOps.systemJobPreviewCron,
+      get: safeOps.systemJobGet,
+      update: safeOps.systemJobUpdate,
+      delete: safeOps.systemJobDelete,
+      changeStatus: safeOps.systemJobChangeStatus,
+      trigger: safeOps.systemJobTrigger,
     },
   };
   return {
@@ -801,14 +4537,40 @@ export function createClient(options: ClientOptions) {
     ...ops,
     tags,
     systemInfo: tags.systemInfo,
+    auth: tags.auth,
     systemUser: tags.systemUser,
-    systemDict: tags.systemDict,
+    systemRole: tags.systemRole,
+    systemMenu: tags.systemMenu,
+    systemAuthz: tags.systemAuthz,
+    systemDictType: tags.systemDictType,
+    systemDictItem: tags.systemDictItem,
+    lookup: tags.lookup,
+    systemRegionImport: tags.systemRegionImport,
+    systemRegion: tags.systemRegion,
+    systemLog: tags.systemLog,
+    systemStorage: tags.systemStorage,
+    systemFile: tags.systemFile,
+    serviceCenter: tags.serviceCenter,
+    systemJob: tags.systemJob,
     safe: {
       ...safeOps,
       tags: safeTags,
       systemInfo: safeTags.systemInfo,
+      auth: safeTags.auth,
       systemUser: safeTags.systemUser,
-      systemDict: safeTags.systemDict,
+      systemRole: safeTags.systemRole,
+      systemMenu: safeTags.systemMenu,
+      systemAuthz: safeTags.systemAuthz,
+      systemDictType: safeTags.systemDictType,
+      systemDictItem: safeTags.systemDictItem,
+      lookup: safeTags.lookup,
+      systemRegionImport: safeTags.systemRegionImport,
+      systemRegion: safeTags.systemRegion,
+      systemLog: safeTags.systemLog,
+      systemStorage: safeTags.systemStorage,
+      systemFile: safeTags.systemFile,
+      serviceCenter: safeTags.serviceCenter,
+      systemJob: safeTags.systemJob,
     },
   };
 }

@@ -1,0 +1,160 @@
+///|
+fn extract_token_from_login_body(body : String) -> String raise {
+  match @json.parse(body) {
+    Object(m) =>
+      match m.get("token") {
+        Some(String(t)) => t
+        _ => fail("missing token in login response")
+      }
+    _ => fail("login response is not an object")
+  }
+}
+
+///|
+async test "auth login, current-user, nav-menus, open-safe one-time replay, logout, and login logs" {
+  let handle = @common.open_database(":memory:")
+  defer (@async.protect_from_cancel(() => handle.close()) catch { _ => () })
+  ignore(
+    @common.migrate_and_seed(
+      handle,
+      admin_init_password="admin123",
+      now_ms=1_750_000_000_000L,
+    ),
+  )
+  let clock = @runtime.FixedClock::FixedClock(
+    start_micros=1_750_000_000_000_000L,
+  )
+  let stores = @common.open_runtime_stores(clock~)
+  defer (@async.protect_from_cancel(() => stores.close()) catch { _ => () })
+  let sessions = @security.TokenSessionManager::TokenSessionManager(
+    kv=stores.kv,
+    clock~,
+  )
+  let ids = @common.IdFactory::IdFactory(worker_id=1, now_ms=() => {
+    @runtime.Clock::now_ms(clock)
+  })
+  let auth_ctx = @auth.AuthContext::AuthContext(
+    db=handle.db,
+    sessions~,
+    ids~,
+    clock~,
+  )
+
+  let app = @ciallo.App::App(clock~)
+    .on_error(@orm_plugin.data_error_mapper)
+    .use_bundle(@auth.build_token_session_bundle(db=handle.db, sessions~))
+  let api = @ciallo.App::App(clock~)
+  @auth.mount_auth_routes(api, auth_ctx)
+  // Add a SafeAuth-guarded probe endpoint to verify 403 SAFE_AUTH_REQUIRED -> openSafe -> 200 -> 403 replay
+  ignore(
+    api.post(
+      "/auth/test-safe-action",
+      _ctx => @http.Response::text("ok"),
+      options=@ciallo.RouteOptions::RouteOptions(
+        operation_id="test_safe_action",
+        before_handle=[
+          @security.require_authenticated(),
+          @security.require_safe_once(scope=@auth.default_safe_scope),
+        ],
+      ),
+    ),
+  )
+  let mounted = app.mount("/api/v1", api)
+  let client = @testing.TestClient::TestClient(mounted)
+
+  // 1. Unauthenticated current-user -> 401
+  let unauth = client.get("/api/v1/auth/current-user")
+  assert_eq(unauth.status, 401)
+
+  // 2. Wrong password -> 401
+  let bad_login = client.post_json(
+    "/api/v1/auth/login",
+    Json::object(
+      Map([
+        ("userName", Json::string("admin")),
+        ("password", Json::string("wrong-pass")),
+      ]),
+    ),
+  )
+  assert_eq(bad_login.status, 401)
+
+  // 3. Valid login -> 200 + opaque Bearer token
+  let ok_login = client.post_json(
+    "/api/v1/auth/login",
+    Json::object(
+      Map([
+        ("userName", Json::string("admin")),
+        ("password", Json::string("admin123")),
+      ]),
+    ),
+  )
+  assert_eq(ok_login.status, 200)
+  let login_body = ok_login.body.read_all_text()
+  assert_true(login_body.contains("\"tokenType\":\"Bearer\""))
+  assert_true(login_body.contains("\"userName\":\"admin\""))
+  let token = extract_token_from_login_body(login_body)
+  let authed = client.with_bearer(token)
+
+  // 4. Current user & nav menus
+  let me_resp = authed.get("/api/v1/auth/current-user")
+  assert_eq(me_resp.status, 200)
+  let me_body = me_resp.body.read_all_text()
+  assert_true(me_body.contains("\"isSuperAdmin\":true"))
+  assert_true(me_body.contains("\"ROLE_SUPER_ADMIN\""))
+  assert_true(me_body.contains("\"/system/user\""))
+
+  let nav_resp = authed.get("/api/v1/auth/nav-menus")
+  assert_eq(nav_resp.status, 200)
+  let nav_body = nav_resp.body.read_all_text()
+  assert_true(nav_body.contains("\"/home\""))
+  assert_true(nav_body.contains("\"/system/role\""))
+
+  // 5. SafeAuth flow: 403 SAFE_AUTH_REQUIRED -> open-safe -> 200 -> second attempt 403 (one-time)
+  let blocked = authed.post_json(
+    "/api/v1/auth/test-safe-action",
+    Json::object(Map([])),
+  )
+  assert_eq(blocked.status, 403)
+  let blocked_body = blocked.body.read_all_text()
+  assert_true(blocked_body.contains("SAFE_AUTH_REQUIRED"))
+
+  let bad_safe = authed.post_json(
+    "/api/v1/auth/open-safe",
+    Json::object(Map([("password", Json::string("nope"))])),
+  )
+  assert_eq(bad_safe.status, 400)
+
+  let open_safe = authed.post_json(
+    "/api/v1/auth/open-safe",
+    Json::object(Map([("password", Json::string("admin123"))])),
+  )
+  assert_eq(open_safe.status, 204)
+
+  let allowed = authed.post_json(
+    "/api/v1/auth/test-safe-action",
+    Json::object(Map([])),
+  )
+  assert_eq(allowed.status, 200)
+
+  let reused = authed.post_json(
+    "/api/v1/auth/test-safe-action",
+    Json::object(Map([])),
+  )
+  assert_eq(reused.status, 403)
+
+  // 6. Logout revokes session -> subsequent request returns 401
+  let logout_resp = authed.post_json(
+    "/api/v1/auth/logout",
+    Json::object(Map([])),
+  )
+  assert_eq(logout_resp.status, 204)
+  let after_logout = authed.get("/api/v1/auth/current-user")
+  assert_eq(after_logout.status, 401)
+
+  // 7. Verify login audit logs recorded
+  let logs = handle.driver.query_rows(
+    "SELECT login_method, status FROM sys_login_log ORDER BY id ASC",
+    [],
+  )
+  assert_true(logs.length() >= 4)
+}

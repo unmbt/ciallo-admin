@@ -1,16 +1,26 @@
 import {
+  "moonbitlang/core/string",
+  "unmbt/ciallo/core" @ciallo_core,
   "unmbt/ciallo/runtime",
   "unmbt/ciallo/schema",
   "unmbt/ciallo-data/codec",
+  "unmbt/ciallo-id" @id,
+  "unmbt/ciallo-migrate" @migrate,
   "unmbt/ciallo-orm/dialect",
   "unmbt/ciallo-orm/driver",
   "unmbt/ciallo-orm/query" @orm_query,
+  "unmbt/ciallo-orm/schema" @orm_schema,
   "unmbt/ciallo-driver-mysql" @driver_mysql,
   "unmbt/ciallo-driver-sqlite" @driver_sqlite,
+  "unmbt/ciallo-redis/client" @redis_client,
+  "unmbt/ciallo-redis-plugin" @redis_plugin,
+  "unmbt/ciallo-problem" @problem,
+  "unmbt/ciallo-security" @security,
 }
 
 import {
   "moonbitlang/core/async",
+  "moonbitlang/core/env",
   "moonbitlang/core/json",
   "unmbt/ciallo-admin-common" @common,
   "unmbt/ciallo-orm/ast" @orm_ast,

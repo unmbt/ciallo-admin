@@ -1,0 +1,87 @@
+@import './reset.css';
+@import './nprogress.css';
+@import './transition.css';
+
+:root {
+  /* Fallback tokens prior to JS theme hydration */
+  --primary-color: 61 142 240;
+  --nprogress-color: 61 142 240;
+  --layout-bg-color: 244 246 249;
+  --container-bg-color: 255 255 255;
+  --base-text-color: 23 24 25;
+  --text-1-color: 23 24 25;
+  --text-2-color: 68 68 68;
+  --text-3-color: 136 136 136;
+  --text-4-color: 204 204 204;
+  --text-desc-color: 102 102 102;
+  --line-color: 229 229 229;
+  --divider-color: 240 240 240;
+  --sub-divider-color: 245 245 245;
+  --fill-color: 249 250 251;
+  --fill-hover-color: 245 248 255;
+
+  /* Backward-compatible aliases for views referencing --ca-* tokens */
+  --ca-primary: rgb(var(--primary-color));
+  --ca-bg-page: rgb(var(--layout-bg-color));
+  --ca-bg-card: rgb(var(--container-bg-color));
+  --ca-bg-sider: rgb(var(--container-bg-color));
+  --ca-bg-header: rgb(var(--container-bg-color));
+  --ca-border-color: rgb(var(--line-color));
+  --ca-text-primary: rgb(var(--text-1-color));
+  --ca-text-secondary: rgb(var(--text-2-color));
+  --ca-text-muted: rgb(var(--text-3-color));
+}
+
+html,
+body,
+#app {
+  width: 100%;
+  height: 100%;
+  text-autospace: normal;
+  font-family:
+    -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei',
+    'Source Han Sans SC', 'Noto Sans SC', sans-serif;
+  background-color: rgb(var(--layout-bg-color));
+  color: rgb(var(--base-text-color));
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+html {
+  overflow: hidden;
+}
+
+html.dark {
+  color-scheme: dark;
+}
+
+.num-font {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: 'tnum';
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.45);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(148, 163, 184, 0.72);
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+}
