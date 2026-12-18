@@ -1,15 +1,4 @@
 <script setup lang="ts">
-import {
-  computed,
-  h,
-  nextTick,
-  onBeforeUnmount,
-  onMounted,
-  ref,
-  watch,
-} from 'vue'
-import { useRouter } from 'vue-router'
-import { useI18n } from 'vue-i18n'
 import { useResizeObserver } from '@vueuse/core'
 import * as echarts from 'echarts/core'
 import { BarChart, PieChart } from 'echarts/charts'
@@ -24,19 +13,6 @@ import {
 } from 'echarts/components'
 import type { GridComponentOption, LegendComponentOption, TooltipComponentOption } from 'echarts/components'
 import { CanvasRenderer } from 'echarts/renderers'
-import {
-
-  NButton,
-  NCard,
-  NDataTable,
-  NEmpty,
-  NGi,
-  NGrid,
-  NSpace,
-  NSpin,
-  NStatistic,
-  NTag,
-} from 'naive-ui'
 import type { DataTableColumns } from 'naive-ui'
 import type {
   NavMenuItem,
@@ -54,7 +30,6 @@ import { api } from '@/api/client'
 import { resolveMenuLabel } from '@/locales'
 import { useAppStore } from '@/stores/app'
 import { useAuthStore } from '@/stores/auth'
-import DynamicIcon from '@/components/DynamicIcon.vue'
 
 echarts.use([
   BarChart,

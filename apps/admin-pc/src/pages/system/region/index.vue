@@ -1,36 +1,4 @@
 <script setup lang="ts">
-import { computed, h, onMounted, reactive, ref } from 'vue'
-import { useI18n } from 'vue-i18n'
-import {
-
-  NAlert,
-  NBreadcrumb,
-  NBreadcrumbItem,
-  NButton,
-  NCard,
-  NDataTable,
-  NDrawer,
-  NDrawerContent,
-  NForm,
-  NFormItem,
-  NInput,
-  NInputNumber,
-  NModal,
-  NPopconfirm,
-  NResult,
-  NSelect,
-  NSpace,
-  NStatistic,
-  NStep,
-  NSteps,
-  NSwitch,
-  NTabPane,
-  NTabs,
-  NTag,
-  NUpload,
-  NUploadDragger,
-
-} from 'naive-ui'
 import type { DataTableColumns, FormInst, FormRules, SelectOption, UploadCustomRequestOptions } from 'naive-ui'
 import {
 
@@ -42,10 +10,6 @@ import { parseTotalCount } from '@web/common'
 import { api, rawApi } from '@/api/client'
 import { showErrorMessage, showSuccessMessage, showWarningMessage } from '@/api/ui-bridge'
 import { useAuthStore } from '@/stores/auth'
-import DataTable from '@/components/DataTable.vue'
-import DynamicIcon from '@/components/DynamicIcon.vue'
-import QueryBar from '@/components/QueryBar.vue'
-import RegionCascader from '@/components/RegionCascader.vue'
 
 interface RegionTreeRow extends RegionItem {
   isLeaf?: boolean
@@ -303,17 +267,24 @@ const levelFilterOptions = computed<SelectOption[]>(() => [
 
 // ---------- Query & View State ----------
 const loading = ref(false)
-const query = reactive<{
+interface RegionFilters {
   keyword: string
   status: number | null
   level: number | null
   ancestorId: string | null
-}>({
-  keyword: '',
-  status: null,
-  level: null,
-  ancestorId: null,
-})
+}
+
+function createFilters(): RegionFilters {
+  return {
+    keyword: '',
+    status: null,
+    level: null,
+    ancestorId: null,
+  }
+}
+
+const query = reactive<RegionFilters>(createFilters())
+const searchState = useSearchState<RegionFilters>({ searchModel: query, createSearchModel: createFilters })
 
 const treeRows = ref<RegionTreeRow[]>([])
 const pageRows = ref<RegionItem[]>([])
@@ -419,26 +390,18 @@ async function loadAncestors(regionId: string | null): Promise<void> {
 }
 
 function handleSearch(): void {
+  Object.assign(query, searchState.commit())
   pageNum.value = 1
   void loadAncestors(query.ancestorId)
   void refreshCurrentView()
 }
 
 function handleReset(): void {
-  query.keyword = ''
-  query.status = null
-  query.level = null
-  query.ancestorId = null
+  searchState.reset()
+  Object.assign(query, createFilters())
   breadcrumbs.value = []
   pageNum.value = 1
   void loadTreeRoot()
-}
-
-function handleSelectCascader(item: RegionLookupItem | null): void {
-  query.ancestorId = item ? item.id : null
-  pageNum.value = 1
-  void loadAncestors(query.ancestorId)
-  void refreshCurrentView()
 }
 
 function handleBreadcrumbClick(regionId: string | null): void {
@@ -1304,38 +1267,41 @@ onMounted(() => {
 <template>
   <div class="flex flex-col gap-4">
     <!-- Filter & Cascader Quick Jump -->
-    <QueryBar :loading="loading" @search="handleSearch" @reset="handleReset">
-      <div class="w-56">
-        <NInput
-          v-model:value="query.keyword"
-          clearable
-          :placeholder="L.searchPlaceholder"
-        />
-      </div>
-      <div class="w-40">
-        <NSelect
-          v-model:value="query.level"
-          clearable
-          :placeholder="t('region.level')"
-          :options="levelFilterOptions"
-        />
-      </div>
-      <div class="w-36">
-        <NSelect
-          v-model:value="query.status"
-          clearable
-          :placeholder="t('common.status')"
-          :options="statusOptions"
-        />
-      </div>
-      <div class="w-64">
-        <RegionCascader
-          :value="query.ancestorId"
-          :placeholder="L.ancestorPlaceholder"
-          @select="handleSelectCascader"
-        />
-      </div>
-    </QueryBar>
+    <SearchPanel
+      :search-model="searchState.searchModel.value"
+      :loading="loading"
+      @search="handleSearch"
+      @reset="handleReset"
+    >
+      <template #default="{ searchModel }">
+        <NFormItem :label="t('common.keyword')">
+          <NInput v-model:value="searchModel.keyword" clearable :placeholder="L.searchPlaceholder" />
+        </NFormItem>
+        <NFormItem :label="t('region.level')">
+          <NSelect
+            v-model:value="searchModel.level"
+            clearable
+            :placeholder="t('region.level')"
+            :options="levelFilterOptions"
+          />
+        </NFormItem>
+        <NFormItem :label="t('common.status')">
+          <NSelect
+            v-model:value="searchModel.status"
+            clearable
+            :placeholder="t('common.status')"
+            :options="statusOptions"
+          />
+        </NFormItem>
+        <NFormItem :label="L.ancestorPlaceholder">
+          <RegionCascader
+            :value="searchModel.ancestorId"
+            :placeholder="L.ancestorPlaceholder"
+            @select="(item: RegionLookupItem | null) => (searchModel.ancestorId = item ? item.id : null)"
+          />
+        </NFormItem>
+      </template>
+    </SearchPanel>
 
     <!-- Ancestor Breadcrumb Bar -->
     <NCard

@@ -1,27 +1,11 @@
 <script setup lang="ts">
-import { computed } from 'vue'
-import { useI18n } from 'vue-i18n'
-import {
-  NButton,
-  NColorPicker,
-  NDivider,
-  NDrawer,
-  NDrawerContent,
-  NInput,
-  NRadioButton,
-  NRadioGroup,
-  NSelect,
-  NSlider,
-  NSwitch,
-
-} from 'naive-ui'
 import type { SelectOption } from 'naive-ui'
 import { showSuccessMessage } from '@/api/ui-bridge'
 import { SUPPORTED_LOCALES } from '@/locales'
 import type { AppLocale } from '@/locales'
 import { useThemeStore } from '@/stores/theme'
 import { THEME_COLOR_PRESETS } from '@/theme/settings'
-import type { PageAnimateMode, ThemeScheme } from '@/theme/vars'
+import type { PageAnimateMode, TabMode, ThemeScheme } from '@/theme/vars'
 
 defineProps<{
   show: boolean
@@ -40,6 +24,32 @@ const animateModeOptions = computed<SelectOption[]>(() => [
   { label: 'Fade Bottom', value: 'fade-bottom' },
   { label: 'Fade Scale', value: 'fade-scale' },
   { label: 'None', value: 'none' },
+])
+
+const schemeOptions = computed<{ label: string, value: ThemeScheme }[]>(() => [
+  {
+    label: t('settings.schemeLight'),
+    value: 'light',
+  },
+  {
+    label: t('settings.schemeDark'),
+    value: 'dark',
+  },
+  {
+    label: t('settings.schemeAuto'),
+    value: 'auto',
+  },
+])
+
+const tabModeOptions = computed<{ label: string, value: TabMode }[]>(() => [
+  {
+    label: t('settings.tabStyleCard'),
+    value: 'card',
+  },
+  {
+    label: t('settings.tabStyleChrome'),
+    value: 'chrome',
+  },
 ])
 
 function handleReset(): void {
@@ -61,21 +71,18 @@ function handleReset(): void {
           <div class="text-sm font-medium text-text-1">
             {{ t('settings.themeScheme') }}
           </div>
-          <NRadioGroup
-            :value="themeStore.themeScheme"
-            class="w-full grid grid-cols-3"
-            @update:value="(v: ThemeScheme) => themeStore.setThemeScheme(v)"
-          >
-            <NRadioButton value="light" class="text-center">
-              {{ t('settings.schemeLight') }}
-            </NRadioButton>
-            <NRadioButton value="dark" class="text-center">
-              {{ t('settings.schemeDark') }}
-            </NRadioButton>
-            <NRadioButton value="auto" class="text-center">
-              {{ t('settings.schemeAuto') }}
-            </NRadioButton>
-          </NRadioGroup>
+          <div class="segmented">
+            <button
+              v-for="item in schemeOptions"
+              :key="item.value"
+              type="button"
+              class="segmented__item"
+              :class="{ 'is-active': themeStore.themeScheme === item.value }"
+              @click="themeStore.setThemeScheme(item.value)"
+            >
+              {{ item.label }}
+            </button>
+          </div>
         </section>
 
         <!-- Language -->
@@ -83,20 +90,18 @@ function handleReset(): void {
           <div class="text-sm font-medium text-text-1">
             {{ t('layout.switchLanguage') }}
           </div>
-          <NRadioGroup
-            :value="themeStore.locale"
-            class="w-full grid grid-cols-2"
-            @update:value="(v: AppLocale) => themeStore.setLocale(v)"
-          >
-            <NRadioButton
+          <div class="segmented">
+            <button
               v-for="item in SUPPORTED_LOCALES"
               :key="item.value"
-              :value="item.value"
-              class="text-center"
+              type="button"
+              class="segmented__item"
+              :class="{ 'is-active': themeStore.locale === item.value }"
+              @click="themeStore.setLocale(item.value as AppLocale)"
             >
               {{ item.label }}
-            </NRadioButton>
-          </NRadioGroup>
+            </button>
+          </div>
         </section>
 
         <NDivider class="!my-1" />
@@ -128,12 +133,12 @@ function handleReset(): void {
               />
             </button>
           </div>
-          <div class="flex-between gap-3">
-            <span class="text-sm text-text-2">{{ t('settings.customColor') }}</span>
+          <div class="flex items-center justify-between gap-3">
+            <span class="shrink-0 whitespace-nowrap text-sm text-text-2">{{ t('settings.customColor') }}</span>
             <NColorPicker
               :value="themeStore.themeColor"
               :show-alpha="false"
-              class="w-32"
+              class="!w-40"
               size="small"
               @update:value="(c: string) => themeStore.updateThemeColors('primary', c)"
             />
@@ -154,8 +159,23 @@ function handleReset(): void {
         <!-- Layout & Animation -->
         <section class="flex flex-col gap-3">
           <div class="flex-between">
-            <span class="text-sm text-text-2">{{ t('layout.tabsMenu') }}</span>
+            <span class="text-sm text-text-2">{{ t('settings.showTabs') }}</span>
             <NSwitch v-model:value="themeStore.showTabs" />
+          </div>
+          <div v-if="themeStore.showTabs" class="flex flex-col gap-2">
+            <span class="text-sm text-text-2">{{ t('settings.tabStyle') }}</span>
+            <div class="segmented">
+              <button
+                v-for="item in tabModeOptions"
+                :key="item.value"
+                type="button"
+                class="segmented__item"
+                :class="{ 'is-active': themeStore.tabMode === item.value }"
+                @click="themeStore.tabMode = item.value"
+              >
+                {{ item.label }}
+              </button>
+            </div>
           </div>
           <div class="flex-between">
             <span class="text-sm text-text-2">Breadcrumb</span>
@@ -237,3 +257,35 @@ function handleReset(): void {
     </NDrawerContent>
   </NDrawer>
 </template>
+
+<style scoped>
+.segmented {
+  display: flex;
+  width: 100%;
+  padding: 3px;
+  gap: 2px;
+  border-radius: 8px;
+  background: rgb(var(--fill-color));
+  border: 1px solid rgb(var(--line-color));
+}
+.segmented__item {
+  flex: 1;
+  height: 30px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: rgb(var(--text-2-color));
+  font-size: 13px;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+.segmented__item:hover {
+  color: rgb(var(--primary-color));
+}
+.segmented__item.is-active {
+  background: rgb(var(--container-bg-color));
+  color: rgb(var(--primary-color));
+  font-weight: 600;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.12);
+}
+</style>

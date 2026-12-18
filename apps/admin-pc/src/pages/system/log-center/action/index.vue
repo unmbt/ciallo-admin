@@ -1,27 +1,8 @@
 <script setup lang="ts">
-import { computed, h, onMounted, reactive, ref } from 'vue'
-import { useI18n } from 'vue-i18n'
-import {
-
-  NAlert,
-  NButton,
-  NDatePicker,
-  NDescriptions,
-  NDescriptionsItem,
-  NDrawer,
-  NDrawerContent,
-  NInput,
-  NSelect,
-  NSpin,
-  NTag,
-
-} from 'naive-ui'
 import type { DataTableColumns, SelectOption } from 'naive-ui'
 import type { ActionLogDetail, ActionLogSummary } from '@ciallo-admin/api-client'
 import { formatDateTime } from '@web/common'
 import { api } from '@/api/client'
-import DataTable from '@/components/DataTable.vue'
-import QueryBar from '@/components/QueryBar.vue'
 
 const { t, locale } = useI18n()
 
@@ -71,21 +52,27 @@ const pageNum = ref(1)
 const pageSize = ref(20)
 const totalCount = ref<string | number>('0')
 
-const query = reactive<{
+interface ActionQuery {
   operatorId: string
   eventType: string | null
   actionCode: string
   pagePathFilter: string
   traceId: string
   timeRange: [number, number] | null
-}>({
-  operatorId: '',
-  eventType: null,
-  actionCode: '',
-  pagePathFilter: '',
-  traceId: '',
-  timeRange: null,
-})
+}
+
+function createFilters(): ActionQuery {
+  return {
+    operatorId: '',
+    eventType: null,
+    actionCode: '',
+    pagePathFilter: '',
+    traceId: '',
+    timeRange: null,
+  }
+}
+
+const query = reactive<ActionQuery>(createFilters())
 
 const eventTypeOptions: SelectOption[] = [
   { label: 'CLICK', value: 'CLICK' },
@@ -153,18 +140,14 @@ async function loadList(): Promise<void> {
   }
 }
 
-function handleSearch(): void {
+function handleSearch(next: ActionQuery): void {
+  Object.assign(query, next)
   pageNum.value = 1
   void loadList()
 }
 
 function handleReset(): void {
-  query.operatorId = ''
-  query.eventType = null
-  query.actionCode = ''
-  query.pagePathFilter = ''
-  query.traceId = ''
-  query.timeRange = null
+  Object.assign(query, createFilters())
   pageNum.value = 1
   void loadList()
 }
@@ -313,48 +296,6 @@ onMounted(() => {
 
 <template>
   <div class="flex flex-col gap-4">
-    <QueryBar :loading="loading" @search="handleSearch" @reset="handleReset">
-      <NInput
-        v-model:value="query.operatorId"
-        :placeholder="L.operatorIdPlaceholder"
-        clearable
-        style="width: 150px"
-      />
-      <NSelect
-        v-model:value="query.eventType"
-        :options="eventTypeOptions"
-        :placeholder="t('log.eventType')"
-        clearable
-        filterable
-        tag
-        style="width: 150px"
-      />
-      <NInput
-        v-model:value="query.actionCode"
-        :placeholder="t('log.actionCode')"
-        clearable
-        style="width: 170px"
-      />
-      <NInput
-        v-model:value="query.pagePathFilter"
-        :placeholder="t('log.pagePath')"
-        clearable
-        style="width: 170px"
-      />
-      <NInput
-        v-model:value="query.traceId"
-        :placeholder="L.traceOrSessionPlaceholder"
-        clearable
-        style="width: 190px"
-      />
-      <NDatePicker
-        v-model:value="query.timeRange"
-        type="datetimerange"
-        clearable
-        style="width: 340px"
-      />
-    </QueryBar>
-
     <DataTable
       :title="t('log.actionTitle')"
       :columns="columns"
@@ -365,9 +306,34 @@ onMounted(() => {
       :page-size="pageSize"
       :total-count="totalCount"
       :scroll-x="1320"
+      :search-model="query"
+      :create-search-model="createFilters"
+      @search="handleSearch"
+      @reset="handleReset"
       @page-change="handlePageChange"
       @refresh="loadList"
-    />
+    >
+      <template #search="{ searchModel }">
+        <NFormItem :label="L.operatorIdPlaceholder">
+          <NInput v-model:value="searchModel.operatorId" :placeholder="L.operatorIdPlaceholder" clearable />
+        </NFormItem>
+        <NFormItem :label="t('log.eventType')">
+          <NSelect v-model:value="searchModel.eventType" :options="eventTypeOptions" :placeholder="t('log.eventType')" clearable filterable tag />
+        </NFormItem>
+        <NFormItem :label="t('log.actionCode')">
+          <NInput v-model:value="searchModel.actionCode" :placeholder="t('log.actionCode')" clearable />
+        </NFormItem>
+        <NFormItem :label="t('log.pagePath')">
+          <NInput v-model:value="searchModel.pagePathFilter" :placeholder="t('log.pagePath')" clearable />
+        </NFormItem>
+        <NFormItem :label="L.traceOrSessionPlaceholder">
+          <NInput v-model:value="searchModel.traceId" :placeholder="L.traceOrSessionPlaceholder" clearable />
+        </NFormItem>
+        <NFormItem :label="L.occurredAt">
+          <NDatePicker v-model:value="searchModel.timeRange" type="datetimerange" clearable />
+        </NFormItem>
+      </template>
+    </DataTable>
 
     <NDrawer v-model:show="detailOpen" :width="640">
       <NDrawerContent :title="L.detailTitle" closable>

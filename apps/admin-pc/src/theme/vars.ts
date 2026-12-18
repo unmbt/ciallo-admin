@@ -4,6 +4,7 @@ export type ColorPaletteNumber = 50 | 100 | 200 | 300 | 400 | 500 | 600 | 700 | 
 
 export type ThemeScheme = 'light' | 'dark' | 'auto'
 
+export type TabMode = 'card' | 'chrome'
 export type PageAnimateMode = 'fade-slide' | 'fade' | 'fade-bottom' | 'fade-scale' | 'none'
 
 export type ThemeColor = Record<ThemeColorKey, string>

@@ -1,37 +1,5 @@
 <script setup lang="ts">
-import { computed, h, onMounted, reactive, ref } from 'vue'
 import type { VNodeChild } from 'vue'
-import { useI18n } from 'vue-i18n'
-import {
-
-  NAlert,
-  NButton,
-  NCard,
-  NDataTable,
-  NDescriptions,
-  NDescriptionsItem,
-  NDivider,
-  NDrawer,
-  NDrawerContent,
-  NForm,
-  NFormItem,
-  NGi,
-  NGrid,
-  NInput,
-  NInputNumber,
-  NModal,
-  NPopconfirm,
-  NRadioButton,
-  NRadioGroup,
-  NSelect,
-  NSpace,
-  NSpin,
-  NSwitch,
-  NTabPane,
-  NTabs,
-  NTag,
-
-} from 'naive-ui'
 import type { DataTableColumns, FormInst, FormRules, SelectOption } from 'naive-ui'
 import {
 
@@ -53,9 +21,6 @@ import {
   showSuccessMessage,
   showWarningMessage,
 } from '@/api/ui-bridge'
-import DataTable from '@/components/DataTable.vue'
-import DynamicIcon from '@/components/DynamicIcon.vue'
-import QueryBar from '@/components/QueryBar.vue'
 import { useAuthStore } from '@/stores/auth'
 
 const { t, locale } = useI18n()
@@ -259,17 +224,23 @@ const canDebug = computed(() =>
   authStore.hasPerm('service-center:proxy:debug'),
 )
 
-const filters = reactive<{
+interface EndpointFilters {
   serviceId: string | null
   keyword: string
   httpMethod: string | null
   status: number | null
-}>({
-  serviceId: null,
-  keyword: '',
-  httpMethod: null,
-  status: null,
-})
+}
+
+function createFilters(): EndpointFilters {
+  return {
+    serviceId: null,
+    keyword: '',
+    httpMethod: null,
+    status: null,
+  }
+}
+
+const filters = reactive<EndpointFilters>(createFilters())
 
 const httpMethodOptions: SelectOption[] = [
   { label: 'GET', value: 'GET' },
@@ -401,16 +372,14 @@ const listRequest = useLatestRequest(async () => {
   rows.value = pagination.applyPageResult(res)
 })
 
-function handleSearch(): void {
+function handleSearch(query: EndpointFilters): void {
+  Object.assign(filters, query)
   pagination.setPage(1)
   void listRequest.run()
 }
 
 function handleReset(): void {
-  filters.serviceId = null
-  filters.keyword = ''
-  filters.httpMethod = null
-  filters.status = null
+  Object.assign(filters, createFilters())
   pagination.setPage(1)
   void listRequest.run()
 }
@@ -1411,44 +1380,6 @@ onMounted(() => {
 
 <template>
   <div class="flex flex-col gap-4">
-    <QueryBar
-      :loading="listRequest.loading.value"
-      @search="handleSearch"
-      @reset="handleReset"
-    >
-      <NSelect
-        v-model:value="filters.serviceId"
-        :options="serviceSelectOptions"
-        :placeholder="L.filterServicePlaceholder"
-        clearable
-        filterable
-        class="w-230px"
-        @update:value="handleSearch"
-      />
-      <NInput
-        v-model:value="filters.keyword"
-        :placeholder="L.searchPlaceholder"
-        clearable
-        class="w-240px"
-        @clear="handleSearch"
-      />
-      <NSelect
-        v-model:value="filters.httpMethod"
-        :options="httpMethodOptions"
-        :placeholder="L.methodPlaceholder"
-        clearable
-        class="w-125px"
-      />
-      <NSelect
-        v-model:value="filters.status"
-        :options="statusFilterOptions"
-        :placeholder="t('common.status')"
-        clearable
-        class="w-130px"
-        @update:value="handleSearch"
-      />
-    </QueryBar>
-
     <DataTable
       :title="t('serviceCenter.endpointsTitle')"
       :columns="columns"
@@ -1459,9 +1390,28 @@ onMounted(() => {
       :page-size="pagination.pageSize.value"
       :total-count="pagination.totalCount.value"
       :scroll-x="1640"
+      :search-model="filters"
+      :create-search-model="createFilters"
+      @search="handleSearch"
+      @reset="handleReset"
       @page-change="handlePageChange"
       @refresh="listRequest.run()"
     >
+      <template #search="{ searchModel }">
+        <NFormItem :label="L.service">
+          <NSelect v-model:value="searchModel.serviceId" :options="serviceSelectOptions" :placeholder="L.filterServicePlaceholder" clearable filterable />
+        </NFormItem>
+        <NFormItem :label="t('common.keyword')">
+          <NInput v-model:value="searchModel.keyword" :placeholder="L.searchPlaceholder" clearable />
+        </NFormItem>
+        <NFormItem :label="L.methodPlaceholder">
+          <NSelect v-model:value="searchModel.httpMethod" :options="httpMethodOptions" :placeholder="L.methodPlaceholder" clearable />
+        </NFormItem>
+        <NFormItem :label="t('common.status')">
+          <NSelect v-model:value="searchModel.status" :options="statusFilterOptions" :placeholder="t('common.status')" clearable />
+        </NFormItem>
+      </template>
+
       <template #toolbar>
         <NButton
           v-perm="'service-center:interface:create'"

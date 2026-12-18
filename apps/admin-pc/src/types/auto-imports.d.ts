@@ -8,13 +8,38 @@
 // biome-ignore lint: disable
 export {}
 declare global {
+  const CommonModal: typeof import('../components/common-modal/index').CommonModal
+  const DataTable: typeof import('../components/data-table/index').DataTable
+  const DetailDrawer: typeof import('../components/detail-drawer/index').DetailDrawer
+  const DictTag: typeof import('../components/dict-tag/index').DictTag
+  const DynamicIcon: typeof import('../components/dynamic-icon/index').DynamicIcon
   const EffectScope: typeof import('vue').EffectScope
+  const ExceptionBase: typeof import('../components/exception-base/index').ExceptionBase
+  const FilePreviewModal: typeof import('../components/file-preview-modal/index').FilePreviewModal
+  const IconPicker: typeof import('../components/icon-picker/index').IconPicker
+  const MetricCard: typeof import('../components/metric-card/index').MetricCard
+  const NButton: typeof import('naive-ui').NButton
+  const NIcon: typeof import('naive-ui').NIcon
+  const NPopconfirm: typeof import('naive-ui').NPopconfirm
+  const NSpace: typeof import('naive-ui').NSpace
+  const NSwitch: typeof import('naive-ui').NSwitch
+  const NTag: typeof import('naive-ui').NTag
+  const NTooltip: typeof import('naive-ui').NTooltip
+  const NaiveBridgeHost: typeof import('../components/naive-bridge-host/index').NaiveBridgeHost
+  const PageHeader: typeof import('../components/page-header/index').PageHeader
+  const PlaceholderView: typeof import('../components/placeholder-view/index').PlaceholderView
+  const RegionCascader: typeof import('../components/region-cascader/index').RegionCascader
+  const SafeAuthModal: typeof import('../components/safe-auth/index').SafeAuthModal
+  const SearchPanel: typeof import('../components/search-panel/index').SearchPanel
+  const StatusRadioCard: typeof import('../components/status-radio-card/index').StatusRadioCard
+  const cloneSearchValue: typeof import('../components/search-panel/index').cloneSearchValue
   const computed: typeof import('vue').computed
   const createApp: typeof import('vue').createApp
   const customRef: typeof import('vue').customRef
   const defineAsyncComponent: typeof import('vue').defineAsyncComponent
   const defineComponent: typeof import('vue').defineComponent
   const effectScope: typeof import('vue').effectScope
+  const equalSearchValue: typeof import('../components/search-panel/index').equalSearchValue
   const getCurrentInstance: typeof import('vue').getCurrentInstance
   const getCurrentScope: typeof import('vue').getCurrentScope
   const getCurrentWatcher: typeof import('vue').getCurrentWatcher
@@ -71,6 +96,7 @@ declare global {
   const useNotification: typeof import('naive-ui').useNotification
   const useRoute: typeof import('vue-router').useRoute
   const useRouter: typeof import('vue-router').useRouter
+  const useSearchState: typeof import('../components/search-panel/index').useSearchState
   const useSlots: typeof import('vue').useSlots
   const useTemplateRef: typeof import('vue').useTemplateRef
   const watch: typeof import('vue').watch
@@ -83,6 +109,18 @@ declare global {
   // @ts-ignore
   export type { Component, Slot, Slots, ComponentPublicInstance, ComputedRef, DirectiveBinding, ExtractDefaultPropTypes, ExtractPropTypes, ExtractPublicPropTypes, InjectionKey, PropType, Ref, ShallowRef, MaybeRef, MaybeRefOrGetter, VNode, WritableComputedRef } from 'vue'
   import('vue')
+  // @ts-ignore
+  export type { ModalComponentLoader, ModalComponent, CommonModalConfig, CommonModalInstance, CommonModalContentInstance } from '../components/common-modal/types'
+  import('../components/common-modal/types')
+  // @ts-ignore
+  export type { TableSize, DataTableColumn, ColumnSetting, DataTablePageChange, DataTableSlotContext, DataTableProps, DataTableColumns, DataTableRowKey } from '../components/data-table/types'
+  import('../components/data-table/types')
+  // @ts-ignore
+  export type { DetailField, DrawerComponentLoader, DrawerComponent, DetailDrawerConfig, DetailDrawerInstance } from '../components/detail-drawer/types'
+  import('../components/detail-drawer/types')
+  // @ts-ignore
+  export type { IconStyle, IconCategory, IconPickerProps, IconPickerModalParams } from '../components/icon-picker/types'
+  import('../components/icon-picker/types')
 }
 
 // for vue template auto import
@@ -90,13 +128,38 @@ import { UnwrapRef } from 'vue'
 declare module 'vue' {
   interface GlobalComponents {}
   interface ComponentCustomProperties {
+    readonly CommonModal: UnwrapRef<typeof import('../components/common-modal/index')['CommonModal']>
+    readonly DataTable: UnwrapRef<typeof import('../components/data-table/index')['DataTable']>
+    readonly DetailDrawer: UnwrapRef<typeof import('../components/detail-drawer/index')['DetailDrawer']>
+    readonly DictTag: UnwrapRef<typeof import('../components/dict-tag/index')['DictTag']>
+    readonly DynamicIcon: UnwrapRef<typeof import('../components/dynamic-icon/index')['DynamicIcon']>
     readonly EffectScope: UnwrapRef<typeof import('vue')['EffectScope']>
+    readonly ExceptionBase: UnwrapRef<typeof import('../components/exception-base/index')['ExceptionBase']>
+    readonly FilePreviewModal: UnwrapRef<typeof import('../components/file-preview-modal/index')['FilePreviewModal']>
+    readonly IconPicker: UnwrapRef<typeof import('../components/icon-picker/index')['IconPicker']>
+    readonly MetricCard: UnwrapRef<typeof import('../components/metric-card/index')['MetricCard']>
+    readonly NButton: UnwrapRef<typeof import('naive-ui')['NButton']>
+    readonly NIcon: UnwrapRef<typeof import('naive-ui')['NIcon']>
+    readonly NPopconfirm: UnwrapRef<typeof import('naive-ui')['NPopconfirm']>
+    readonly NSpace: UnwrapRef<typeof import('naive-ui')['NSpace']>
+    readonly NSwitch: UnwrapRef<typeof import('naive-ui')['NSwitch']>
+    readonly NTag: UnwrapRef<typeof import('naive-ui')['NTag']>
+    readonly NTooltip: UnwrapRef<typeof import('naive-ui')['NTooltip']>
+    readonly NaiveBridgeHost: UnwrapRef<typeof import('../components/naive-bridge-host/index')['NaiveBridgeHost']>
+    readonly PageHeader: UnwrapRef<typeof import('../components/page-header/index')['PageHeader']>
+    readonly PlaceholderView: UnwrapRef<typeof import('../components/placeholder-view/index')['PlaceholderView']>
+    readonly RegionCascader: UnwrapRef<typeof import('../components/region-cascader/index')['RegionCascader']>
+    readonly SafeAuthModal: UnwrapRef<typeof import('../components/safe-auth/index')['SafeAuthModal']>
+    readonly SearchPanel: UnwrapRef<typeof import('../components/search-panel/index')['SearchPanel']>
+    readonly StatusRadioCard: UnwrapRef<typeof import('../components/status-radio-card/index')['StatusRadioCard']>
+    readonly cloneSearchValue: UnwrapRef<typeof import('../components/search-panel/index')['cloneSearchValue']>
     readonly computed: UnwrapRef<typeof import('vue')['computed']>
     readonly createApp: UnwrapRef<typeof import('vue')['createApp']>
     readonly customRef: UnwrapRef<typeof import('vue')['customRef']>
     readonly defineAsyncComponent: UnwrapRef<typeof import('vue')['defineAsyncComponent']>
     readonly defineComponent: UnwrapRef<typeof import('vue')['defineComponent']>
     readonly effectScope: UnwrapRef<typeof import('vue')['effectScope']>
+    readonly equalSearchValue: UnwrapRef<typeof import('../components/search-panel/index')['equalSearchValue']>
     readonly getCurrentInstance: UnwrapRef<typeof import('vue')['getCurrentInstance']>
     readonly getCurrentScope: UnwrapRef<typeof import('vue')['getCurrentScope']>
     readonly getCurrentWatcher: UnwrapRef<typeof import('vue')['getCurrentWatcher']>
@@ -153,6 +216,7 @@ declare module 'vue' {
     readonly useNotification: UnwrapRef<typeof import('naive-ui')['useNotification']>
     readonly useRoute: UnwrapRef<typeof import('vue-router')['useRoute']>
     readonly useRouter: UnwrapRef<typeof import('vue-router')['useRouter']>
+    readonly useSearchState: UnwrapRef<typeof import('../components/search-panel/index')['useSearchState']>
     readonly useSlots: UnwrapRef<typeof import('vue')['useSlots']>
     readonly useTemplateRef: UnwrapRef<typeof import('vue')['useTemplateRef']>
     readonly watch: UnwrapRef<typeof import('vue')['watch']>

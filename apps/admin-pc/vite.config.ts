@@ -52,6 +52,7 @@ export default defineConfig(({ command }) => ({
           ],
         },
       ],
+      dirs: ['src/components/*/index.ts'],
       resolvers: [
         NaiveUiResolver(),
       ],

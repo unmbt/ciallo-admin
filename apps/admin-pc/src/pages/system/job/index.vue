@@ -1,29 +1,5 @@
 <script setup lang="ts">
-import { computed, h, onMounted, reactive, ref } from 'vue'
 import type { VNodeChild } from 'vue'
-import { useI18n } from 'vue-i18n'
-import {
-
-  NAlert,
-  NButton,
-  NDescriptions,
-  NDescriptionsItem,
-  NDrawer,
-  NDrawerContent,
-  NForm,
-  NFormItem,
-  NGi,
-  NGrid,
-  NInput,
-  NInputNumber,
-  NModal,
-  NPopconfirm,
-  NSelect,
-  NSpace,
-  NSwitch,
-  NTag,
-
-} from 'naive-ui'
 import type { DataTableColumns, FormInst, FormRules, SelectOption } from 'naive-ui'
 import {
 
@@ -47,9 +23,6 @@ import {
   showSuccessMessage,
   showWarningMessage,
 } from '@/api/ui-bridge'
-import DataTable from '@/components/DataTable.vue'
-import DynamicIcon from '@/components/DynamicIcon.vue'
-import QueryBar from '@/components/QueryBar.vue'
 import { useAuthStore } from '@/stores/auth'
 
 const DEFAULT_TZ_OFFSET_MINS = 480
@@ -169,13 +142,16 @@ const canChangeStatus = computed(() =>
 const canDelete = computed(() => authStore.hasPerm('system:job:delete'))
 const canTrigger = computed(() => authStore.hasPerm('system:job:trigger'))
 
-const filters = reactive<{
+interface JobFilters {
   keyword: string
   status: number | null
-}>({
-  keyword: '',
-  status: null,
-})
+}
+
+function createFilters(): JobFilters {
+  return { keyword: '', status: null }
+}
+
+const filters = reactive<JobFilters>(createFilters())
 
 const statusFilterOptions = computed<SelectOption[]>(() => [
   { label: L.value.running, value: 1 },
@@ -247,14 +223,14 @@ const listRequest = useLatestRequest(async () => {
   rows.value = pagination.applyPageResult(res)
 })
 
-function handleSearch(): void {
+function handleSearch(query: JobFilters): void {
+  Object.assign(filters, query)
   pagination.setPage(1)
   void listRequest.run()
 }
 
 function handleReset(): void {
-  filters.keyword = ''
-  filters.status = null
+  Object.assign(filters, createFilters())
   pagination.setPage(1)
   void listRequest.run()
 }
@@ -593,13 +569,16 @@ const logRows = ref<SysJobLogItem[]>([])
 const logDetailModalVisible = ref(false)
 const selectedLog = ref<SysJobLogItem | null>(null)
 
-const logFilters = reactive<{
+interface JobLogFilters {
   status: string | null
   traceId: string
-}>({
-  status: null,
-  traceId: '',
-})
+}
+
+function createLogFilters(): JobLogFilters {
+  return { status: null, traceId: '' }
+}
+
+const logFilters = reactive<JobLogFilters>(createLogFilters())
 
 const logStatusOptions = computed<SelectOption[]>(() => [
   { label: L.value.logSuccess, value: 'SUCCESS' },
@@ -623,21 +602,20 @@ const logListRequest = useLatestRequest(async () => {
 
 function openLogsDrawer(job: SysJobItem | null): void {
   logTargetJob.value = job
-  logFilters.status = null
-  logFilters.traceId = ''
+  Object.assign(logFilters, createLogFilters())
   logPagination.setPage(1)
   logDrawerVisible.value = true
   void logListRequest.run()
 }
 
-function handleLogSearch(): void {
+function handleLogSearch(query: JobLogFilters): void {
+  Object.assign(logFilters, query)
   logPagination.setPage(1)
   void logListRequest.run()
 }
 
 function handleLogReset(): void {
-  logFilters.status = null
-  logFilters.traceId = ''
+  Object.assign(logFilters, createLogFilters())
   logPagination.setPage(1)
   void logListRequest.run()
 }
@@ -942,28 +920,6 @@ onMounted(() => {
 
 <template>
   <div class="flex flex-col gap-4">
-    <QueryBar
-      :loading="listRequest.loading.value"
-      @search="handleSearch"
-      @reset="handleReset"
-    >
-      <NInput
-        v-model:value="filters.keyword"
-        :placeholder="L.searchPlaceholder"
-        clearable
-        class="w-260px"
-        @clear="handleSearch"
-      />
-      <NSelect
-        v-model:value="filters.status"
-        :options="statusFilterOptions"
-        :placeholder="t('common.status')"
-        clearable
-        class="w-140px"
-        @update:value="handleSearch"
-      />
-    </QueryBar>
-
     <DataTable
       :title="t('job.title')"
       :columns="columns"
@@ -974,9 +930,21 @@ onMounted(() => {
       :page-size="pagination.pageSize.value"
       :total-count="pagination.totalCount.value"
       :scroll-x="1480"
+      :search-model="filters"
+      :create-search-model="createFilters"
+      @search="handleSearch"
+      @reset="handleReset"
       @page-change="handlePageChange"
       @refresh="listRequest.run()"
     >
+      <template #search="{ searchModel }">
+        <NFormItem :label="t('common.keyword')">
+          <NInput v-model:value="searchModel.keyword" :placeholder="L.searchPlaceholder" clearable />
+        </NFormItem>
+        <NFormItem :label="t('common.status')">
+          <NSelect v-model:value="searchModel.status" :options="statusFilterOptions" :placeholder="t('common.status')" clearable />
+        </NFormItem>
+      </template>
       <template #toolbar>
         <NButton
           v-perm="'system:job:create'"
@@ -1216,28 +1184,6 @@ onMounted(() => {
         closable
       >
         <div class="flex flex-col gap-3">
-          <QueryBar
-            :loading="logListRequest.loading.value"
-            @search="handleLogSearch"
-            @reset="handleLogReset"
-          >
-            <NSelect
-              v-model:value="logFilters.status"
-              :options="logStatusOptions"
-              :placeholder="L.logStatusPlaceholder"
-              clearable
-              class="w-165px"
-              @update:value="handleLogSearch"
-            />
-            <NInput
-              v-model:value="logFilters.traceId"
-              :placeholder="L.traceIdPlaceholder"
-              clearable
-              class="w-240px font-mono"
-              @clear="handleLogSearch"
-            />
-          </QueryBar>
-
           <DataTable
             :columns="logColumns"
             :data="logRows"
@@ -1247,9 +1193,22 @@ onMounted(() => {
             :page-size="logPagination.pageSize.value"
             :total-count="logPagination.totalCount.value"
             :scroll-x="880"
+            :search-model="logFilters"
+            :create-search-model="createLogFilters"
+            @search="handleLogSearch"
+            @reset="handleLogReset"
             @page-change="handleLogPageChange"
             @refresh="logListRequest.run()"
-          />
+          >
+            <template #search="{ searchModel }">
+              <NFormItem :label="t('common.status')">
+                <NSelect v-model:value="searchModel.status" :options="logStatusOptions" :placeholder="L.logStatusPlaceholder" clearable />
+              </NFormItem>
+              <NFormItem label="Trace ID">
+                <NInput v-model:value="searchModel.traceId" :placeholder="L.traceIdPlaceholder" clearable class="font-mono" />
+              </NFormItem>
+            </template>
+          </DataTable>
         </div>
       </NDrawerContent>
     </NDrawer>

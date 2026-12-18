@@ -1,26 +1,8 @@
 <script setup lang="ts">
-import { computed, h, onMounted, onUnmounted, ref, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
-import { useI18n } from 'vue-i18n'
 import { useFullscreen } from '@vueuse/core'
-import {
-
-  NBadge,
-  NButton,
-  NDescriptions,
-  NDescriptionsItem,
-  NDropdown,
-  NMenu,
-  NModal,
-  NPopover,
-  NSpace,
-  NTag,
-  NTooltip,
-} from 'naive-ui'
 import type { DropdownOption, MenuOption } from 'naive-ui'
 import { getNavMenuKey, getRouteKey, normalizePath } from '@web/common'
 import { getNaiveUiBridge, requestSafeAuthVerification } from '@/api/ui-bridge'
-import DynamicIcon from '@/components/DynamicIcon.vue'
 import {
   AppBreadcrumb,
   MenuSearchModal,
@@ -192,12 +174,6 @@ function handleLocaleSelect(key: string | number): void {
   themeStore.setLocale(next)
 }
 
-const currentLocaleShort = computed(() =>
-  themeStore.locale === 'en-US'
-    ? 'EN'
-    : '中文',
-)
-
 // Theme scheme icon & tooltip
 const themeSchemeIcon = computed(() => {
   if (themeStore.themeScheme === 'dark')
@@ -358,10 +334,6 @@ function buildTabActionOptions(targetKey: string): DropdownOption[] {
     },
   ]
 }
-
-const toolbarTabOptions = computed<DropdownOption[]>(() =>
-  buildTabActionOptions(tabsStore.activeKey),
-)
 
 const contextTabOptions = computed<DropdownOption[]>(() =>
   buildTabActionOptions(tabContextTargetKey.value || tabsStore.activeKey),
@@ -580,11 +552,10 @@ function handleTabClose(key: string): void {
             :options="localeOptions"
             @select="handleLocaleSelect"
           >
-            <NButton quaternary size="small" class="px-2 text-text-2 hover:text-primary">
+            <NButton circle quaternary class="text-text-2 hover:text-primary">
               <template #icon>
                 <div class="i-tabler-language text-lg" />
               </template>
-              <span class="text-xs font-medium">{{ currentLocaleShort }}</span>
             </NButton>
           </NDropdown>
 
@@ -717,8 +688,48 @@ function handleTabClose(key: string): void {
 
       <!-- Multi-Tab Bar -->
       <div
-        v-if="themeStore.showTabs"
-        class="h-10 shrink-0 flex items-center justify-between gap-2 border-b border-line bg-container px-4"
+        v-if="themeStore.showTabs && themeStore.tabMode === 'chrome'"
+        class="h-11 shrink-0 flex items-end border-b border-line bg-container px-4"
+      >
+        <div class="chrome-tabs no-scrollbar h-full min-w-0 flex flex-1 items-end overflow-x-auto pr-[18px]">
+          <div
+            v-for="tab in tabsStore.tabs"
+            :key="tab.key"
+            class="chrome-tab"
+            :class="{ 'is-active': tabsStore.activeKey === tab.key }"
+            @click="router.push(tab.fullPath)"
+            @contextmenu="openTabContextMenu($event, tab.key)"
+          >
+            <div class="chrome-tab__bg">
+              <svg class="h-full w-full">
+                <svg width="51%" height="100%">
+                  <path d="M17 0h197v36H0v-2c4.5 0 9-3.5 9-8V8c0-4.5 3.5-8 8-8z" fill="currentColor" />
+                </svg>
+                <g transform="scale(-1, 1)">
+                  <svg width="51%" height="100%" x="-100%" y="0">
+                    <path d="M17 0h197v36H0v-2c4.5 0 9-3.5 9-8V8c0-4.5 3.5-8 8-8z" fill="currentColor" />
+                  </svg>
+                </g>
+              </svg>
+            </div>
+            <DynamicIcon v-if="tab.icon" :name="tab.icon" :size="16" />
+            <span class="chrome-tab__title">{{ localizedTabTitle(tab.path, tab.title) }}</span>
+            <span
+              v-if="tab.closable"
+              class="chrome-tab__close"
+              :aria-label="t('common.close')"
+              @click.stop="handleTabClose(tab.key)"
+            >
+              <span class="i-tabler-x" />
+            </span>
+            <span class="chrome-tab__divider" />
+          </div>
+        </div>
+      </div>
+
+      <div
+        v-else-if="themeStore.showTabs"
+        class="h-10 shrink-0 flex items-center gap-2 border-b border-line bg-container px-4"
       >
         <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-1 min-w-0">
           <div
@@ -746,17 +757,6 @@ function handleTabClose(key: string): void {
             </button>
           </div>
         </div>
-
-        <NDropdown
-          trigger="click"
-          :options="toolbarTabOptions"
-          @select="(key: string | number) => executeTabAction(String(key), tabsStore.activeKey)"
-        >
-          <NButton quaternary size="small" class="shrink-0 text-xs text-text-2">
-            {{ t('layout.tabsMenu') }}
-            <div class="i-tabler-chevron-down ml-1 text-xs" />
-          </NButton>
-        </NDropdown>
       </div>
 
       <!-- Right-click Tab Context Menu -->
@@ -839,3 +839,79 @@ function handleTabClose(key: string): void {
     </NModal>
   </div>
 </template>
+
+<style scoped>
+.chrome-tab {
+  position: relative;
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  height: 36px;
+  margin-right: -18px;
+  padding: 6px 24px;
+  font-size: 14px;
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+  color: rgb(var(--text-2-color));
+  transition: color 0.3s;
+}
+.chrome-tab:hover {
+  z-index: 9;
+}
+.chrome-tab.is-active {
+  z-index: 10;
+  color: rgb(var(--primary-color));
+}
+.chrome-tab__bg {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  color: transparent;
+  transition: color 0.3s;
+}
+.chrome-tab:hover .chrome-tab__bg {
+  color: rgb(var(--fill-hover-color));
+}
+.chrome-tab.is-active .chrome-tab__bg,
+.chrome-tab.is-active:hover .chrome-tab__bg {
+  color: color-mix(in srgb, rgb(var(--primary-color)) 12%, rgb(var(--container-bg-color)));
+}
+.chrome-tab__title {
+  max-width: 240px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.chrome-tab__close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  font-size: 14px;
+  transition: all 0.2s;
+}
+.chrome-tab__close:hover {
+  font-size: 12px;
+  color: #fff;
+  background-color: #9ca3af;
+}
+.chrome-tab.is-active .chrome-tab__close:hover {
+  background-color: rgb(var(--primary-color));
+}
+.chrome-tab__divider {
+  position: absolute;
+  right: 7px;
+  width: 1px;
+  height: 16px;
+  background-color: rgb(var(--text-4-color));
+}
+.chrome-tab.is-active .chrome-tab__divider,
+.chrome-tab:hover .chrome-tab__divider {
+  opacity: 0;
+}
+</style>

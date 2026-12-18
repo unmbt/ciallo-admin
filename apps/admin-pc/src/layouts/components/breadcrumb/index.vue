@@ -1,9 +1,4 @@
 <script setup lang="ts">
-import { computed } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
-import { useI18n } from 'vue-i18n'
-import { NBreadcrumb, NBreadcrumbItem, NDropdown } from 'naive-ui'
-import DynamicIcon from '@/components/DynamicIcon.vue'
 import {
 
   convertNavMenus,

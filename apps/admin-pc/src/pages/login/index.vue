@@ -1,20 +1,4 @@
 <script setup lang="ts">
-import { computed, h, reactive, ref } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
-import { useI18n } from 'vue-i18n'
-import {
-
-  NAlert,
-  NButton,
-  NCard,
-  NCheckbox,
-  NDropdown,
-  NForm,
-  NFormItem,
-  NInput,
-  NSpace,
-  NTag,
-} from 'naive-ui'
 import type { DropdownOption, FormInst, FormRules } from 'naive-ui'
 import { extractProblemMessage } from '@ciallo-admin/api-client'
 import { createStorage, useSubmit } from '@web/common'

@@ -1,28 +1,5 @@
 <script setup lang="ts">
-import { computed, h, onMounted, reactive, ref } from 'vue'
 import type { VNodeChild } from 'vue'
-import { useI18n } from 'vue-i18n'
-import {
-
-  NAlert,
-  NButton,
-  NCard,
-  NForm,
-  NFormItem,
-  NInput,
-  NInputNumber,
-  NModal,
-  NPopconfirm,
-  NSelect,
-  NSpace,
-  NSwitch,
-  NTabPane,
-  NTabs,
-  NTag,
-  NTooltip,
-  NUpload,
-
-} from 'naive-ui'
 import type { DataTableColumns, FormInst, FormRules, SelectOption, UploadCustomRequestOptions } from 'naive-ui'
 import type {
   FileInfoResp,
@@ -37,10 +14,6 @@ import {
   showSuccessMessage,
 } from '@/api/ui-bridge'
 import { useAuthStore } from '@/stores/auth'
-import DataTable from '@/components/DataTable.vue'
-import DynamicIcon from '@/components/DynamicIcon.vue'
-import FilePreviewModal from '@/components/FilePreviewModal.vue'
-import QueryBar from '@/components/QueryBar.vue'
 
 const { t, locale } = useI18n()
 const authStore = useAuthStore()
@@ -159,15 +132,17 @@ const fileTotalCount = ref<string | number>('0')
 const downloadingId = ref<string | null>(null)
 const uploadTargetStorageId = ref<string | null>(null)
 
-const fileQuery = reactive<{
+interface FileQuery {
   keyword: string
   storageId: string | null
   contentTypeFilter: string
-}>({
-  keyword: '',
-  storageId: null,
-  contentTypeFilter: '',
-})
+}
+
+function createFilters(): FileQuery {
+  return { keyword: '', storageId: null, contentTypeFilter: '' }
+}
+
+const fileQuery = reactive<FileQuery>(createFilters())
 
 const previewState = reactive<{
   show: boolean
@@ -221,15 +196,14 @@ async function loadFiles(): Promise<void> {
   }
 }
 
-function handleFileSearch(): void {
+function handleFileSearch(next: FileQuery): void {
+  Object.assign(fileQuery, next)
   filePageNum.value = 1
   void loadFiles()
 }
 
 function handleFileReset(): void {
-  fileQuery.keyword = ''
-  fileQuery.storageId = null
-  fileQuery.contentTypeFilter = ''
+  Object.assign(fileQuery, createFilters())
   filePageNum.value = 1
   void loadFiles()
 }
@@ -914,33 +888,6 @@ onMounted(() => {
       <NTabs v-model:value="activeTab" type="line" animated>
         <NTabPane name="files" :tab="t('file.tabFiles')">
           <div class="flex flex-col gap-4 pt-2">
-            <QueryBar
-              :loading="fileLoading"
-              @search="handleFileSearch"
-              @reset="handleFileReset"
-            >
-              <NInput
-                v-model:value="fileQuery.keyword"
-                :placeholder="L.searchFilePlaceholder"
-                clearable
-                style="width: 240px"
-              />
-              <NSelect
-                v-if="canQueryStorage"
-                v-model:value="fileQuery.storageId"
-                :options="storageOptions"
-                :placeholder="L.filterStoragePlaceholder"
-                clearable
-                style="width: 230px"
-              />
-              <NInput
-                v-model:value="fileQuery.contentTypeFilter"
-                :placeholder="L.filterMimePlaceholder"
-                clearable
-                style="width: 210px"
-              />
-            </QueryBar>
-
             <DataTable
               :title="L.uploadedFilesTitle"
               :columns="fileColumns"
@@ -951,9 +898,24 @@ onMounted(() => {
               :page-size="filePageSize"
               :total-count="fileTotalCount"
               :scroll-x="1300"
+              :search-model="fileQuery"
+              :create-search-model="createFilters"
+              @search="handleFileSearch"
+              @reset="handleFileReset"
               @page-change="handleFilePageChange"
               @refresh="loadFiles"
             >
+              <template #search="{ searchModel }">
+                <NFormItem :label="t('common.keyword')">
+                  <NInput v-model:value="searchModel.keyword" :placeholder="L.searchFilePlaceholder" clearable />
+                </NFormItem>
+                <NFormItem v-if="canQueryStorage" :label="t('file.tabStorages')">
+                  <NSelect v-model:value="searchModel.storageId" :options="storageOptions" :placeholder="L.filterStoragePlaceholder" clearable />
+                </NFormItem>
+                <NFormItem label="MIME">
+                  <NInput v-model:value="searchModel.contentTypeFilter" :placeholder="L.filterMimePlaceholder" clearable />
+                </NFormItem>
+              </template>
               <template #toolbar>
                 <div
                   v-perm="'system:file:upload'"

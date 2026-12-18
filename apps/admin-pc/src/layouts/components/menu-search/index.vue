@@ -1,9 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onUnmounted, ref, watch } from 'vue'
-import { useI18n } from 'vue-i18n'
-import { NInput, NModal } from 'naive-ui'
 import type { InputInst } from 'naive-ui'
-import DynamicIcon from '@/components/DynamicIcon.vue'
 import type { AppMenuItem } from '@/router/menu'
 
 export interface SearchMenuItem {

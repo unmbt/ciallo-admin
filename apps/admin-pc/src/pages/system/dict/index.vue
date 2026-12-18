@@ -1,31 +1,4 @@
 <script setup lang="ts">
-import { computed, h, onMounted, reactive, ref, watch } from 'vue'
-import { useI18n } from 'vue-i18n'
-import {
-
-  NAlert,
-  NButton,
-  NCard,
-  NDataTable,
-  NDivider,
-  NEmpty,
-  NForm,
-  NFormItem,
-  NInput,
-  NInputNumber,
-  NModal,
-  NPopconfirm,
-  NRadioButton,
-  NRadioGroup,
-  NSelect,
-  NSpace,
-  NSpin,
-  NSwitch,
-  NTag,
-  NTree,
-  NTreeSelect,
-
-} from 'naive-ui'
 import type { DataTableColumns, FormInst, FormRules, SelectOption, TreeOption, TreeSelectOption } from 'naive-ui'
 import {
 
@@ -38,10 +11,6 @@ import { api, rawApi } from '@/api/client'
 import { showErrorMessage, showSuccessMessage } from '@/api/ui-bridge'
 import { useAuthStore } from '@/stores/auth'
 import { useDictStore } from '@/stores/dict'
-import DataTable from '@/components/DataTable.vue'
-import DictTag from '@/components/DictTag.vue'
-import DynamicIcon from '@/components/DynamicIcon.vue'
-import QueryBar from '@/components/QueryBar.vue'
 
 interface DictTypeTreeNode extends DictTypeItem {
   children?: DictTypeTreeNode[]
@@ -545,13 +514,17 @@ const treeRawItems = ref<DictItemResp[]>([])
 const itemPageNum = ref(1)
 const itemPageSize = ref(20)
 const itemTotalCount = ref<string | number>('0')
-const itemQuery = reactive<{
+interface ItemFilters {
   keyword: string
   status: number | null
-}>({
-  keyword: '',
-  status: null,
-})
+}
+
+function createItemFilters(): ItemFilters {
+  return { keyword: '', status: null }
+}
+
+const itemQuery = reactive<ItemFilters>(createItemFilters())
+const treeSearch = useSearchState<ItemFilters>({ createSearchModel: createItemFilters })
 
 const isTreeType = computed(() => selectedType.value?.structure === 'TREE')
 
@@ -635,14 +608,18 @@ async function loadItems(): Promise<void> {
   }
 }
 
-function handleSearchItems(): void {
+function handleSearchItems(query: ItemFilters): void {
+  Object.assign(itemQuery, query)
   itemPageNum.value = 1
   void loadItems()
 }
 
+function handleTreeSearch(): void {
+  handleSearchItems(treeSearch.commit())
+}
+
 function handleResetItems(): void {
-  itemQuery.keyword = ''
-  itemQuery.status = null
+  Object.assign(itemQuery, createItemFilters())
   itemPageNum.value = 1
   void loadItems()
 }
@@ -1063,8 +1040,8 @@ const itemColumns = computed<DataTableColumns<DictItemResp>>(() => [
 
 watch(selectedTypeId, () => {
   itemPageNum.value = 1
-  itemQuery.keyword = ''
-  itemQuery.status = null
+  Object.assign(itemQuery, createItemFilters())
+  treeSearch.reset()
   void loadItems()
 })
 
@@ -1245,27 +1222,22 @@ onMounted(() => {
       </NCard>
 
       <template v-if="selectedType">
-        <QueryBar
+        <SearchPanel
+          v-if="isTreeType"
+          :search-model="treeSearch.searchModel.value"
           :loading="itemsLoading"
-          @search="handleSearchItems"
-          @reset="handleResetItems"
+          @search="handleTreeSearch"
+          @reset="() => { treeSearch.reset(); handleResetItems() }"
         >
-          <div class="w-56">
-            <NInput
-              v-model:value="itemQuery.keyword"
-              clearable
-              :placeholder="L.searchItemsPlaceholder"
-            />
-          </div>
-          <div class="w-40">
-            <NSelect
-              v-model:value="itemQuery.status"
-              clearable
-              :placeholder="t('common.status')"
-              :options="statusFilterOptions"
-            />
-          </div>
-        </QueryBar>
+          <template #default="{ searchModel }">
+            <NFormItem :label="t('common.keyword')">
+              <NInput v-model:value="searchModel.keyword" clearable :placeholder="L.searchItemsPlaceholder" />
+            </NFormItem>
+            <NFormItem :label="t('common.status')">
+              <NSelect v-model:value="searchModel.status" clearable :placeholder="t('common.status')" :options="statusFilterOptions" />
+            </NFormItem>
+          </template>
+        </SearchPanel>
 
         <!-- TREE structure items -->
         <NCard
@@ -1324,9 +1296,21 @@ onMounted(() => {
           :page-size="itemPageSize"
           :total-count="itemTotalCount"
           :scroll-x="800"
+          :search-model="itemQuery"
+          :create-search-model="createItemFilters"
+          @search="handleSearchItems"
+          @reset="handleResetItems"
           @page-change="handlePageChange"
           @refresh="loadItems"
         >
+          <template #search="{ searchModel }">
+            <NFormItem :label="t('common.keyword')">
+              <NInput v-model:value="searchModel.keyword" clearable :placeholder="L.searchItemsPlaceholder" />
+            </NFormItem>
+            <NFormItem :label="t('common.status')">
+              <NSelect v-model:value="searchModel.status" clearable :placeholder="t('common.status')" :options="statusFilterOptions" />
+            </NFormItem>
+          </template>
           <template #toolbar>
             <NButton
               v-if="canCreateItem"

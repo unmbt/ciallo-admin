@@ -1,8 +1,4 @@
 <script setup lang="ts">
-import { useRouter } from 'vue-router'
-import { useI18n } from 'vue-i18n'
-import { NButton, NResult, NSpace } from 'naive-ui'
-
 const router = useRouter()
 const { t } = useI18n()
 </script>

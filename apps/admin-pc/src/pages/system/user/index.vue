@@ -1,28 +1,5 @@
 <script setup lang="ts">
-import { computed, h, onMounted, reactive, ref } from 'vue'
 import type { VNodeChild } from 'vue'
-import { useI18n } from 'vue-i18n'
-import {
-
-  NButton,
-  NCheckbox,
-  NCheckboxGroup,
-  NDrawer,
-  NDrawerContent,
-  NForm,
-  NFormItem,
-  NInput,
-  NModal,
-  NPopconfirm,
-  NRadio,
-  NRadioGroup,
-  NSelect,
-  NSpace,
-  NSpin,
-  NSwitch,
-  NTag,
-
-} from 'naive-ui'
 import type { DataTableColumns, FormInst, FormRules, SelectOption } from 'naive-ui'
 import type {
   RoleItem,
@@ -40,9 +17,6 @@ import {
 } from '@web/common'
 import { api } from '@/api/client'
 import { showSuccessMessage } from '@/api/ui-bridge'
-import DataTable from '@/components/DataTable.vue'
-import DynamicIcon from '@/components/DynamicIcon.vue'
-import QueryBar from '@/components/QueryBar.vue'
 import { useAuthStore } from '@/stores/auth'
 
 const authStore = useAuthStore()
@@ -56,6 +30,7 @@ const L = computed(() =>
         you: '当前账号',
         searchPlaceholder: '搜索用户名或昵称',
         filterByRole: '按角色筛选',
+        role: '角色',
         usernameRequired: '请输入用户名',
         usernameInvalid: '3-64 位字母、数字、下划线、点或连字符',
         nickNameRequired: '请输入昵称',
@@ -95,6 +70,7 @@ const L = computed(() =>
         you: 'You',
         searchPlaceholder: 'Search username or display name',
         filterByRole: 'Filter by role',
+        role: 'Role',
         usernameRequired: 'Username is required',
         usernameInvalid: '3-64 chars: letters, digits, _, ., -',
         nickNameRequired: 'Display name is required',
@@ -131,15 +107,17 @@ const L = computed(() =>
       },
 )
 
-const filters = reactive<{
+interface UserFilters {
   keyword: string
   status: number | null
   roleId: string | null
-}>({
-  keyword: '',
-  status: null,
-  roleId: null,
-})
+}
+
+function createFilters(): UserFilters {
+  return { keyword: '', status: null, roleId: null }
+}
+
+const filters = reactive<UserFilters>(createFilters())
 
 const statusFilterOptions = computed<SelectOption[]>(() => [
   {
@@ -223,15 +201,14 @@ async function loadGrantableRoles(): Promise<void> {
   }
 }
 
-function handleSearch(): void {
+function handleSearch(query: UserFilters): void {
+  Object.assign(filters, query)
   pagination.setPage(1)
   void listRequest.run()
 }
 
 function handleReset(): void {
-  filters.keyword = ''
-  filters.status = null
-  filters.roleId = null
+  Object.assign(filters, createFilters())
   pagination.setPage(1)
   void listRequest.run()
 }
@@ -710,38 +687,6 @@ onMounted(() => {
 
 <template>
   <div class="flex flex-col gap-4">
-    <QueryBar
-      :loading="listRequest.loading.value"
-      @search="handleSearch"
-      @reset="handleReset"
-    >
-      <NInput
-        v-model:value="filters.keyword"
-        :placeholder="L.searchPlaceholder"
-        clearable
-        class="w-240px"
-        @clear="handleSearch"
-      />
-      <NSelect
-        v-model:value="filters.status"
-        :options="statusFilterOptions"
-        :placeholder="t('common.status')"
-        clearable
-        class="w-140px"
-        @update:value="handleSearch"
-      />
-      <NSelect
-        v-if="roleFilterOptions.length > 0"
-        v-model:value="filters.roleId"
-        :options="roleFilterOptions"
-        :placeholder="L.filterByRole"
-        clearable
-        filterable
-        class="w-220px"
-        @update:value="handleSearch"
-      />
-    </QueryBar>
-
     <DataTable
       :title="t('rbac.user.title')"
       :columns="columns"
@@ -752,9 +697,25 @@ onMounted(() => {
       :page-size="pagination.pageSize.value"
       :total-count="pagination.totalCount.value"
       :scroll-x="1040"
+      :search-model="filters"
+      :create-search-model="createFilters"
+      @search="handleSearch"
+      @reset="handleReset"
       @page-change="handlePageChange"
       @refresh="listRequest.run()"
     >
+      <template #search="{ searchModel }">
+        <NFormItem :label="t('common.keyword')">
+          <NInput v-model:value="searchModel.keyword" :placeholder="L.searchPlaceholder" clearable />
+        </NFormItem>
+        <NFormItem :label="t('common.status')">
+          <NSelect v-model:value="searchModel.status" :options="statusFilterOptions" :placeholder="t('common.status')" clearable />
+        </NFormItem>
+        <NFormItem v-if="roleFilterOptions.length > 0" :label="L.role">
+          <NSelect v-model:value="searchModel.roleId" :options="roleFilterOptions" :placeholder="L.filterByRole" clearable filterable />
+        </NFormItem>
+      </template>
+
       <template #toolbar>
         <NButton
           v-if="canCreate"

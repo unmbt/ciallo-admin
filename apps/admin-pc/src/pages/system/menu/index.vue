@@ -1,27 +1,5 @@
 <script setup lang="ts">
-import { computed, h, onMounted, reactive, ref } from 'vue'
 import type { VNodeChild } from 'vue'
-import { useI18n } from 'vue-i18n'
-import {
-
-  NButton,
-  NCard,
-  NDataTable,
-  NForm,
-  NFormItem,
-  NInput,
-  NInputNumber,
-  NModal,
-  NPopconfirm,
-  NRadio,
-  NRadioGroup,
-  NSelect,
-  NSpace,
-  NSwitch,
-  NTag,
-  NTreeSelect,
-
-} from 'naive-ui'
 import type { DataTableColumns, DataTableRowKey, FormInst, FormRules, SelectOption, TreeSelectOption } from 'naive-ui'
 import type {
   CreateMenuReq,
@@ -38,8 +16,6 @@ import {
 } from '@web/common'
 import { api } from '@/api/client'
 import { showSuccessMessage } from '@/api/ui-bridge'
-import DynamicIcon from '@/components/DynamicIcon.vue'
-import QueryBar from '@/components/QueryBar.vue'
 import { resolveMenuLabel } from '@/locales'
 import { useAuthStore } from '@/stores/auth'
 
@@ -150,13 +126,18 @@ const canCreate = computed(() => authStore.hasPerm('system:menu:create'))
 const canUpdate = computed(() => authStore.hasPerm('system:menu:update'))
 const canDelete = computed(() => authStore.hasPerm('system:menu:delete'))
 
-const filters = reactive<{
+interface MenuFilters {
   keyword: string
   status: number | null
-}>({
-  keyword: '',
-  status: null,
-})
+}
+
+function createFilters(): MenuFilters {
+  return { keyword: '', status: null }
+}
+
+const filters = reactive<MenuFilters>(createFilters())
+
+const searchState = useSearchState<MenuFilters>({ searchModel: filters, createSearchModel: createFilters })
 
 const statusOptions = computed<SelectOption[]>(() => [
   {
@@ -225,12 +206,13 @@ function collapseAll(): void {
 }
 
 function handleSearch(): void {
+  Object.assign(filters, searchState.commit())
   void treeReq.run()
 }
 
 function handleReset(): void {
-  filters.keyword = ''
-  filters.status = null
+  searchState.reset()
+  Object.assign(filters, createFilters())
   void treeReq.run()
 }
 
@@ -669,27 +651,21 @@ onMounted(() => {
 
 <template>
   <div class="flex flex-col gap-4">
-    <QueryBar
+    <SearchPanel
+      :search-model="searchState.searchModel.value"
       :loading="treeReq.loading.value"
       @search="handleSearch"
       @reset="handleReset"
     >
-      <NInput
-        v-model:value="filters.keyword"
-        :placeholder="L.searchPlaceholder"
-        clearable
-        class="w-280px"
-        @clear="handleSearch"
-      />
-      <NSelect
-        v-model:value="filters.status"
-        :options="statusOptions"
-        :placeholder="t('common.status')"
-        clearable
-        class="w-140px"
-        @update:value="handleSearch"
-      />
-    </QueryBar>
+      <template #default="{ searchModel }">
+        <NFormItem :label="t('common.keyword')">
+          <NInput v-model:value="searchModel.keyword" :placeholder="L.searchPlaceholder" clearable />
+        </NFormItem>
+        <NFormItem :label="t('common.status')">
+          <NSelect v-model:value="searchModel.status" :options="statusOptions" :placeholder="t('common.status')" clearable />
+        </NFormItem>
+      </template>
+    </SearchPanel>
 
     <NCard :bordered="false" class="shadow-sm" content-style="padding: 16px;">
       <div class="flex items-center justify-between flex-wrap gap-3 mb-4">

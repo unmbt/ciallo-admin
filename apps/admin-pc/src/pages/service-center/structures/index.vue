@@ -1,25 +1,5 @@
 <script setup lang="ts">
-import { computed, h, onMounted, reactive, ref } from 'vue'
 import type { VNodeChild } from 'vue'
-import { useI18n } from 'vue-i18n'
-import {
-
-  NAlert,
-  NButton,
-  NForm,
-  NFormItem,
-  NGi,
-  NGrid,
-  NInput,
-  NModal,
-  NPopconfirm,
-  NSelect,
-  NSpace,
-  NSpin,
-  NSwitch,
-  NTag,
-
-} from 'naive-ui'
 import type { DataTableColumns, FormInst, FormRules, SelectOption } from 'naive-ui'
 import {
 
@@ -40,9 +20,6 @@ import {
   showSuccessMessage,
   showWarningMessage,
 } from '@/api/ui-bridge'
-import DataTable from '@/components/DataTable.vue'
-import DynamicIcon from '@/components/DynamicIcon.vue'
-import QueryBar from '@/components/QueryBar.vue'
 import { useAuthStore } from '@/stores/auth'
 
 const { t, locale } = useI18n()
@@ -136,13 +113,16 @@ const canDelete = computed(() =>
   authStore.hasPerm('service-center:structure:delete'),
 )
 
-const filters = reactive<{
+interface StructureFilters {
   keyword: string
   status: number | null
-}>({
-  keyword: '',
-  status: null,
-})
+}
+
+function createFilters(): StructureFilters {
+  return { keyword: '', status: null }
+}
+
+const filters = reactive<StructureFilters>(createFilters())
 
 const statusFilterOptions = computed<SelectOption[]>(() => [
   {
@@ -221,14 +201,14 @@ const listRequest = useLatestRequest(async () => {
   rows.value = pagination.applyPageResult(res)
 })
 
-function handleSearch(): void {
+function handleSearch(query: StructureFilters): void {
+  Object.assign(filters, query)
   pagination.setPage(1)
   void listRequest.run()
 }
 
 function handleReset(): void {
-  filters.keyword = ''
-  filters.status = null
+  Object.assign(filters, createFilters())
   pagination.setPage(1)
   void listRequest.run()
 }
@@ -647,27 +627,6 @@ onMounted(() => {
 
 <template>
   <div class="flex flex-col gap-4">
-    <QueryBar
-      :loading="listRequest.loading.value"
-      @search="handleSearch"
-      @reset="handleReset"
-    >
-      <NInput
-        v-model:value="filters.keyword"
-        :placeholder="L.searchPlaceholder"
-        clearable
-        class="w-260px"
-        @clear="handleSearch"
-      />
-      <NSelect
-        v-model:value="filters.status"
-        :options="statusFilterOptions"
-        :placeholder="t('common.status')"
-        clearable
-        class="w-140px"
-      />
-    </QueryBar>
-
     <DataTable
       :title="t('serviceCenter.structuresTitle')"
       :columns="columns"
@@ -678,9 +637,22 @@ onMounted(() => {
       :page-size="pagination.pageSize.value"
       :total-count="pagination.totalCount.value"
       :scroll-x="1060"
+      :search-model="filters"
+      :create-search-model="createFilters"
+      @search="handleSearch"
+      @reset="handleReset"
       @page-change="handlePageChange"
       @refresh="listRequest.run()"
     >
+      <template #search="{ searchModel }">
+        <NFormItem :label="t('common.keyword')">
+          <NInput v-model:value="searchModel.keyword" :placeholder="L.searchPlaceholder" clearable />
+        </NFormItem>
+        <NFormItem :label="t('common.status')">
+          <NSelect v-model:value="searchModel.status" :options="statusFilterOptions" :placeholder="t('common.status')" clearable />
+        </NFormItem>
+      </template>
+
       <template #toolbar>
         <NButton
           v-perm="'service-center:structure:create'"

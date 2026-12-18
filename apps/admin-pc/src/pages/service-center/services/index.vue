@@ -1,27 +1,5 @@
 <script setup lang="ts">
-import { computed, h, onMounted, reactive, ref } from 'vue'
 import type { VNodeChild } from 'vue'
-import { useI18n } from 'vue-i18n'
-import {
-
-  NAlert,
-  NButton,
-  NDivider,
-  NForm,
-  NFormItem,
-  NGi,
-  NGrid,
-  NInput,
-  NInputNumber,
-  NModal,
-  NPopconfirm,
-  NSelect,
-  NSpace,
-  NSpin,
-  NSwitch,
-  NTag,
-
-} from 'naive-ui'
 import type { DataTableColumns, FormInst, FormRules, SelectOption } from 'naive-ui'
 import {
 
@@ -44,9 +22,6 @@ import {
   showSuccessMessage,
   showWarningMessage,
 } from '@/api/ui-bridge'
-import DataTable from '@/components/DataTable.vue'
-import DynamicIcon from '@/components/DynamicIcon.vue'
-import QueryBar from '@/components/QueryBar.vue'
 import { useAuthStore } from '@/stores/auth'
 
 const { t, locale } = useI18n()
@@ -168,15 +143,17 @@ const canDelete = computed(() =>
   authStore.hasPerm('service-center:service:delete'),
 )
 
-const filters = reactive<{
+interface ServiceFilters {
   keyword: string
   serviceType: string | null
   status: number | null
-}>({
-  keyword: '',
-  serviceType: null,
-  status: null,
-})
+}
+
+function createFilters(): ServiceFilters {
+  return { keyword: '', serviceType: null, status: null }
+}
+
+const filters = reactive<ServiceFilters>(createFilters())
 
 const serviceTypeOptions: SelectOption[] = [
   { label: 'BUSINESS', value: 'BUSINESS' },
@@ -273,15 +250,14 @@ const listRequest = useLatestRequest(async () => {
   rows.value = pagination.applyPageResult(res)
 })
 
-function handleSearch(): void {
+function handleSearch(query: ServiceFilters): void {
+  Object.assign(filters, query)
   pagination.setPage(1)
   void listRequest.run()
 }
 
 function handleReset(): void {
-  filters.keyword = ''
-  filters.serviceType = null
-  filters.status = null
+  Object.assign(filters, createFilters())
   pagination.setPage(1)
   void listRequest.run()
 }
@@ -867,36 +843,6 @@ onMounted(() => {
 
 <template>
   <div class="flex flex-col gap-4">
-    <QueryBar
-      :loading="listRequest.loading.value"
-      @search="handleSearch"
-      @reset="handleReset"
-    >
-      <NInput
-        v-model:value="filters.keyword"
-        :placeholder="L.searchPlaceholder"
-        clearable
-        class="w-260px"
-        @clear="handleSearch"
-      />
-      <NSelect
-        v-model:value="filters.serviceType"
-        :options="serviceTypeOptions"
-        :placeholder="t('serviceCenter.serviceType')"
-        clearable
-        class="w-150px"
-        @update:value="handleSearch"
-      />
-      <NSelect
-        v-model:value="filters.status"
-        :options="statusFilterOptions"
-        :placeholder="t('common.status')"
-        clearable
-        class="w-140px"
-        @update:value="handleSearch"
-      />
-    </QueryBar>
-
     <DataTable
       :title="t('serviceCenter.servicesTitle')"
       :columns="columns"
@@ -907,9 +853,25 @@ onMounted(() => {
       :page-size="pagination.pageSize.value"
       :total-count="pagination.totalCount.value"
       :scroll-x="1400"
+      :search-model="filters"
+      :create-search-model="createFilters"
+      @search="handleSearch"
+      @reset="handleReset"
       @page-change="handlePageChange"
       @refresh="listRequest.run()"
     >
+      <template #search="{ searchModel }">
+        <NFormItem :label="t('common.keyword')">
+          <NInput v-model:value="searchModel.keyword" :placeholder="L.searchPlaceholder" clearable />
+        </NFormItem>
+        <NFormItem :label="t('serviceCenter.serviceType')">
+          <NSelect v-model:value="searchModel.serviceType" :options="serviceTypeOptions" :placeholder="t('serviceCenter.serviceType')" clearable />
+        </NFormItem>
+        <NFormItem :label="t('common.status')">
+          <NSelect v-model:value="searchModel.status" :options="statusFilterOptions" :placeholder="t('common.status')" clearable />
+        </NFormItem>
+      </template>
+
       <template #toolbar>
         <NButton
           v-perm="'service-center:service:create'"

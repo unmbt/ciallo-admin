@@ -1,9 +1,6 @@
-import { h } from 'vue'
-import { NIcon } from 'naive-ui'
 import type { DropdownOption, MenuOption } from 'naive-ui'
 import type { NavMenuItem } from '@ciallo-admin/api-client'
 import { getNavMenuKey, normalizeMenuLocation, normalizePath } from '@web/common'
-import DynamicIcon from '@/components/DynamicIcon.vue'
 import { resolveMenuLabel } from '@/locales'
 
 export interface AppMenuItem {

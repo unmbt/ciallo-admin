@@ -1,16 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
-import {
-  darkTheme,
-  NConfigProvider,
-  NDialogProvider,
-  NLoadingBarProvider,
-  NMessageProvider,
-  NNotificationProvider,
-  NWatermark,
-} from 'naive-ui'
-import NaiveBridgeHost from '@/components/NaiveBridgeHost.vue'
-import SafeAuthModal from '@/components/SafeAuthModal.vue'
+import { darkTheme } from 'naive-ui'
 import { getNaiveLocale } from '@/locales'
 import { useThemeStore } from '@/stores/theme'
 

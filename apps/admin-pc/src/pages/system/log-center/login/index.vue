@@ -1,26 +1,8 @@
 <script setup lang="ts">
-import { computed, h, onMounted, reactive, ref } from 'vue'
-import { useI18n } from 'vue-i18n'
-import {
-
-  NButton,
-  NDatePicker,
-  NDescriptions,
-  NDescriptionsItem,
-  NDrawer,
-  NDrawerContent,
-  NInput,
-  NSelect,
-  NSpin,
-  NTag,
-
-} from 'naive-ui'
 import type { DataTableColumns, SelectOption } from 'naive-ui'
 import type { LoginLogItem } from '@ciallo-admin/api-client'
 import { formatDateTime, formatDuration } from '@web/common'
 import { api } from '@/api/client'
-import DataTable from '@/components/DataTable.vue'
-import QueryBar from '@/components/QueryBar.vue'
 
 const { t, locale } = useI18n()
 
@@ -52,19 +34,25 @@ const pageNum = ref(1)
 const pageSize = ref(20)
 const totalCount = ref<string | number>('0')
 
-const query = reactive<{
+interface LoginQuery {
   attemptedUsername: string
   status: string | null
   ipFilter: string
   traceId: string
   timeRange: [number, number] | null
-}>({
-  attemptedUsername: '',
-  status: null,
-  ipFilter: '',
-  traceId: '',
-  timeRange: null,
-})
+}
+
+function createFilters(): LoginQuery {
+  return {
+    attemptedUsername: '',
+    status: null,
+    ipFilter: '',
+    traceId: '',
+    timeRange: null,
+  }
+}
+
+const query = reactive<LoginQuery>(createFilters())
 
 const statusOptions = computed<SelectOption[]>(() => [
   { label: `${t('common.success')} (SUCCESS)`, value: 'SUCCESS' },
@@ -108,17 +96,14 @@ async function loadList(): Promise<void> {
   }
 }
 
-function handleSearch(): void {
+function handleSearch(next: LoginQuery): void {
+  Object.assign(query, next)
   pageNum.value = 1
   void loadList()
 }
 
 function handleReset(): void {
-  query.attemptedUsername = ''
-  query.status = null
-  query.ipFilter = ''
-  query.traceId = ''
-  query.timeRange = null
+  Object.assign(query, createFilters())
   pageNum.value = 1
   void loadList()
 }
@@ -259,40 +244,6 @@ onMounted(() => {
 
 <template>
   <div class="flex flex-col gap-4">
-    <QueryBar :loading="loading" @search="handleSearch" @reset="handleReset">
-      <NInput
-        v-model:value="query.attemptedUsername"
-        :placeholder="t('layout.username')"
-        clearable
-        style="width: 180px"
-      />
-      <NSelect
-        v-model:value="query.status"
-        :options="statusOptions"
-        :placeholder="t('common.status')"
-        clearable
-        style="width: 160px"
-      />
-      <NInput
-        v-model:value="query.ipFilter"
-        :placeholder="t('log.clientIp')"
-        clearable
-        style="width: 160px"
-      />
-      <NInput
-        v-model:value="query.traceId"
-        :placeholder="t('log.traceId')"
-        clearable
-        style="width: 200px"
-      />
-      <NDatePicker
-        v-model:value="query.timeRange"
-        type="datetimerange"
-        clearable
-        style="width: 340px"
-      />
-    </QueryBar>
-
     <DataTable
       :title="t('log.loginTitle')"
       :columns="columns"
@@ -303,9 +254,31 @@ onMounted(() => {
       :page-size="pageSize"
       :total-count="totalCount"
       :scroll-x="1280"
+      :search-model="query"
+      :create-search-model="createFilters"
+      @search="handleSearch"
+      @reset="handleReset"
       @page-change="handlePageChange"
       @refresh="loadList"
-    />
+    >
+      <template #search="{ searchModel }">
+        <NFormItem :label="t('layout.username')">
+          <NInput v-model:value="searchModel.attemptedUsername" :placeholder="t('layout.username')" clearable />
+        </NFormItem>
+        <NFormItem :label="t('common.status')">
+          <NSelect v-model:value="searchModel.status" :options="statusOptions" :placeholder="t('common.status')" clearable />
+        </NFormItem>
+        <NFormItem :label="t('log.clientIp')">
+          <NInput v-model:value="searchModel.ipFilter" :placeholder="t('log.clientIp')" clearable />
+        </NFormItem>
+        <NFormItem :label="t('log.traceId')">
+          <NInput v-model:value="searchModel.traceId" :placeholder="t('log.traceId')" clearable />
+        </NFormItem>
+        <NFormItem :label="L.loginTime">
+          <NDatePicker v-model:value="searchModel.timeRange" type="datetimerange" clearable />
+        </NFormItem>
+      </template>
+    </DataTable>
 
     <NDrawer v-model:show="detailOpen" :width="560">
       <NDrawerContent :title="L.detailTitle" closable>

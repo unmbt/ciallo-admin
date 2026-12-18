@@ -1,33 +1,15 @@
 <script setup lang="ts">
-import { computed, h, onMounted, reactive, ref } from 'vue'
-import { useI18n } from 'vue-i18n'
-import {
-
-  NAlert,
-  NButton,
-  NDatePicker,
-  NDescriptions,
-  NDescriptionsItem,
-  NDrawer,
-  NDrawerContent,
-  NInput,
-  NSelect,
-  NSpin,
-  NTag,
-
-} from 'naive-ui'
 import type { DataTableColumns, SelectOption } from 'naive-ui'
 import type { OpLogDetail, OpLogSummary } from '@ciallo-admin/api-client'
 import { formatDateTime, formatDuration } from '@web/common'
 import { api } from '@/api/client'
-import DataTable from '@/components/DataTable.vue'
-import QueryBar from '@/components/QueryBar.vue'
 
 const { t, locale } = useI18n()
 
 const L = computed(() =>
   locale.value === 'zh-CN'
     ? {
+        moduleLabel: '模块',
         time: '操作时间',
         modulePlaceholder: '业务模块（如 users）',
         opType: '操作类型',
@@ -47,6 +29,7 @@ const L = computed(() =>
         noRequestParams: '未捕获请求参数。',
       }
     : {
+        moduleLabel: 'Module',
         time: 'Time',
         modulePlaceholder: 'Module (e.g. users)',
         opType: 'Op Type',
@@ -73,7 +56,7 @@ const pageNum = ref(1)
 const pageSize = ref(20)
 const totalCount = ref<string | number>('0')
 
-const query = reactive<{
+interface OpLogFilters {
   moduleName: string
   operatorName: string
   opType: string | null
@@ -81,16 +64,21 @@ const query = reactive<{
   status: string | null
   traceId: string
   timeRange: [number, number] | null
-}>({
-  moduleName: '',
-  operatorName: '',
-  opType: null,
-  methodFilter: null,
-  status: null,
-  traceId: '',
-  timeRange: null,
-})
+}
 
+function createFilters(): OpLogFilters {
+  return {
+    moduleName: '',
+    operatorName: '',
+    opType: null,
+    methodFilter: null,
+    status: null,
+    traceId: '',
+    timeRange: null,
+  }
+}
+
+const query = reactive<OpLogFilters>(createFilters())
 const statusOptions = computed<SelectOption[]>(() => [
   { label: `${t('common.success')} (SUCCESS)`, value: 'SUCCESS' },
   { label: `${t('common.failure')} (FAILURE)`, value: 'FAILURE' },
@@ -164,23 +152,17 @@ async function loadList(): Promise<void> {
   }
 }
 
-function handleSearch(): void {
+function handleSearch(next: OpLogFilters): void {
+  Object.assign(query, next)
   pageNum.value = 1
   void loadList()
 }
 
 function handleReset(): void {
-  query.moduleName = ''
-  query.operatorName = ''
-  query.opType = null
-  query.methodFilter = null
-  query.status = null
-  query.traceId = ''
-  query.timeRange = null
+  Object.assign(query, createFilters())
   pageNum.value = 1
   void loadList()
 }
-
 function handlePageChange(payload: {
   pageNum: number
   pageSize: number
@@ -367,54 +349,6 @@ onMounted(() => {
 
 <template>
   <div class="flex flex-col gap-4">
-    <QueryBar :loading="loading" @search="handleSearch" @reset="handleReset">
-      <NInput
-        v-model:value="query.moduleName"
-        :placeholder="L.modulePlaceholder"
-        clearable
-        style="width: 165px"
-      />
-      <NInput
-        v-model:value="query.operatorName"
-        :placeholder="t('log.operator')"
-        clearable
-        style="width: 150px"
-      />
-      <NSelect
-        v-model:value="query.methodFilter"
-        :options="methodOptions"
-        :placeholder="t('log.method')"
-        clearable
-        style="width: 135px"
-      />
-      <NSelect
-        v-model:value="query.opType"
-        :options="opTypeOptions"
-        :placeholder="L.opType"
-        clearable
-        style="width: 145px"
-      />
-      <NSelect
-        v-model:value="query.status"
-        :options="statusOptions"
-        :placeholder="t('common.status')"
-        clearable
-        style="width: 155px"
-      />
-      <NInput
-        v-model:value="query.traceId"
-        :placeholder="t('log.traceId')"
-        clearable
-        style="width: 190px"
-      />
-      <NDatePicker
-        v-model:value="query.timeRange"
-        type="datetimerange"
-        clearable
-        style="width: 340px"
-      />
-    </QueryBar>
-
     <DataTable
       :title="t('log.opTitle')"
       :columns="columns"
@@ -425,9 +359,37 @@ onMounted(() => {
       :page-size="pageSize"
       :total-count="totalCount"
       :scroll-x="1320"
+      :search-model="query"
+      :create-search-model="createFilters"
+      @search="handleSearch"
+      @reset="handleReset"
       @page-change="handlePageChange"
       @refresh="loadList"
-    />
+    >
+      <template #search="{ searchModel }">
+        <NFormItem :label="L.moduleLabel">
+          <NInput v-model:value="searchModel.moduleName" :placeholder="L.modulePlaceholder" clearable />
+        </NFormItem>
+        <NFormItem :label="t('log.operator')">
+          <NInput v-model:value="searchModel.operatorName" :placeholder="t('log.operator')" clearable />
+        </NFormItem>
+        <NFormItem :label="t('log.method')">
+          <NSelect v-model:value="searchModel.methodFilter" :options="methodOptions" :placeholder="t('log.method')" clearable />
+        </NFormItem>
+        <NFormItem :label="L.opType">
+          <NSelect v-model:value="searchModel.opType" :options="opTypeOptions" :placeholder="L.opType" clearable />
+        </NFormItem>
+        <NFormItem :label="t('common.status')">
+          <NSelect v-model:value="searchModel.status" :options="statusOptions" :placeholder="t('common.status')" clearable />
+        </NFormItem>
+        <NFormItem :label="t('log.traceId')">
+          <NInput v-model:value="searchModel.traceId" :placeholder="t('log.traceId')" clearable />
+        </NFormItem>
+        <NFormItem :label="L.time">
+          <NDatePicker v-model:value="searchModel.timeRange" type="datetimerange" clearable />
+        </NFormItem>
+      </template>
+    </DataTable>
 
     <NDrawer v-model:show="detailOpen" :width="680">
       <NDrawerContent :title="L.detailTitle" closable>

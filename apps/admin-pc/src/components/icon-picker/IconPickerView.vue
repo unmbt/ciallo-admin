@@ -1,9 +1,5 @@
 <script setup lang="ts">
 import { useClipboard } from '@vueuse/core'
-import { NButton, NEmpty, NInput, NPagination, NRadioButton, NRadioGroup, NSpin, useMessage } from 'naive-ui'
-import { computed, onMounted, ref, watch } from 'vue'
-import { useI18n } from 'vue-i18n'
-import DynamicIcon from '@/components/DynamicIcon.vue'
 import { loadTablerIconNames } from '@/utils/icon-loader'
 import {
   CATEGORIES,

@@ -13,6 +13,7 @@ import type { AppLocale } from '@/locales'
 import { themeSettings } from '@/theme/settings'
 import type {
   PageAnimateMode,
+  TabMode,
   ThemeColor,
   ThemeColorKey,
   ThemeScheme,
@@ -68,6 +69,7 @@ export const useThemeStore = defineStore(
     const watermark = ref({ ...themeSettings.watermark })
     const showTabs = ref<boolean>(true)
     const showBreadcrumb = ref<boolean>(true)
+    const tabMode = ref<TabMode>('chrome')
     const locale = ref<AppLocale>(readStoredLocale())
 
     const customOverrides = ref<GlobalThemeOverrides | undefined>(undefined)
@@ -187,6 +189,7 @@ export const useThemeStore = defineStore(
       watermark.value = { ...defaults.watermark }
       showTabs.value = true
       showBreadcrumb.value = true
+      tabMode.value = 'chrome'
       customOverrides.value = undefined
     }
 
@@ -266,6 +269,7 @@ export const useThemeStore = defineStore(
       watermark,
       showTabs,
       showBreadcrumb,
+      tabMode,
       locale,
       darkMode,
       themeColors,
@@ -298,6 +302,7 @@ export const useThemeStore = defineStore(
         'watermark',
         'showTabs',
         'showBreadcrumb',
+        'tabMode',
         'locale',
       ],
     },

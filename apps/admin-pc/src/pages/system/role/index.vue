@@ -1,31 +1,4 @@
 <script setup lang="ts">
-import { computed, h, onMounted, reactive, ref, watch } from 'vue'
-import { useI18n } from 'vue-i18n'
-import {
-
-  NAlert,
-  NButton,
-  NCard,
-  NEmpty,
-  NForm,
-  NFormItem,
-  NInput,
-  NInputNumber,
-  NModal,
-  NPopconfirm,
-  NRadio,
-  NRadioGroup,
-  NSelect,
-  NSpace,
-  NSpin,
-  NSwitch,
-  NTabPane,
-  NTabs,
-  NTag,
-  NTree,
-  NTreeSelect,
-
-} from 'naive-ui'
 import type { DataTableColumns, DataTableRowKey, FormInst, FormRules, SelectOption, TreeOption, TreeSelectOption } from 'naive-ui'
 import type {
   MenuTreeItem,
@@ -44,8 +17,6 @@ import {
 } from '@web/common'
 import { api } from '@/api/client'
 import { showSuccessMessage } from '@/api/ui-bridge'
-import DataTable from '@/components/DataTable.vue'
-import DynamicIcon from '@/components/DynamicIcon.vue'
 import { resolveMenuLabel } from '@/locales'
 import { useAuthStore } from '@/stores/auth'
 
