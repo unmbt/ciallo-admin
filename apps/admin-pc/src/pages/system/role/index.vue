@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { DataTableColumns, DataTableRowKey, FormInst, FormRules, SelectOption, TreeOption, TreeSelectOption } from 'naive-ui'
+import type { DataTableColumns, SelectOption, TreeOption } from 'naive-ui'
 import type {
   MenuTreeItem,
   RoleTreeItem,
@@ -10,98 +10,17 @@ import {
   flattenTree,
   formatDateTime,
   getExpandableTreeKeys,
-  isValidCodeIdentifier,
-  useLatestRequest,
   usePagination,
-  useSubmit,
 } from '@web/common'
 import { api } from '@/api/client'
 import { showSuccessMessage } from '@/api/ui-bridge'
+import { useLatestRequest, useModal, useSubmit } from '@/hooks'
 import { resolveMenuLabel } from '@/locales'
 import { useAuthStore } from '@/stores/auth'
 
 const authStore = useAuthStore()
-const { t, locale } = useI18n()
-
-const L = computed(() =>
-  locale.value === 'zh-CN'
-    ? {
-        filterRoles: '筛选角色...',
-        noRoles: '暂无角色数据',
-        usersCount: (n: string | number) => `${n} 人`,
-        rootParent: '根节点（顶级角色）',
-        parentHint: '上级角色（仅用于层级展示）',
-        roleCodeRequired: '请输入角色编码',
-        roleCodeInvalid: '仅支持字母、数字、:、_、-（最多 64 位）',
-        roleNameRequired: '请输入角色名称',
-        roleCodePlaceholder: '例如 ROLE_AUDITOR',
-        roleNamePlaceholder: '请输入角色显示名称',
-        remarkPlaceholder: '可选角色说明',
-        scopeAll: '全部数据',
-        scopeDeptSub: '本部门及子部门',
-        scopeDept: '仅本部门',
-        scopeSelf: '仅本人',
-        scopeCustom: '自定义范围',
-        scopeFallback: (v: number) => `范围 ${v}`,
-        noMenuPerm: '当前账号缺少 system:role:assignMenus 权限，无法修改角色菜单授权。',
-        noMemberPerm: '当前账号缺少 system:role:assignUsers 权限，无法管理角色成员。',
-        filterMenuTree: '搜索菜单树...',
-        noGrantableMenus: '暂无可授权菜单',
-        searchMembers: '搜索成员用户名或昵称...',
-        searchCandidates: '按用户名或昵称搜索用户...',
-        addMembersTo: (name: string) => `添加成员至「${name}」`,
-        addSelected: (n: number) => `添加已选 (${n})`,
-        saveChanges: '保存修改',
-        createdMsg: (name: string) => `角色「${name}」已创建`,
-        deletedMsg: (name: string) => `角色「${name}」已删除`,
-        menusSavedMsg: (name: string) => `已保存角色「${name}」的菜单权限`,
-        memberRemovedMsg: (name: string) => `已移除成员「${name}」`,
-        membersAddedMsg: (count: number, role: string) =>
-          `已向角色「${role}」添加 ${count} 名成员`,
-        deleteRoleConfirm: (name: string) =>
-          `确定删除角色「${name}」吗？需先删除所有子角色。`,
-        removeMemberConfirm: (name: string) =>
-          `确定从当前角色移除「${name}」吗？`,
-      }
-    : {
-        filterRoles: 'Filter roles...',
-        noRoles: 'No roles found',
-        usersCount: (n: string | number) => `${n} users`,
-        rootParent: 'Root (Top-level Role)',
-        parentHint: 'Parent Role (display hierarchy only)',
-        roleCodeRequired: 'Role code is required',
-        roleCodeInvalid: 'Use letters, digits, :, _, - (max 64 chars)',
-        roleNameRequired: 'Role name is required',
-        roleCodePlaceholder: 'e.g. ROLE_AUDITOR',
-        roleNamePlaceholder: 'Display name',
-        remarkPlaceholder: 'Optional description',
-        scopeAll: 'All Data',
-        scopeDeptSub: 'Dept & Sub-Depts',
-        scopeDept: 'Dept Only',
-        scopeSelf: 'Self Only',
-        scopeCustom: 'Custom Scope',
-        scopeFallback: (v: number) => `Scope ${v}`,
-        noMenuPerm: 'You do not have `system:role:assignMenus` permission to edit role menu grants.',
-        noMemberPerm: 'You do not have `system:role:assignUsers` permission to manage role members.',
-        filterMenuTree: 'Filter menu tree...',
-        noGrantableMenus: 'No grantable menus available',
-        searchMembers: 'Search members...',
-        searchCandidates: 'Search users by username or display name...',
-        addMembersTo: (name: string) => `Add Members to ${name}`,
-        addSelected: (n: number) => `Add Selected (${n})`,
-        saveChanges: 'Save Changes',
-        createdMsg: (name: string) => `Role "${name}" created`,
-        deletedMsg: (name: string) => `Role "${name}" deleted`,
-        menusSavedMsg: (name: string) => `Menu permissions saved for "${name}"`,
-        memberRemovedMsg: (name: string) => `Removed "${name}" from role`,
-        membersAddedMsg: (count: number, role: string) =>
-          `Added ${count} member(s) to "${role}"`,
-        deleteRoleConfirm: (name: string) =>
-          `Delete role "${name}"? Child roles must be removed first.`,
-        removeMemberConfirm: (name: string) =>
-          `Remove "${name}" from this role?`,
-      },
-)
+const modal = useModal()
+const { t } = useI18n()
 
 const canCreate = computed(() => authStore.hasPerm('system:role:create'))
 const canUpdate = computed(() => authStore.hasPerm('system:role:update'))
@@ -113,20 +32,12 @@ const canAssignUsers = computed(() =>
   authStore.hasPerm('system:role:assignUsers'),
 )
 
-const dataScopeOptions = computed<SelectOption[]>(() => [
-  { label: L.value.scopeAll, value: 1 },
-  { label: L.value.scopeDeptSub, value: 2 },
-  { label: L.value.scopeDept, value: 3 },
-  { label: L.value.scopeSelf, value: 4 },
-  { label: L.value.scopeCustom, value: 5 },
-])
-
 const dataScopeLabels = computed<Record<number, string>>(() => ({
-  1: L.value.scopeAll,
-  2: L.value.scopeDeptSub,
-  3: L.value.scopeDept,
-  4: L.value.scopeSelf,
-  5: L.value.scopeCustom,
+  1: t('rbacPage.role.scopeAll'),
+  2: t('rbacPage.role.scopeDeptSub'),
+  3: t('rbacPage.role.scopeDept'),
+  4: t('rbacPage.role.scopeSelf'),
+  5: t('rbacPage.role.scopeCustom'),
 }))
 
 const statusFilterOptions = computed<SelectOption[]>(() => [
@@ -178,15 +89,13 @@ function renderRoleSuffix({ option }: { option: TreeOption }) {
     { size: 4, align: 'center' },
     () => [
       h(
-        NTag,
+        'span',
         {
-          size: 'small',
-          bordered: false,
-          type: role.status === 1
-            ? 'info'
-            : 'warning',
+          class: role.status === 1
+            ? 'font-medium text-info'
+            : 'font-medium text-warning',
         },
-        () => L.value.usersCount(role.userCount),
+        t('rbacPage.role.usersCount', { count: role.userCount }),
       ),
     ],
   )
@@ -218,148 +127,51 @@ function handleSelectRole(keys: Array<string | number>): void {
 }
 
 // --- Create / Edit Role Modal ---
-const roleModalVisible = ref(false)
-const roleModalMode = ref<'create' | 'edit'>('create')
-const editingRoleId = ref<string | null>(null)
-const roleFormRef = ref<FormInst | null>(null)
-
-const roleForm = reactive({
-  parentId: '0',
-  roleCode: '',
-  roleName: '',
-  sortOrder: 0,
-  status: 1,
-  dataScope: 1,
-  remark: '',
-})
-
-const roleFormRules = computed<FormRules>(() => ({
-  roleCode:
-    roleModalMode.value === 'create'
-      ? [
-          {
-            required: true,
-            message: L.value.roleCodeRequired,
-            trigger: ['blur', 'input'],
-          },
-          {
-            validator: (_rule, val: string) =>
-              !val || isValidCodeIdentifier(val)
-                ? true
-                : new Error(L.value.roleCodeInvalid),
-            trigger: ['blur', 'input'],
-          },
-        ]
-      : [],
-  roleName: [
-    {
-      required: true,
-      message: L.value.roleNameRequired,
-      trigger: ['blur', 'input'],
+async function openRoleModal(
+  mode: 'create' | 'edit',
+  options: { role?: RoleTreeItem, parentId?: string } = {},
+): Promise<void> {
+  await modal.open({
+    title: mode === 'create'
+      ? t('rbac.role.createRole')
+      : `${t('rbac.role.editRole')} · ${options.role?.roleCode ?? ''}`,
+    width: 500,
+    component: () => import('./components/RoleFormModal.vue'),
+    params: {
+      mode,
+      role: options.role,
+      parentId: options.parentId,
+      roleTree: roleTree.value,
     },
-  ],
-}))
-
-function buildRoleSelectOptions(
-  nodes: readonly RoleTreeItem[],
-  excludeId: string | null,
-): TreeSelectOption[] {
-  const result: TreeSelectOption[] = []
-  for (const node of nodes) {
-    if (excludeId && node.id === excludeId)
-      continue
-    result.push({
-      key: node.id,
-      label: `${node.roleName} (${node.roleCode})`,
-      children:
-        node.children.length > 0
-          ? buildRoleSelectOptions(node.children, excludeId)
-          : undefined,
-    })
-  }
-  return result
+    onClose: (result) => {
+      if (!result)
+        return
+      if (result.mode === 'create') {
+        showSuccessMessage(t('rbacPage.role.createdMsg', { name: result.roleName }))
+        selectedRoleId.value = result.id
+      }
+      else {
+        showSuccessMessage(t('common.updateSuccess'))
+      }
+      void roleTreeReq.run()
+    },
+  })
 }
 
-const parentRoleSelectOptions = computed<TreeSelectOption[]>(() => [
-  { key: '0', label: L.value.rootParent },
-  ...buildRoleSelectOptions(roleTree.value, editingRoleId.value),
-])
-
 function openCreateRoleModal(parentId = '0'): void {
-  roleModalMode.value = 'create'
-  editingRoleId.value = null
-  roleForm.parentId = parentId
-  roleForm.roleCode = ''
-  roleForm.roleName = ''
-  roleForm.sortOrder = 0
-  roleForm.status = 1
-  roleForm.dataScope = 1
-  roleForm.remark = ''
-  roleModalVisible.value = true
+  void openRoleModal('create', { parentId })
 }
 
 function openEditRoleModal(role: RoleTreeItem): void {
-  roleModalMode.value = 'edit'
-  editingRoleId.value = role.id
-  roleForm.parentId = role.parentId || '0'
-  roleForm.roleCode = role.roleCode
-  roleForm.roleName = role.roleName
-  roleForm.sortOrder = role.sortOrder
-  roleForm.status = role.status
-  roleForm.dataScope = role.dataScope
-  roleForm.remark = role.remark ?? ''
-  roleModalVisible.value = true
+  void openRoleModal('edit', { role })
 }
-
-const saveRoleSubmit = useSubmit(
-  async () => {
-    if (roleModalMode.value === 'create') {
-      const created = await api.systemRole.create({
-        body: {
-          parentId: roleForm.parentId || '0',
-          roleCode: roleForm.roleCode.trim(),
-          roleName: roleForm.roleName.trim(),
-          sortOrder: roleForm.sortOrder,
-          status: roleForm.status,
-          dataScope: roleForm.dataScope,
-          remark: roleForm.remark.trim() || undefined,
-        },
-      })
-      showSuccessMessage(L.value.createdMsg(created.roleName))
-      selectedRoleId.value = created.id
-    }
-    else if (editingRoleId.value) {
-      await api.systemRole.update({
-        params: { id: editingRoleId.value },
-        body: {
-          parentId: roleForm.parentId || '0',
-          roleName: roleForm.roleName.trim(),
-          sortOrder: roleForm.sortOrder,
-          status: roleForm.status,
-          dataScope: roleForm.dataScope,
-          remark: roleForm.remark.trim() || undefined,
-        },
-      })
-      showSuccessMessage(t('common.updateSuccess'))
-    }
-    roleModalVisible.value = false
-    await roleTreeReq.run()
-  },
-  {
-    validate: async () => {
-      if (!roleFormRef.value)
-        return
-      await roleFormRef.value.validate()
-    },
-  },
-)
 
 async function handleDeleteRole(role: RoleTreeItem): Promise<void> {
   try {
     await api.systemRole.delete({
       params: { id: role.id },
     })
-    showSuccessMessage(L.value.deletedMsg(role.roleName))
+    showSuccessMessage(t('rbacPage.role.deletedMsg', { name: role.roleName }))
     if (selectedRoleId.value === role.id) {
       selectedRoleId.value = null
     }
@@ -413,16 +225,16 @@ function renderMenuPrefix({ option }: { option: TreeOption }) {
   const menu = option.menu as MenuTreeItem | undefined
   if (!menu)
     return null
-  const tagType
+  const toneClass
     = menu.menuType === 'DIR'
-      ? 'info'
+      ? 'text-info'
       : menu.menuType === 'MENU'
-        ? 'primary'
-        : 'warning'
+        ? 'text-primary'
+        : 'text-warning'
   return h(
-    NTag,
-    { size: 'small', bordered: false, type: tagType },
-    () => menuTypeLabel(menu.menuType),
+    'span',
+    { class: `font-medium ${toneClass}` },
+    menuTypeLabel(menu.menuType),
   )
 }
 
@@ -453,7 +265,7 @@ const saveMenusSubmit = useSubmit(async () => {
       menuIds: [...checkedMenuIds.value],
     },
   })
-  showSuccessMessage(L.value.menusSavedMsg(selectedRole.value.roleName))
+  showSuccessMessage(t('rbacPage.role.menusSavedMsg', { name: selectedRole.value.roleName }))
 })
 
 // --- Right Pane Tab 2: Role Members ---
@@ -482,7 +294,7 @@ async function handleRemoveMember(user: UserItem): Promise<void> {
     await api.systemRole.removeUser({
       params: { id: selectedRole.value.id, userId: user.userId },
     })
-    showSuccessMessage(L.value.memberRemovedMsg(user.userName))
+    showSuccessMessage(t('rbacPage.role.memberRemovedMsg', { name: user.userName }))
     await Promise.all([
       membersReq.run(selectedRole.value.id),
       roleTreeReq.run(),
@@ -510,17 +322,15 @@ const memberColumns = computed<DataTableColumns<UserItem>>(() => [
     width: 100,
     render: row =>
       h(
-        NTag,
+        'span',
         {
-          size: 'small',
-          bordered: false,
-          type: row.status === 1
-            ? 'success'
-            : 'warning',
+          class: row.status === 1
+            ? 'font-medium text-success'
+            : 'font-medium text-warning',
         },
-        () => (row.status === 1
+        row.status === 1
           ? t('common.enabled')
-          : t('common.disabled')),
+          : t('common.disabled'),
       ),
   },
   {
@@ -547,7 +357,7 @@ const memberColumns = computed<DataTableColumns<UserItem>>(() => [
                   { size: 'small', secondary: true, type: 'error' },
                   () => t('rbac.role.removeMember'),
                 ),
-              default: () => L.value.removeMemberConfirm(row.userName),
+              default: () => t('rbacPage.role.removeMemberConfirm', { name: row.userName }),
             },
           )
         : null,
@@ -555,81 +365,26 @@ const memberColumns = computed<DataTableColumns<UserItem>>(() => [
 ])
 
 // --- Add Members Modal ---
-const addMembersVisible = ref(false)
-const candidatePagination = usePagination({ initialPageSize: 10 })
-const candidateKeyword = ref('')
-const candidateRows = ref<UserItem[]>([])
-const selectedCandidateIds = ref<DataTableRowKey[]>([])
-
-const candidatesReq = useLatestRequest(async () => {
-  const res = await api.systemAuthz.users({
-    query: {
-      pageNum: candidatePagination.pageNum.value,
-      pageSize: candidatePagination.pageSize.value,
-      keyword: candidateKeyword.value.trim() || undefined,
-    },
-  })
-  candidateRows.value = candidatePagination.applyPageResult(res)
-})
-
-function openAddMembersModal(): void {
-  candidateKeyword.value = ''
-  selectedCandidateIds.value = []
-  candidatePagination.setPage(1)
-  addMembersVisible.value = true
-  void candidatesReq.run()
-}
-
-const addMembersSubmit = useSubmit(async () => {
-  if (!selectedRole.value || selectedCandidateIds.value.length === 0)
+async function openAddMembersModal(): Promise<void> {
+  const role = selectedRole.value
+  if (!role)
     return
-  await api.systemRole.addUsers({
-    params: { id: selectedRole.value.id },
-    body: {
-      userIds: selectedCandidateIds.value.map(String),
+  await modal.open({
+    title: t('rbacPage.role.addMembersTo', { name: role.roleName }),
+    width: 640,
+    component: () => import('./components/AddMembersModal.vue'),
+    params: { roleId: role.id, roleName: role.roleName },
+    onClose: (result) => {
+      if (!result)
+        return
+      showSuccessMessage(t('rbacPage.role.membersAddedMsg', { count: result.count, role: role.roleName }))
+      void Promise.all([
+        membersReq.run(role.id),
+        roleTreeReq.run(),
+      ])
     },
   })
-  showSuccessMessage(
-    L.value.membersAddedMsg(selectedCandidateIds.value.length, selectedRole.value.roleName),
-  )
-  addMembersVisible.value = false
-  await Promise.all([
-    membersReq.run(selectedRole.value.id),
-    roleTreeReq.run(),
-  ])
-})
-
-const candidateColumns = computed<DataTableColumns<UserItem>>(() => [
-  { type: 'selection' },
-  {
-    title: t('rbac.user.userName'),
-    key: 'userName',
-    width: 150,
-  },
-  {
-    title: t('rbac.user.nickName'),
-    key: 'nickName',
-  },
-  {
-    title: t('common.status'),
-    key: 'status',
-    width: 100,
-    render: row =>
-      h(
-        NTag,
-        {
-          size: 'small',
-          bordered: false,
-          type: row.status === 1
-            ? 'success'
-            : 'warning',
-        },
-        () => (row.status === 1
-          ? t('common.enabled')
-          : t('common.disabled')),
-      ),
-  },
-])
+}
 
 watch(selectedRoleId, (roleId) => {
   if (!roleId) {
@@ -681,7 +436,7 @@ onMounted(() => {
       <div class="flex gap-2">
         <NInput
           v-model:value="roleKeyword"
-          :placeholder="L.filterRoles"
+          :placeholder="t('rbacPage.role.filterRoles')"
           clearable
           size="small"
           @keyup.enter="roleTreeReq.run()"
@@ -710,7 +465,7 @@ onMounted(() => {
             :render-suffix="renderRoleSuffix"
             @update:selected-keys="handleSelectRole"
           />
-          <NEmpty v-else :description="L.noRoles" class="py-12" />
+          <NEmpty v-else :description="t('rbacPage.role.noRoles')" class="py-12" />
         </div>
       </NSpin>
     </NCard>
@@ -727,22 +482,19 @@ onMounted(() => {
             <div>
               <div class="flex items-center gap-2 flex-wrap">
                 <span class="text-base font-semibold">{{ selectedRole.roleName }}</span>
-                <NTag size="small" :bordered="false">
-                  {{ selectedRole.roleCode }}
-                </NTag>
-                <NTag
-                  size="small"
-                  :bordered="false"
-                  :type="selectedRole.status === 1 ? 'success' : 'warning'"
+                <span class="font-medium text-text-3">{{ selectedRole.roleCode }}</span>
+                <span
+                  class="font-medium"
+                  :class="selectedRole.status === 1 ? 'text-success' : 'text-warning'"
                 >
                   {{ selectedRole.status === 1 ? t("common.enabled") : t("common.disabled") }}
-                </NTag>
-                <NTag size="small" :bordered="false" type="info">
+                </span>
+                <span class="font-medium text-info">
                   {{
                     dataScopeLabels[selectedRole.dataScope]
-                      ?? L.scopeFallback(selectedRole.dataScope)
+                      ?? t('rbacPage.role.scopeFallback', { scope: selectedRole.dataScope })
                   }}
-                </NTag>
+                </span>
               </div>
               <div
                 v-if="selectedRole.remark"
@@ -779,7 +531,7 @@ onMounted(() => {
                     {{ t("common.delete") }}
                   </NButton>
                 </template>
-                {{ L.deleteRoleConfirm(selectedRole.roleName) }}
+                {{ t('rbacPage.role.deleteRoleConfirm', { name: selectedRole.roleName }) }}
               </NPopconfirm>
             </NSpace>
           </div>
@@ -793,14 +545,14 @@ onMounted(() => {
                 type="info"
                 :bordered="false"
               >
-                {{ L.noMenuPerm }}
+                {{ t('rbacPage.role.noMenuPerm') }}
               </NAlert>
               <template v-else>
                 <div class="flex items-center justify-between flex-wrap gap-2 mb-3">
                   <div class="flex items-center flex-wrap gap-2">
                     <NInput
                       v-model:value="menuSearchPattern"
-                      :placeholder="L.filterMenuTree"
+                      :placeholder="t('rbacPage.role.filterMenuTree')"
                       clearable
                       size="small"
                       class="w-220px"
@@ -857,7 +609,7 @@ onMounted(() => {
                       :show-irrelevant-nodes="false"
                       :render-prefix="renderMenuPrefix"
                     />
-                    <NEmpty v-else :description="L.noGrantableMenus" class="py-8" />
+                    <NEmpty v-else :description="t('rbacPage.role.noGrantableMenus')" class="py-8" />
                   </div>
                 </NSpin>
               </template>
@@ -872,14 +624,14 @@ onMounted(() => {
                 type="info"
                 :bordered="false"
               >
-                {{ L.noMemberPerm }}
+                {{ t('rbacPage.role.noMemberPerm') }}
               </NAlert>
               <template v-else>
                 <div class="flex items-center justify-between flex-wrap gap-2 mb-3">
                   <div class="flex items-center gap-2">
                     <NInput
                       v-model:value="memberKeyword"
-                      :placeholder="L.searchMembers"
+                      :placeholder="t('rbacPage.role.searchMembers')"
                       clearable
                       size="small"
                       class="w-220px"
@@ -934,173 +686,5 @@ onMounted(() => {
         </NCard>
       </template>
     </div>
-
-    <!-- Create / Edit Role Modal -->
-    <NModal
-      v-model:show="roleModalVisible"
-      preset="card"
-      :title="
-        roleModalMode === 'create'
-          ? t('rbac.role.createRole')
-          : `${t('rbac.role.editRole')} · ${roleForm.roleCode}`
-      "
-      style="width: 500px; max-width: calc(100vw - 32px)"
-      :mask-closable="!saveRoleSubmit.busy.value"
-    >
-      <NForm
-        ref="roleFormRef"
-        :model="roleForm"
-        :rules="roleFormRules"
-        label-placement="top"
-      >
-        <NFormItem :label="L.parentHint" path="parentId">
-          <NTreeSelect
-            v-model:value="roleForm.parentId"
-            :options="parentRoleSelectOptions"
-            default-expand-all
-          />
-        </NFormItem>
-
-        <NFormItem :label="t('rbac.role.roleCode')" path="roleCode">
-          <NInput
-            v-model:value="roleForm.roleCode"
-            :disabled="roleModalMode === 'edit'"
-            :placeholder="L.roleCodePlaceholder"
-          />
-        </NFormItem>
-
-        <NFormItem :label="t('rbac.role.roleName')" path="roleName">
-          <NInput v-model:value="roleForm.roleName" :placeholder="L.roleNamePlaceholder" />
-        </NFormItem>
-
-        <div class="grid grid-cols-2 gap-3">
-          <NFormItem :label="t('rbac.role.dataScope')" path="dataScope">
-            <NSelect v-model:value="roleForm.dataScope" :options="dataScopeOptions" />
-          </NFormItem>
-          <NFormItem :label="t('common.sortOrder')" path="sortOrder">
-            <NInputNumber v-model:value="roleForm.sortOrder" :min="0" class="w-full" />
-          </NFormItem>
-        </div>
-
-        <NFormItem :label="t('common.status')" path="status">
-          <NRadioGroup v-model:value="roleForm.status">
-            <NSpace>
-              <NRadio :value="1">
-                {{ t("common.enabled") }}
-              </NRadio>
-              <NRadio :value="0">
-                {{ t("common.disabled") }}
-              </NRadio>
-            </NSpace>
-          </NRadioGroup>
-        </NFormItem>
-
-        <NFormItem :label="t('common.remark')" path="remark">
-          <NInput
-            v-model:value="roleForm.remark"
-            type="textarea"
-            :rows="2"
-            :placeholder="L.remarkPlaceholder"
-          />
-        </NFormItem>
-      </NForm>
-
-      <template #footer>
-        <NSpace justify="end">
-          <NButton
-            size="small"
-            :disabled="saveRoleSubmit.busy.value"
-            @click="roleModalVisible = false"
-          >
-            {{ t("common.cancel") }}
-          </NButton>
-          <NButton
-            type="primary"
-            size="small"
-            :loading="saveRoleSubmit.busy.value"
-            @click="saveRoleSubmit.submit()"
-          >
-            {{ roleModalMode === "create" ? t("common.create") : L.saveChanges }}
-          </NButton>
-        </NSpace>
-      </template>
-    </NModal>
-
-    <!-- Add Members Modal -->
-    <NModal
-      v-model:show="addMembersVisible"
-      preset="card"
-      :title="L.addMembersTo(selectedRole?.roleName ?? '')"
-      style="width: 640px; max-width: calc(100vw - 32px)"
-      :mask-closable="!addMembersSubmit.busy.value"
-    >
-      <div class="flex items-center gap-2 mb-3">
-        <NInput
-          v-model:value="candidateKeyword"
-          :placeholder="L.searchCandidates"
-          clearable
-          size="small"
-          @keyup.enter="
-            candidatePagination.setPage(1);
-            candidatesReq.run();
-          "
-          @clear="
-            candidatePagination.setPage(1);
-            candidatesReq.run();
-          "
-        />
-        <NButton
-          size="small"
-          type="primary"
-          secondary
-          @click="
-            candidatePagination.setPage(1);
-            candidatesReq.run();
-          "
-        >
-          {{ t("common.search") }}
-        </NButton>
-      </div>
-
-      <DataTable
-        v-model:checked-row-keys="selectedCandidateIds"
-        :columns="candidateColumns"
-        :data="candidateRows"
-        :loading="candidatesReq.loading.value"
-        :row-key="(row: UserItem) => row.userId"
-        :page-num="candidatePagination.pageNum.value"
-        :page-size="candidatePagination.pageSize.value"
-        :total-count="candidatePagination.totalCount.value"
-        @page-change="
-          (p) => {
-            candidatePagination.pageNum.value = p.pageNum;
-            candidatePagination.pageSize.value = p.pageSize;
-            void candidatesReq.run();
-          }
-        "
-        @refresh="candidatesReq.run()"
-      />
-
-      <template #footer>
-        <NSpace justify="end">
-          <NButton
-            size="small"
-            :disabled="addMembersSubmit.busy.value"
-            @click="addMembersVisible = false"
-          >
-            {{ t("common.cancel") }}
-          </NButton>
-          <NButton
-            type="primary"
-            size="small"
-            :disabled="selectedCandidateIds.length === 0"
-            :loading="addMembersSubmit.busy.value"
-            @click="addMembersSubmit.submit()"
-          >
-            {{ L.addSelected(selectedCandidateIds.length) }}
-          </NButton>
-        </NSpace>
-      </template>
-    </NModal>
   </div>
 </template>

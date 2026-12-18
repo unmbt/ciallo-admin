@@ -58,9 +58,7 @@ const localeOptions = computed<DropdownOption[]>(() =>
 )
 
 const currentLocaleShort = computed(() =>
-  themeStore.locale === 'en-US'
-    ? 'EN'
-    : '中文',
+  SUPPORTED_LOCALES.find(item => item.value === themeStore.locale)?.shortLabel ?? '中文',
 )
 
 function handleLocaleSelect(key: string | number): void {
@@ -163,12 +161,12 @@ const { busy, submit } = useSubmit(
           {{ t('auth.subtitle') }}
         </p>
         <NSpace :size="6" justify="center" class="mt-3">
-          <NTag size="small" :bordered="false" type="info">
+          <span class="text-sm font-medium text-info">
             {{ t('auth.featureTag1') }}
-          </NTag>
-          <NTag size="small" :bordered="false" type="success">
+          </span>
+          <span class="text-sm font-medium text-success">
             {{ t('auth.featureTag2') }}
-          </NTag>
+          </span>
         </NSpace>
       </div>
 

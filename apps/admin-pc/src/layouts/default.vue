@@ -2,10 +2,12 @@
 import { useFullscreen } from '@vueuse/core'
 import type { DropdownOption, MenuOption } from 'naive-ui'
 import { getNavMenuKey, getRouteKey, normalizePath } from '@web/common'
+import { useModal } from '@/hooks'
 import { getNaiveUiBridge, requestSafeAuthVerification } from '@/api/ui-bridge'
 import {
   AppBreadcrumb,
   MenuSearchModal,
+  ProfileModal,
   ThemeDrawer,
 } from '@/layouts/components'
 import { SUPPORTED_LOCALES } from '@/locales'
@@ -39,9 +41,6 @@ const themeStore = useThemeStore()
 
 const { isFullscreen, toggle: toggleFullscreen } = useFullscreen()
 
-const searchModalVisible = ref(false)
-const themeDrawerVisible = ref(false)
-const profileModalVisible = ref(false)
 const expandedKeys = ref<string[]>([])
 
 const effectiveMenuList = computed<AppMenuItem[]>(() =>
@@ -123,12 +122,57 @@ function handleSearchSelect(path: string): void {
   }
 }
 
+const modal = useModal()
+const drawerRef = ref<DetailDrawerInstance | null>(null)
+let searchModalOpen = false
+
+function openSearchModal(): void {
+  if (searchModalOpen)
+    return
+  searchModalOpen = true
+  modal.open({
+    title: t('layout.menuSearchTitle'),
+    width: 620,
+    component: MenuSearchModal,
+    params: { menus: effectiveMenuList.value },
+    onClose: (path) => {
+      searchModalOpen = false
+      if (path)
+        handleSearchSelect(path)
+    },
+  })
+}
+
+function toggleSearchModal(): void {
+  if (searchModalOpen) {
+    modal.closeTop()
+    return
+  }
+  openSearchModal()
+}
+
+function openThemeDrawer(): void {
+  void drawerRef.value?.doOpen({
+    title: t('settings.title'),
+    width: 360,
+    component: ThemeDrawer,
+  })
+}
+
+function openProfileModal(): void {
+  modal.open({
+    title: t('layout.profileModalTitle'),
+    width: 480,
+    component: ProfileModal,
+  })
+}
+
 // Global shortcuts: Ctrl+K / Cmd+K and Double-Shift (80..400ms) for Menu Search
 let lastShiftTime = 0
 function handleGlobalKeyDown(e: KeyboardEvent): void {
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
     e.preventDefault()
-    searchModalVisible.value = !searchModalVisible.value
+    toggleSearchModal()
     return
   }
   if (e.key === 'Shift' && !e.ctrlKey && !e.metaKey && !e.altKey) {
@@ -136,7 +180,7 @@ function handleGlobalKeyDown(e: KeyboardEvent): void {
       return
     const now = Date.now()
     if (now - lastShiftTime >= 80 && now - lastShiftTime <= 400) {
-      searchModalVisible.value = true
+      openSearchModal()
       lastShiftTime = 0
       e.preventDefault()
     }
@@ -253,7 +297,7 @@ const userMenuOptions = computed<DropdownOption[]>(() => [
 function handleUserMenuSelect(key: string | number): void {
   const action = String(key)
   if (action === 'profile') {
-    profileModalVisible.value = true
+    openProfileModal()
     return
   }
   if (action === 'safe-auth') {
@@ -263,7 +307,7 @@ function handleUserMenuSelect(key: string | number): void {
     return
   }
   if (action === 'settings') {
-    themeDrawerVisible.value = true
+    openThemeDrawer()
     return
   }
   if (action === 'logout') {
@@ -519,7 +563,7 @@ function handleTabClose(key: string): void {
                 circle
                 quaternary
                 class="text-text-2 hover:text-primary"
-                @click="searchModalVisible = true"
+                @click="openSearchModal"
               >
                 <template #icon>
                   <div class="i-tabler-search text-lg" />
@@ -583,7 +627,7 @@ function handleTabClose(key: string): void {
                 circle
                 quaternary
                 class="text-text-2 hover:text-primary"
-                @click="themeDrawerVisible = true"
+                @click="openThemeDrawer"
               >
                 <template #icon>
                   <div class="i-tabler-palette text-lg" />
@@ -784,59 +828,8 @@ function handleTabClose(key: string): void {
       </main>
     </div>
 
-    <!-- Menu Search Modal -->
-    <MenuSearchModal
-      v-model:show="searchModalVisible"
-      :menus="effectiveMenuList"
-      @select="handleSearchSelect"
-    />
-
-    <!-- Theme Settings Drawer -->
-    <ThemeDrawer v-model:show="themeDrawerVisible" />
-
-    <!-- Current User Profile Modal -->
-    <NModal
-      v-model:show="profileModalVisible"
-      preset="card"
-      :title="t('layout.profileModalTitle')"
-      style="width: 480px; max-width: calc(100vw - 32px)"
-    >
-      <NDescriptions
-        v-if="authStore.userInfo"
-        bordered
-        :column="1"
-        label-placement="left"
-      >
-        <NDescriptionsItem :label="t('layout.username')">
-          {{ authStore.userInfo.userName }}
-        </NDescriptionsItem>
-        <NDescriptionsItem :label="t('layout.displayName')">
-          {{ authStore.userInfo.nickName }}
-        </NDescriptionsItem>
-        <NDescriptionsItem :label="t('layout.email')">
-          {{ authStore.userInfo.email || '-' }}
-        </NDescriptionsItem>
-        <NDescriptionsItem :label="t('layout.phone')">
-          {{ authStore.userInfo.phone || '-' }}
-        </NDescriptionsItem>
-        <NDescriptionsItem :label="t('layout.superAdmin')">
-          <NTag :type="authStore.isSuperAdmin ? 'success' : 'default'" size="small">
-            {{ authStore.isSuperAdmin ? t('common.yes') : t('common.no') }}
-          </NTag>
-        </NDescriptionsItem>
-        <NDescriptionsItem :label="t('layout.roles')">
-          <NSpace :size="6">
-            <NTag v-for="r in authStore.roles" :key="r" size="small" type="info">
-              {{ r }}
-            </NTag>
-            <span v-if="authStore.roles.length === 0">-</span>
-          </NSpace>
-        </NDescriptionsItem>
-        <NDescriptionsItem :label="t('layout.permissions')">
-          {{ t('layout.permissionsCount', { count: authStore.permissions.length }) }}
-        </NDescriptionsItem>
-      </NDescriptions>
-    </NModal>
+    <!-- Shared detail drawer host (theme settings) -->
+    <DetailDrawer ref="drawerRef" />
   </div>
 </template>
 

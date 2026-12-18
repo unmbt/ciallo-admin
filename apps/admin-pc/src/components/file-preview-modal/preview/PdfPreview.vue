@@ -14,7 +14,7 @@ const props = defineProps<{
   name: string
 }>()
 
-const { locale } = useI18n()
+const { t, locale } = useI18n()
 const useIframeFallback = ref(false)
 
 watch(() => props.url, () => {
@@ -33,9 +33,7 @@ const viewerConfig = computed<PDFViewerConfig>(() => ({
   wasmUrl: new URL(pdfiumUrl, window.location.href).href,
   theme: { preference: 'system' },
   i18n: {
-    defaultLocale: locale.value === 'zh-CN'
-      ? 'zh-CN'
-      : 'en',
+    defaultLocale: t('components.pdfPreview.viewerLocale'),
     fallbackLocale: 'en',
   },
   stamp: { manifests: [] },
@@ -60,7 +58,7 @@ const viewerConfig = computed<PDFViewerConfig>(() => ({
     <div v-else-if="url" class="h-full min-h-0 w-full flex flex-col gap-2">
       <div class="flex items-center justify-end">
         <NButton size="small" quaternary @click="useIframeFallback = false">
-          {{ locale === 'zh-CN' ? '切换增强 PDF 阅读器' : 'Switch to Enhanced PDF Viewer' }}
+          {{ t('components.pdfPreview.switchEnhanced') }}
         </NButton>
       </div>
       <iframe
@@ -70,7 +68,7 @@ const viewerConfig = computed<PDFViewerConfig>(() => ({
       />
     </div>
     <div v-else role="alert" class="h-full flex items-center justify-center text-sm text-text-3">
-      {{ locale === 'zh-CN' ? '文件预览地址不可用，请下载查看' : 'Preview URL unavailable, please download instead.' }}
+      {{ t('components.pdfPreview.unavailable') }}
     </div>
   </div>
 </template>

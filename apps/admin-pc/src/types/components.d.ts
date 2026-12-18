@@ -12,9 +12,11 @@ export {}
 /* prettier-ignore */
 declare module 'vue' {
   export interface GlobalComponents {
+    AsyncState: typeof import('./../components/async-state/index.vue')['default']
     CommonModal: typeof import('./../components/common-modal/index.vue')['default']
     DataTable: typeof import('./../components/data-table/index.vue')['default']
     DetailDrawer: typeof import('./../components/detail-drawer/index.vue')['default']
+    DetailFieldsList: typeof import('./../components/detail-drawer/DetailFieldsList.vue')['default']
     DictTag: typeof import('./../components/dict-tag/index.vue')['default']
     DocumentFilePreview: typeof import('./../components/file-preview-modal/preview/DocumentFilePreview.vue')['default']
     DynamicIcon: typeof import('./../components/dynamic-icon/index.vue')['default']
@@ -23,6 +25,8 @@ declare module 'vue' {
     IconPicker: typeof import('./../components/icon-picker/index.vue')['default']
     IconPickerView: typeof import('./../components/icon-picker/IconPickerView.vue')['default']
     MetricCard: typeof import('./../components/metric-card/index.vue')['default']
+    ModalFooter: typeof import('./../components/modal-footer/index.vue')['default']
+    ModalHost: typeof import('./../components/common-modal/ModalHost.vue')['default']
     NaiveBridgeHost: typeof import('./../components/naive-bridge-host/index.vue')['default']
     NAlert: typeof import('naive-ui')['NAlert']
     NBadge: typeof import('naive-ui')['NBadge']
@@ -57,6 +61,7 @@ declare module 'vue' {
     NMessageProvider: typeof import('naive-ui')['NMessageProvider']
     NModal: typeof import('naive-ui')['NModal']
     NNotificationProvider: typeof import('naive-ui')['NNotificationProvider']
+    NPagination: typeof import('naive-ui')['NPagination']
     NPopconfirm: typeof import('naive-ui')['NPopconfirm']
     NPopover: typeof import('naive-ui')['NPopover']
     NRadio: typeof import('naive-ui')['NRadio']
@@ -73,7 +78,6 @@ declare module 'vue' {
     NSwitch: typeof import('naive-ui')['NSwitch']
     NTabPane: typeof import('naive-ui')['NTabPane']
     NTabs: typeof import('naive-ui')['NTabs']
-    NTag: typeof import('naive-ui')['NTag']
     NTooltip: typeof import('naive-ui')['NTooltip']
     NTree: typeof import('naive-ui')['NTree']
     NTreeSelect: typeof import('naive-ui')['NTreeSelect']
@@ -86,17 +90,21 @@ declare module 'vue' {
     RegionCascader: typeof import('./../components/region-cascader/index.vue')['default']
     RouterLink: typeof import('vue-router')['RouterLink']
     RouterView: typeof import('vue-router')['RouterView']
+    SafeAuthContent: typeof import('./../components/safe-auth/SafeAuthContent.vue')['default']
     SafeAuthModal: typeof import('./../components/safe-auth/SafeAuthModal.vue')['default']
     SearchPanel: typeof import('./../components/search-panel/index.vue')['default']
     StatusRadioCard: typeof import('./../components/status-radio-card/index.vue')['default']
+    TreeSplitLayout: typeof import('./../components/tree-split-layout/index.vue')['default']
   }
 }
 
 // For TSX support
 declare global {
+  const AsyncState: typeof import('./../components/async-state/index.vue')['default']
   const CommonModal: typeof import('./../components/common-modal/index.vue')['default']
   const DataTable: typeof import('./../components/data-table/index.vue')['default']
   const DetailDrawer: typeof import('./../components/detail-drawer/index.vue')['default']
+  const DetailFieldsList: typeof import('./../components/detail-drawer/DetailFieldsList.vue')['default']
   const DictTag: typeof import('./../components/dict-tag/index.vue')['default']
   const DocumentFilePreview: typeof import('./../components/file-preview-modal/preview/DocumentFilePreview.vue')['default']
   const DynamicIcon: typeof import('./../components/dynamic-icon/index.vue')['default']
@@ -105,6 +113,8 @@ declare global {
   const IconPicker: typeof import('./../components/icon-picker/index.vue')['default']
   const IconPickerView: typeof import('./../components/icon-picker/IconPickerView.vue')['default']
   const MetricCard: typeof import('./../components/metric-card/index.vue')['default']
+  const ModalFooter: typeof import('./../components/modal-footer/index.vue')['default']
+  const ModalHost: typeof import('./../components/common-modal/ModalHost.vue')['default']
   const NaiveBridgeHost: typeof import('./../components/naive-bridge-host/index.vue')['default']
   const NAlert: typeof import('naive-ui')['NAlert']
   const NBadge: typeof import('naive-ui')['NBadge']
@@ -139,6 +149,7 @@ declare global {
   const NMessageProvider: typeof import('naive-ui')['NMessageProvider']
   const NModal: typeof import('naive-ui')['NModal']
   const NNotificationProvider: typeof import('naive-ui')['NNotificationProvider']
+  const NPagination: typeof import('naive-ui')['NPagination']
   const NPopconfirm: typeof import('naive-ui')['NPopconfirm']
   const NPopover: typeof import('naive-ui')['NPopover']
   const NRadio: typeof import('naive-ui')['NRadio']
@@ -155,7 +166,6 @@ declare global {
   const NSwitch: typeof import('naive-ui')['NSwitch']
   const NTabPane: typeof import('naive-ui')['NTabPane']
   const NTabs: typeof import('naive-ui')['NTabs']
-  const NTag: typeof import('naive-ui')['NTag']
   const NTooltip: typeof import('naive-ui')['NTooltip']
   const NTree: typeof import('naive-ui')['NTree']
   const NTreeSelect: typeof import('naive-ui')['NTreeSelect']
@@ -168,7 +178,9 @@ declare global {
   const RegionCascader: typeof import('./../components/region-cascader/index.vue')['default']
   const RouterLink: typeof import('vue-router')['RouterLink']
   const RouterView: typeof import('vue-router')['RouterView']
+  const SafeAuthContent: typeof import('./../components/safe-auth/SafeAuthContent.vue')['default']
   const SafeAuthModal: typeof import('./../components/safe-auth/SafeAuthModal.vue')['default']
   const SearchPanel: typeof import('./../components/search-panel/index.vue')['default']
   const StatusRadioCard: typeof import('./../components/status-radio-card/index.vue')['default']
+  const TreeSplitLayout: typeof import('./../components/tree-split-layout/index.vue')['default']
 }

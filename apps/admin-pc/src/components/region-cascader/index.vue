@@ -31,14 +31,12 @@ const emit = defineEmits<{
   (e: 'select', item: RegionLookupItem | null): void
 }>()
 
-const { locale } = useI18n()
+const { t } = useI18n()
 
 const resolvedPlaceholder = computed(() => {
   if (props.placeholder)
     return props.placeholder
-  return locale.value === 'zh-CN'
-    ? '请选择行政区划'
-    : 'Select region'
+  return t('components.regionCascader.placeholder')
 })
 
 const options = ref<CascaderOption[]>([])

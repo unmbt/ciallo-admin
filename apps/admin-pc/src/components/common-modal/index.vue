@@ -1,46 +1,63 @@
 <script setup lang="ts">
-import type { Component, CSSProperties } from 'vue'
-import type {
-  CommonModalConfig,
-  CommonModalContentInstance,
-  CommonModalInstance,
-  ModalComponentLoader,
-} from './types'
+/**
+ * CommonModal 通用弹窗壳（doOpen / openAsync 命令式模式）
+ *
+ * 用法约定：
+ *  1. 宿主页面放置一个 <CommonModal ref="xxxRef" />（页面可共用同一个实例顺序打开不同弹窗），
+ *     或在子组件中直接使用根级栈式弹窗 `useModal()`。
+ *  2. 通过 `xxxRef.doOpen({ title, width, height, component, params, onClose })`
+ *     或 `await xxxRef.openAsync({ title, width, component, params })` 弹出内容组件。
+ *  3. 内容组件为「纯内容」组件：
+ *     - 只接收 `params`（props 名固定为 params），内部不再自绘 NModal/标题/遮罩；
+ *     - 通过 `emit('close', payload)` 通知关闭：带 payload 表示“业务提交成功/带结果关闭”，
+ *       `close()`（不带参）表示取消 / 直接关闭；
+ *     - 提交中防误关可 `defineExpose({ canClose })`。
+ *  4. 弹窗限高：卡片标题固定、内容区滚动，内容组件的 modal-footer 吸附在滚动区底部。
+ */
+import { normalizeCssLength } from '@/utils'
+import { useOverlaySession } from './use-overlay-session'
+import type { CSSProperties } from 'vue'
+import type { CommonModalConfig, CommonModalInstance } from './types'
 
 export type { CommonModalConfig, CommonModalInstance, ModalComponent } from './types'
 
-defineOptions({
-  name: 'CommonModal',
-})
+defineOptions({ name: 'CommonModal' })
 
-interface DialogSession {
-  id: number
-  component: Component
-  params: unknown
-  close: (payload?: unknown) => void
-}
+const emit = defineEmits<{
+  afterLeave: []
+}>()
 
-const { locale } = useI18n()
-const message = useMessage()
-
-const visible = ref(false)
 const title = ref('')
 const modalWidth = ref('680px')
 const modalHeight = ref('')
 const maskClosable = ref(false)
 const closeOnEsc = ref(true)
-const session = shallowRef<DialogSession | null>(null)
-const contentRef = shallowRef<CommonModalContentInstance | null>(null)
-const canClose = computed(() => contentRef.value?.canClose?.() !== false)
 
-let requestSeq = 0
-let disposed = false
-let closeHandler: ((payload: unknown) => void) | undefined
+const {
+  visible,
+  session,
+  setContentRef,
+  canClose,
+  openSession,
+  openSessionAsync,
+  doClose,
+  handleUpdateShow,
+  handleAfterLeave,
+} = useOverlaySession({
+  label: 'CommonModal',
+  loadErrorMessage: '弹窗加载失败，请重试',
+  emptyComponentMessage: '弹窗内容加载失败',
+  onAfterClear: () => {
+    emit('afterLeave')
+  },
+})
 
 const modalStyle = computed(() => ({
   width: modalWidth.value,
   maxWidth: 'calc(100vw - 32px)',
+  // 限高：内容超高时中间内容区滚动，标题与页脚保持固定可见
   maxHeight: 'calc(100vh - 64px)',
+  // 指定高度时固定高度（仍受 maxHeight 上限约束），否则随内容自适应
   ...(modalHeight.value
     ? { height: modalHeight.value }
     : {}),
@@ -53,137 +70,41 @@ const contentStyle: CSSProperties = {
   overflow: 'hidden',
 }
 
-function normalizeWidth(width: number | string | undefined): string {
-  if (width === undefined)
-    return '680px'
-  const normalized = typeof width === 'string'
-    ? width.trim()
-    : width
-  if (normalized === '')
-    return '680px'
-  const numeric = Number(normalized)
-  if (typeof normalized === 'number' || !Number.isNaN(numeric)) {
-    return Number.isFinite(numeric) && numeric > 0
-      ? `${numeric}px`
-      : '680px'
-  }
-  return String(normalized)
+function applyModalState(config: Pick<CommonModalConfig, 'title' | 'width' | 'height' | 'maskClosable' | 'closeOnEsc'>) {
+  title.value = config.title ?? ''
+  modalWidth.value = normalizeCssLength(config.width, '680px')
+  modalHeight.value = normalizeCssLength(config.height, '')
+  maskClosable.value = config.maskClosable ?? false
+  closeOnEsc.value = config.closeOnEsc ?? true
 }
 
-function normalizeHeight(height: number | string | undefined): string {
-  if (height === undefined)
-    return ''
-  const normalized = typeof height === 'string'
-    ? height.trim()
-    : height
-  if (normalized === '')
-    return ''
-  const numeric = Number(normalized)
-  if (typeof normalized === 'number' || !Number.isNaN(numeric)) {
-    return Number.isFinite(numeric) && numeric > 0
-      ? `${numeric}px`
-      : ''
-  }
-  return String(normalized)
-}
-
-async function doOpen<P = Record<string, unknown>>(config: CommonModalConfig<P>): Promise<void> {
-  if (disposed || (visible.value && !canClose.value))
-    return
-
-  const seq = ++requestSeq
-  const {
-    component,
-    params,
-    onClose,
-    title: nextTitle,
-    width,
-    height,
-    maskClosable: nextMaskClosable,
-    closeOnEsc: nextCloseOnEsc,
-  } = config
-
-  let resolved: Component
-  try {
-    const loaded = typeof component === 'function'
-      ? await (component as ModalComponentLoader)()
-      : component
-    resolved = loaded && typeof loaded === 'object' && 'default' in loaded
-      ? (loaded as { default: Component }).default
-      : (loaded as Component)
-  }
-  catch (error) {
-    if (!disposed && seq === requestSeq) {
-      message.error(locale.value === 'zh-CN'
-        ? '弹窗加载失败，请重试'
-        : 'Failed to load dialog content')
-      console.error('[CommonModal] Failed to load component', error)
-    }
-    return
-  }
-
-  if (!resolved) {
-    if (!disposed && seq === requestSeq) {
-      message.error(locale.value === 'zh-CN'
-        ? '弹窗内容加载失败'
-        : 'Dialog component resolved to empty')
-      console.error('[CommonModal] Component resolved to empty', component)
-    }
-    return
-  }
-
-  if (disposed || seq !== requestSeq || (visible.value && !canClose.value))
-    return
-
-  title.value = nextTitle ?? ''
-  modalWidth.value = normalizeWidth(width)
-  modalHeight.value = normalizeHeight(height)
-  maskClosable.value = nextMaskClosable ?? false
-  closeOnEsc.value = nextCloseOnEsc ?? true
-  closeHandler = onClose
-  session.value = {
-    id: seq,
-    component: resolved,
-    params,
-    close: (payload?: unknown) => {
-      if (session.value?.id === seq && visible.value)
-        doClose(payload)
-    },
-  }
-  visible.value = true
-}
-
-function doClose(payload?: unknown): void {
-  if (payload === undefined && visible.value && !canClose.value)
-    return
-  requestSeq++
+const doOpen: CommonModalInstance['doOpen'] = (async (config: CommonModalConfig) => {
+  await openSession({
+    component: config.component,
+    componentRequired: true,
+    params: config.params,
+    onClose: config.onClose,
+    applyState: () => applyModalState(config),
+  })
   if (!visible.value)
-    return
-  const handler = closeHandler
-  visible.value = false
-  closeHandler = undefined
-  handler?.(payload)
-}
+    emit('afterLeave')
+}) as CommonModalInstance['doOpen']
 
-function handleUpdateShow(show: boolean): void {
-  if (!show && visible.value)
-    doClose()
-}
-
-function handleAfterLeave(): void {
-  if (!visible.value)
-    session.value = null
-}
-
-onBeforeUnmount(() => {
-  disposed = true
-  requestSeq++
-  closeHandler = undefined
-  session.value = null
-})
+const openAsync: CommonModalInstance['openAsync'] = (async (config: Omit<CommonModalConfig, 'onClose'>) => {
+  const result = await openSessionAsync({
+    component: config.component,
+    componentRequired: true,
+    params: config.params,
+    applyState: () => applyModalState(config),
+  })
+  if (!visible.value && !session.value)
+    emit('afterLeave')
+  return result
+}) as CommonModalInstance['openAsync']
 
 defineExpose<CommonModalInstance>({
   doOpen,
+  openAsync,
   doClose: () => doClose(),
 })
 </script>
@@ -201,12 +122,12 @@ defineExpose<CommonModalInstance>({
     @update:show="handleUpdateShow"
     @after-leave="handleAfterLeave"
   >
-    <div class="min-h-0 min-w-0 flex-1 overflow-x-auto overflow-y-auto pr-1">
+    <div class="min-h-0 min-w-0 flex-1 overflow-x-auto overflow-y-auto pr-3">
       <component
         :is="session.component"
-        v-if="session"
+        v-if="session && session.component"
         :key="session.id"
-        ref="contentRef"
+        :ref="setContentRef"
         :params="session.params"
         @close="session.close"
       />

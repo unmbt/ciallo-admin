@@ -1,32 +1,12 @@
 <script setup lang="ts">
+import type { DataTableInstance } from '@/components/data-table'
 import type { DataTableColumns, SelectOption } from 'naive-ui'
 import type { LoginLogItem } from '@ciallo-admin/api-client'
+import type { DetailField } from '@/components/detail-drawer'
 import { formatDateTime, formatDuration } from '@web/common'
 import { api } from '@/api/client'
 
-const { t, locale } = useI18n()
-
-const L = computed(() =>
-  locale.value === 'zh-CN'
-    ? {
-        loginTime: '登录时间',
-        loginMethod: '登录方式',
-        detailTitle: '登录日志详情',
-        logId: '日志 ID',
-        attemptedUser: '尝试登录账号',
-        errorCode: '错误码',
-        clientApp: '客户端应用',
-      }
-    : {
-        loginTime: 'Login Time',
-        loginMethod: 'Login Method',
-        detailTitle: 'Login Audit Detail',
-        logId: 'Log ID',
-        attemptedUser: 'Attempted User',
-        errorCode: 'Error Code',
-        clientApp: 'Client App',
-      },
-)
+const { t } = useI18n()
 
 const loading = ref(false)
 const rows = ref<LoginLogItem[]>([])
@@ -59,9 +39,7 @@ const statusOptions = computed<SelectOption[]>(() => [
   { label: `${t('common.failure')} (FAILURE)`, value: 'FAILURE' },
 ])
 
-const detailOpen = ref(false)
-const detailLoading = ref(false)
-const detailItem = ref<LoginLogItem | null>(null)
+const tableRef = ref<DataTableInstance>()
 
 const displayedRows = computed<LoginLogItem[]>(() => {
   const ip = query.ipFilter.trim().toLowerCase()
@@ -117,20 +95,83 @@ function handlePageChange(payload: {
   void loadList()
 }
 
-async function openDetail(row: LoginLogItem): Promise<void> {
-  detailItem.value = row
-  detailOpen.value = true
-  detailLoading.value = true
-  try {
-    detailItem.value = await api.systemLog.loginGet({
-      params: { id: row.id },
-    })
-  }
-  finally {
-    detailLoading.value = false
-  }
+function detailFields(item: LoginLogItem): DetailField[] {
+  const ok = isSuccess(item.status)
+  return [
+    {
+      label: t('opsPage.logCenter.logId'),
+      value: item.id,
+      mono: true,
+    },
+    {
+      label: t('opsPage.logCenter.login.loginTime'),
+      value: formatDateTime(item.loginAt),
+    },
+    {
+      label: t('common.status'),
+      value: formatStatusLabel(item.status),
+      tone: ok ? 'success' : 'error',
+    },
+    {
+      label: t('opsPage.logCenter.login.attemptedUser'),
+      value: item.attemptedUsername || '-',
+    },
+    {
+      label: t('log.operator'),
+      value: item.operatorNickname || item.operatorName || item.operatorId || '-',
+    },
+    {
+      label: t('opsPage.logCenter.login.loginMethod'),
+      value: item.loginMethod,
+    },
+    {
+      label: t('log.failureReason'),
+      value: item.failureReason || '-',
+    },
+    {
+      label: t('opsPage.logCenter.login.errorCode'),
+      value: item.errorCode || '-',
+    },
+    {
+      label: t('log.duration'),
+      value: formatDuration(item.durationMs),
+    },
+    {
+      label: t('log.clientIp'),
+      value: item.clientIp || '-',
+      mono: true,
+    },
+    {
+      label: t('opsPage.logCenter.clientApp'),
+      value: item.clientApp || item.applicationName,
+    },
+    {
+      label: t('log.traceId'),
+      value: item.traceId || '-',
+      mono: true,
+      multiline: true,
+    },
+    {
+      label: t('log.userAgent'),
+      value: item.userAgent || '-',
+      multiline: true,
+    },
+  ]
 }
 
+function openDetail(row: LoginLogItem): void {
+  void tableRef.value?.doOpenDetail({
+    title: t('opsPage.logCenter.login.detailTitle'),
+    width: 560,
+    labelWidth: 140,
+    loadFields: async () => {
+      const item = await api.systemLog.loginGet({
+        params: { id: row.id },
+      })
+      return detailFields(item)
+    },
+  })
+}
 function isSuccess(status: string): boolean {
   return status.toUpperCase() === 'SUCCESS'
 }
@@ -146,7 +187,7 @@ function formatStatusLabel(status: string): string {
 
 const columns = computed<DataTableColumns<LoginLogItem>>(() => [
   {
-    title: L.value.loginTime,
+    title: t('opsPage.logCenter.login.loginTime'),
     key: 'loginAt',
     width: 175,
     render: row => formatDateTime(row.loginAt),
@@ -164,31 +205,23 @@ const columns = computed<DataTableColumns<LoginLogItem>>(() => [
     width: 105,
     render: row =>
       h(
-        NTag,
+        'span',
         {
-          size: 'small',
-          type: isSuccess(row.status)
-            ? 'success'
-            : 'error',
-          bordered: false,
+          class: [
+            'font-medium',
+            isSuccess(row.status)
+              ? 'text-success'
+              : 'text-error',
+          ],
         },
-        {
-          default: () => formatStatusLabel(row.status),
-        },
+        formatStatusLabel(row.status),
       ),
   },
   {
-    title: L.value.loginMethod,
+    title: t('opsPage.logCenter.login.loginMethod'),
     key: 'loginMethod',
     width: 110,
-    render: row =>
-      h(
-        NTag,
-        { size: 'small', type: 'info', bordered: false },
-        {
-          default: () => row.loginMethod,
-        },
-      ),
+    render: row => h('span', { class: 'font-medium text-info' }, row.loginMethod),
   },
   {
     title: t('log.failureReason'),
@@ -225,9 +258,8 @@ const columns = computed<DataTableColumns<LoginLogItem>>(() => [
       h(
         NButton,
         {
-          size: 'tiny',
+          size: 'small',
           type: 'primary',
-          secondary: true,
           onClick: () => void openDetail(row),
         },
         {
@@ -245,6 +277,7 @@ onMounted(() => {
 <template>
   <div class="flex flex-col gap-4">
     <DataTable
+      ref="tableRef"
       :title="t('log.loginTitle')"
       :columns="columns"
       :data="displayedRows"
@@ -274,75 +307,10 @@ onMounted(() => {
         <NFormItem :label="t('log.traceId')">
           <NInput v-model:value="searchModel.traceId" :placeholder="t('log.traceId')" clearable />
         </NFormItem>
-        <NFormItem :label="L.loginTime">
+        <NFormItem :label="t('opsPage.logCenter.login.loginTime')">
           <NDatePicker v-model:value="searchModel.timeRange" type="datetimerange" clearable />
         </NFormItem>
       </template>
     </DataTable>
-
-    <NDrawer v-model:show="detailOpen" :width="560">
-      <NDrawerContent :title="L.detailTitle" closable>
-        <NSpin :show="detailLoading">
-          <NDescriptions
-            v-if="detailItem"
-            bordered
-            :column="1"
-            label-placement="left"
-            :label-style="{ width: '140px' }"
-          >
-            <NDescriptionsItem :label="L.logId">
-              <code class="text-xs">{{ detailItem.id }}</code>
-            </NDescriptionsItem>
-            <NDescriptionsItem :label="L.loginTime">
-              {{ formatDateTime(detailItem.loginAt) }}
-            </NDescriptionsItem>
-            <NDescriptionsItem :label="t('common.status')">
-              <NTag
-                size="small"
-                :type="isSuccess(detailItem.status) ? 'success' : 'error'"
-                :bordered="false"
-              >
-                {{ formatStatusLabel(detailItem.status) }}
-              </NTag>
-            </NDescriptionsItem>
-            <NDescriptionsItem :label="L.attemptedUser">
-              {{ detailItem.attemptedUsername || "-" }}
-            </NDescriptionsItem>
-            <NDescriptionsItem :label="t('log.operator')">
-              {{
-                detailItem.operatorNickname
-                  || detailItem.operatorName
-                  || detailItem.operatorId
-                  || "-"
-              }}
-            </NDescriptionsItem>
-            <NDescriptionsItem :label="L.loginMethod">
-              {{ detailItem.loginMethod }}
-            </NDescriptionsItem>
-            <NDescriptionsItem :label="t('log.failureReason')">
-              {{ detailItem.failureReason || "-" }}
-            </NDescriptionsItem>
-            <NDescriptionsItem :label="L.errorCode">
-              {{ detailItem.errorCode || "-" }}
-            </NDescriptionsItem>
-            <NDescriptionsItem :label="t('log.duration')">
-              {{ formatDuration(detailItem.durationMs) }}
-            </NDescriptionsItem>
-            <NDescriptionsItem :label="t('log.clientIp')">
-              <code>{{ detailItem.clientIp || "-" }}</code>
-            </NDescriptionsItem>
-            <NDescriptionsItem :label="L.clientApp">
-              {{ detailItem.clientApp || detailItem.applicationName }}
-            </NDescriptionsItem>
-            <NDescriptionsItem :label="t('log.traceId')">
-              <code class="text-xs break-all">{{ detailItem.traceId || "-" }}</code>
-            </NDescriptionsItem>
-            <NDescriptionsItem :label="t('log.userAgent')">
-              <span class="break-all text-xs">{{ detailItem.userAgent || "-" }}</span>
-            </NDescriptionsItem>
-          </NDescriptions>
-        </NSpin>
-      </NDrawerContent>
-    </NDrawer>
   </div>
 </template>

@@ -1,3 +1,9 @@
+import { componentsLocale } from './modules/components'
+import { serviceCenterPageLocale } from './modules/service-center'
+import { systemDataPageLocale } from './modules/system-data'
+import { systemOpsPageLocale } from './modules/system-ops'
+import { systemRbacPageLocale } from './modules/system-rbac'
+
 const enUS = {
   common: {
     appName: 'Ciallo Admin',
@@ -70,6 +76,9 @@ const enUS = {
     densityLoose: 'Loose',
     columnSettings: 'Columns',
     columnSettingsHint: 'Toggle columns and use the arrows to reorder',
+    columnSelection: 'Selection',
+    columnExpand: 'Expand',
+    columnIndex: 'Column {index}',
     columnReset: 'Reset columns',
     totalRange: 'Showing {start} - {end} of {total} records',
     requiredField: 'This field is required',
@@ -413,6 +422,11 @@ const enUS = {
     statusPointer: 'Status JSON Pointer',
     messagePointer: 'Message JSON Pointer',
   },
+  components: componentsLocale.enUS,
+  scPage: serviceCenterPageLocale.enUS,
+  rbacPage: systemRbacPageLocale.enUS,
+  dataPage: systemDataPageLocale.enUS,
+  opsPage: systemOpsPageLocale.enUS,
 } as const
 
 export default enUS

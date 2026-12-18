@@ -1,3 +1,9 @@
+import { componentsLocale } from './modules/components'
+import { serviceCenterPageLocale } from './modules/service-center'
+import { systemDataPageLocale } from './modules/system-data'
+import { systemOpsPageLocale } from './modules/system-ops'
+import { systemRbacPageLocale } from './modules/system-rbac'
+
 const zhCN = {
   common: {
     appName: 'Ciallo 管理台',
@@ -70,6 +76,9 @@ const zhCN = {
     densityLoose: '宽松',
     columnSettings: '列设置',
     columnSettingsHint: '勾选显示列，使用上下按钮调整顺序',
+    columnSelection: '勾选列',
+    columnExpand: '展开列',
+    columnIndex: '列 {index}',
     columnReset: '重置列设置',
     totalRange: '第 {start} - {end} 条，共 {total} 条记录',
     requiredField: '此项为必填项',
@@ -413,6 +422,11 @@ const zhCN = {
     statusPointer: '状态 JSON Pointer',
     messagePointer: '消息 JSON Pointer',
   },
+  components: componentsLocale.zhCN,
+  scPage: serviceCenterPageLocale.zhCN,
+  rbacPage: systemRbacPageLocale.zhCN,
+  dataPage: systemDataPageLocale.zhCN,
+  opsPage: systemOpsPageLocale.zhCN,
 } as const
 
 export default zhCN

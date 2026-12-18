@@ -1,50 +1,30 @@
 <script setup lang="ts">
 import { extractProblemMessage } from '@ciallo-admin/api-client'
 import { useClipboard } from '@vueuse/core'
-import { classifyFilePreview, fileExtension, formatFileSize } from '@web/common'
+import { formatFileSize } from '@web/common'
 import { rawApi } from '@/api/client'
+import { detectPreviewMode } from './utils'
+import type { ExtendedPreviewMode, FilePreviewParams } from './utils'
 
 defineOptions({
   name: 'FilePreviewModal',
 })
 
-const props = withDefaults(
-  defineProps<{
-    show: boolean
-    fileId?: string | null
-    filename?: string | null
-    contentType?: string | null
-    size?: string | number | null
-  }>(),
-  {
-    fileId: null,
-    filename: '',
-    contentType: '',
-    size: null,
-  },
-)
-const emit = defineEmits<{
-  (e: 'update:show', value: boolean): void
+const props = defineProps<{
+  params?: FilePreviewParams
 }>()
+const emit = defineEmits<{
+  close: []
+}>()
+
+const fileId = computed(() => props.params?.fileId ?? null)
+const filename = computed(() => props.params?.filename ?? '')
+const contentType = computed(() => props.params?.contentType ?? '')
+const size = computed(() => props.params?.size ?? null)
 const PdfPreview = defineAsyncComponent(() => import('./preview/PdfPreview.vue'))
 const DocumentFilePreview = defineAsyncComponent(() => import('./preview/DocumentFilePreview.vue'))
 
-type ExtendedPreviewMode = 'image' | 'pdf' | 'docx' | 'excel' | 'video' | 'audio' | 'text' | 'download'
-
-const DOCX_MIME = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
-const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
-const XLS_MIME = 'application/vnd.ms-excel'
-const VIDEO_EXTS = new Set(['mp4', 'webm', 'ogg', 'mov', 'm4v'])
-const AUDIO_EXTS = new Set([
-  'mp3',
-  'wav',
-  'flac',
-  'm4a',
-  'aac',
-  'oga',
-])
-
-const { t, locale } = useI18n()
+const { t } = useI18n()
 const { copy, copied } = useClipboard()
 
 const loading = ref(false)
@@ -73,45 +53,27 @@ function cleanup(): void {
   previewBlob.value = null
 }
 
-function detectPreviewMode(filename: string | null | undefined, contentType: string | null | undefined): ExtendedPreviewMode {
-  const mime = (contentType ?? '').split(';', 1)[0]?.trim().toLowerCase() ?? ''
-  const ext = fileExtension(filename ?? '')
-
-  if (mime === DOCX_MIME || ext === 'docx')
-    return 'docx'
-  if (mime === XLSX_MIME || mime === XLS_MIME || ext === 'xlsx' || ext === 'xls')
-    return 'excel'
-  if (mime.startsWith('video/') || (!mime && VIDEO_EXTS.has(ext)))
-    return 'video'
-  if (mime.startsWith('audio/') || (!mime && AUDIO_EXTS.has(ext)))
-    return 'audio'
-
-  return classifyFilePreview({ filename, contentType: mime })
-}
-
 const previewMode = computed<ExtendedPreviewMode>(() =>
-  detectPreviewMode(resolvedName.value || props.filename, resolvedType.value || props.contentType),
+  detectPreviewMode(resolvedName.value || filename.value, resolvedType.value || contentType.value),
 )
 
 const isRichDocMode = computed(() =>
   previewMode.value === 'pdf' || previewMode.value === 'docx' || previewMode.value === 'excel',
 )
 
-const modalWidth = computed(() => (isRichDocMode.value ? '1040px' : '860px'))
-
 async function loadPreview(): Promise<void> {
   cleanup()
   errorText.value = ''
-  resolvedName.value = props.filename || ''
-  resolvedType.value = props.contentType || ''
-  if (!props.show || !props.fileId)
+  resolvedName.value = filename.value || ''
+  resolvedType.value = contentType.value || ''
+  if (!fileId.value)
     return
 
   loading.value = true
   const controller = new AbortController()
   abortCtrl = controller
   try {
-    const path = `/api/v1/system/files/${encodeURIComponent(props.fileId)}/preview`
+    const path = `/api/v1/system/files/${encodeURIComponent(fileId.value)}/preview`
     const result = await rawApi.fetchBlob(path, {
       signal: controller.signal,
       meta: { silent: true },
@@ -120,7 +82,7 @@ async function loadPreview(): Promise<void> {
       return
 
     resolvedType.value = result.contentType
-    resolvedName.value = result.filename || props.filename || `file-${props.fileId}`
+    resolvedName.value = result.filename || filename.value || `file-${fileId.value}`
 
     const mode = detectPreviewMode(resolvedName.value, resolvedType.value)
     if (mode === 'text' && result.blob.size <= 512 * 1024) {
@@ -139,9 +101,7 @@ async function loadPreview(): Promise<void> {
     if (!controller.signal.aborted) {
       errorText.value = extractProblemMessage(
         err,
-        locale.value === 'zh-CN'
-          ? '文件预览加载失败'
-          : 'Failed to load file preview',
+        t('components.filePreview.loadFailed'),
       )
     }
   }
@@ -153,17 +113,17 @@ async function loadPreview(): Promise<void> {
 }
 
 async function handleDownload(): Promise<void> {
-  if (!props.fileId || downloading.value)
+  if (!fileId.value || downloading.value)
     return
   downloading.value = true
   try {
-    const path = `/api/v1/system/files/${encodeURIComponent(props.fileId)}/download`
+    const path = `/api/v1/system/files/${encodeURIComponent(fileId.value)}/download`
     const result = await rawApi.fetchFileBlobUrl(path)
     try {
       const anchor = document.createElement('a')
       anchor.href = result.url
       anchor.download
-        = result.filename || resolvedName.value || props.filename || `file-${props.fileId}`
+        = result.filename || resolvedName.value || filename.value || `file-${fileId.value}`
       document.body.appendChild(anchor)
       anchor.click()
       anchor.remove()
@@ -184,14 +144,9 @@ async function handleCopyText(): Promise<void> {
 }
 
 watch(
-  () => [props.show, props.fileId],
-  ([isShown]) => {
-    if (isShown) {
-      void loadPreview()
-    }
-    else {
-      cleanup()
-    }
+  fileId,
+  () => {
+    void loadPreview()
   },
   { immediate: true },
 )
@@ -202,23 +157,15 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <NModal
-    :show="show"
-    preset="card"
-    :style="{ width: modalWidth, maxWidth: 'calc(100vw - 32px)' }"
-    @update:show="(val: boolean) => emit('update:show', val)"
-  >
-    <template #header>
+  <div class="flex flex-col gap-3">
+    <div class="flex items-center justify-between gap-2">
       <div class="min-w-0 flex items-center gap-2">
         <DynamicIcon name="i-tabler-eye" :size="18" class="text-primary" />
-        <span class="truncate">{{ resolvedName || filename || t('file.previewTitle') }}</span>
-        <NTag v-if="size !== null && size !== undefined" size="small" :bordered="false">
+        <span class="truncate font-medium">{{ resolvedName || filename || t('file.previewTitle') }}</span>
+        <span v-if="size !== null && size !== undefined" class="shrink-0 text-sm text-text-3">
           {{ formatFileSize(size) }}
-        </NTag>
+        </span>
       </div>
-    </template>
-
-    <template #header-extra>
       <NSpace :size="8">
         <NButton
           v-if="previewMode === 'text' && textContent !== null"
@@ -234,7 +181,6 @@ onBeforeUnmount(() => {
         <NButton
           size="small"
           type="primary"
-          secondary
           :loading="downloading"
           :disabled="!fileId"
           @click="handleDownload"
@@ -245,8 +191,7 @@ onBeforeUnmount(() => {
           {{ t('common.download') }}
         </NButton>
       </NSpace>
-    </template>
-
+    </div>
     <NSpin :show="loading">
       <div
         class="w-full flex flex-col items-center justify-center"
@@ -329,5 +274,6 @@ onBeforeUnmount(() => {
         </template>
       </div>
     </NSpin>
-  </NModal>
+    <ModalFooter mode="close" @cancel="emit('close')" />
+  </div>
 </template>

@@ -24,16 +24,14 @@ const emit = defineEmits<{
   (e: 'change', val: string): void
 }>()
 
-const { locale, t } = useI18n()
+const { t } = useI18n()
 const modalRef = ref<CommonModalInstance | null>(null)
 
 const currentVal = computed(() => props.modelValue ?? props.value ?? '')
 const resolvedPlaceholder = computed(() => {
   if (props.placeholder)
     return props.placeholder
-  return locale.value === 'zh-CN'
-    ? '点击右侧按钮选择图标，或直接输入图标标识'
-    : 'Click button to pick an icon or type icon name'
+  return t('components.iconPicker.placeholder')
 })
 
 function updateValue(val: string): void {

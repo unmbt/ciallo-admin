@@ -73,9 +73,30 @@ declare module 'vue-router/auto-routes' {
       Record<never, never>,
       | never
     >,
+    '/service-center/endpoints/components/EndpointDebugDrawer': RouteRecordInfo<
+      '/service-center/endpoints/components/EndpointDebugDrawer',
+      '/service-center/endpoints/components/EndpointDebugDrawer',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
+    '/service-center/endpoints/components/EndpointModal': RouteRecordInfo<
+      '/service-center/endpoints/components/EndpointModal',
+      '/service-center/endpoints/components/EndpointModal',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
     '/service-center/services/': RouteRecordInfo<
       '/service-center/services/',
       '/service-center/services',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
+    '/service-center/services/components/ServiceModal': RouteRecordInfo<
+      '/service-center/services/components/ServiceModal',
+      '/service-center/services/components/ServiceModal',
       Record<never, never>,
       Record<never, never>,
       | never
@@ -87,9 +108,37 @@ declare module 'vue-router/auto-routes' {
       Record<never, never>,
       | never
     >,
+    '/service-center/structures/components/StructureModal': RouteRecordInfo<
+      '/service-center/structures/components/StructureModal',
+      '/service-center/structures/components/StructureModal',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
     '/system/dict/': RouteRecordInfo<
       '/system/dict/',
       '/system/dict',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
+    '/system/dict/components/DictItemModal': RouteRecordInfo<
+      '/system/dict/components/DictItemModal',
+      '/system/dict/components/DictItemModal',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
+    '/system/dict/components/DictItemMoveModal': RouteRecordInfo<
+      '/system/dict/components/DictItemMoveModal',
+      '/system/dict/components/DictItemMoveModal',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
+    '/system/dict/components/DictTypeModal': RouteRecordInfo<
+      '/system/dict/components/DictTypeModal',
+      '/system/dict/components/DictTypeModal',
       Record<never, never>,
       Record<never, never>,
       | never
@@ -101,6 +150,20 @@ declare module 'vue-router/auto-routes' {
       Record<never, never>,
       | never
     >,
+    '/system/file/components/StorageFormModal': RouteRecordInfo<
+      '/system/file/components/StorageFormModal',
+      '/system/file/components/StorageFormModal',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
+    '/system/file/components/UploadFileModal': RouteRecordInfo<
+      '/system/file/components/UploadFileModal',
+      '/system/file/components/UploadFileModal',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
     '/system/job/': RouteRecordInfo<
       '/system/job/',
       '/system/job',
@@ -108,9 +171,37 @@ declare module 'vue-router/auto-routes' {
       Record<never, never>,
       | never
     >,
+    '/system/job/components/JobFormModal': RouteRecordInfo<
+      '/system/job/components/JobFormModal',
+      '/system/job/components/JobFormModal',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
+    '/system/job/components/JobLogDetailModal': RouteRecordInfo<
+      '/system/job/components/JobLogDetailModal',
+      '/system/job/components/JobLogDetailModal',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
+    '/system/job/components/JobLogsDrawer': RouteRecordInfo<
+      '/system/job/components/JobLogsDrawer',
+      '/system/job/components/JobLogsDrawer',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
     '/system/log-center/action/': RouteRecordInfo<
       '/system/log-center/action/',
       '/system/log-center/action',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
+    '/system/log-center/action/components/ActionLogDetail': RouteRecordInfo<
+      '/system/log-center/action/components/ActionLogDetail',
+      '/system/log-center/action/components/ActionLogDetail',
       Record<never, never>,
       Record<never, never>,
       | never
@@ -129,9 +220,23 @@ declare module 'vue-router/auto-routes' {
       Record<never, never>,
       | never
     >,
+    '/system/log-center/operation/components/OpLogDetail': RouteRecordInfo<
+      '/system/log-center/operation/components/OpLogDetail',
+      '/system/log-center/operation/components/OpLogDetail',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
     '/system/menu/': RouteRecordInfo<
       '/system/menu/',
       '/system/menu',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
+    '/system/menu/components/MenuFormModal': RouteRecordInfo<
+      '/system/menu/components/MenuFormModal',
+      '/system/menu/components/MenuFormModal',
       Record<never, never>,
       Record<never, never>,
       | never
@@ -143,6 +248,27 @@ declare module 'vue-router/auto-routes' {
       Record<never, never>,
       | never
     >,
+    '/system/region/components/RegionFormModal': RouteRecordInfo<
+      '/system/region/components/RegionFormModal',
+      '/system/region/components/RegionFormModal',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
+    '/system/region/components/RegionImportDrawer': RouteRecordInfo<
+      '/system/region/components/RegionImportDrawer',
+      '/system/region/components/RegionImportDrawer',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
+    '/system/region/components/RegionMoveModal': RouteRecordInfo<
+      '/system/region/components/RegionMoveModal',
+      '/system/region/components/RegionMoveModal',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
     '/system/role/': RouteRecordInfo<
       '/system/role/',
       '/system/role',
@@ -150,9 +276,44 @@ declare module 'vue-router/auto-routes' {
       Record<never, never>,
       | never
     >,
+    '/system/role/components/AddMembersModal': RouteRecordInfo<
+      '/system/role/components/AddMembersModal',
+      '/system/role/components/AddMembersModal',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
+    '/system/role/components/RoleFormModal': RouteRecordInfo<
+      '/system/role/components/RoleFormModal',
+      '/system/role/components/RoleFormModal',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
     '/system/user/': RouteRecordInfo<
       '/system/user/',
       '/system/user',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
+    '/system/user/components/AssignRolesModal': RouteRecordInfo<
+      '/system/user/components/AssignRolesModal',
+      '/system/user/components/AssignRolesModal',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
+    '/system/user/components/ResetPasswordModal': RouteRecordInfo<
+      '/system/user/components/ResetPasswordModal',
+      '/system/user/components/ResetPasswordModal',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
+    '/system/user/components/UserFormModal': RouteRecordInfo<
+      '/system/user/components/UserFormModal',
+      '/system/user/components/UserFormModal',
       Record<never, never>,
       Record<never, never>,
       | never
@@ -218,9 +379,33 @@ declare module 'vue-router/auto-routes' {
       pathParamNames:
         | never
     }
+    'src/pages/service-center/endpoints/components/EndpointDebugDrawer.vue': {
+      routes:
+        | '/service-center/endpoints/components/EndpointDebugDrawer'
+      views:
+        | never
+      pathParamNames:
+        | never
+    }
+    'src/pages/service-center/endpoints/components/EndpointModal.vue': {
+      routes:
+        | '/service-center/endpoints/components/EndpointModal'
+      views:
+        | never
+      pathParamNames:
+        | never
+    }
     'src/pages/service-center/services/index.vue': {
       routes:
         | '/service-center/services/'
+      views:
+        | never
+      pathParamNames:
+        | never
+    }
+    'src/pages/service-center/services/components/ServiceModal.vue': {
+      routes:
+        | '/service-center/services/components/ServiceModal'
       views:
         | never
       pathParamNames:
@@ -234,9 +419,41 @@ declare module 'vue-router/auto-routes' {
       pathParamNames:
         | never
     }
+    'src/pages/service-center/structures/components/StructureModal.vue': {
+      routes:
+        | '/service-center/structures/components/StructureModal'
+      views:
+        | never
+      pathParamNames:
+        | never
+    }
     'src/pages/system/dict/index.vue': {
       routes:
         | '/system/dict/'
+      views:
+        | never
+      pathParamNames:
+        | never
+    }
+    'src/pages/system/dict/components/DictItemModal.vue': {
+      routes:
+        | '/system/dict/components/DictItemModal'
+      views:
+        | never
+      pathParamNames:
+        | never
+    }
+    'src/pages/system/dict/components/DictItemMoveModal.vue': {
+      routes:
+        | '/system/dict/components/DictItemMoveModal'
+      views:
+        | never
+      pathParamNames:
+        | never
+    }
+    'src/pages/system/dict/components/DictTypeModal.vue': {
+      routes:
+        | '/system/dict/components/DictTypeModal'
       views:
         | never
       pathParamNames:
@@ -250,6 +467,22 @@ declare module 'vue-router/auto-routes' {
       pathParamNames:
         | never
     }
+    'src/pages/system/file/components/StorageFormModal.vue': {
+      routes:
+        | '/system/file/components/StorageFormModal'
+      views:
+        | never
+      pathParamNames:
+        | never
+    }
+    'src/pages/system/file/components/UploadFileModal.vue': {
+      routes:
+        | '/system/file/components/UploadFileModal'
+      views:
+        | never
+      pathParamNames:
+        | never
+    }
     'src/pages/system/job/index.vue': {
       routes:
         | '/system/job/'
@@ -258,9 +491,41 @@ declare module 'vue-router/auto-routes' {
       pathParamNames:
         | never
     }
+    'src/pages/system/job/components/JobFormModal.vue': {
+      routes:
+        | '/system/job/components/JobFormModal'
+      views:
+        | never
+      pathParamNames:
+        | never
+    }
+    'src/pages/system/job/components/JobLogDetailModal.vue': {
+      routes:
+        | '/system/job/components/JobLogDetailModal'
+      views:
+        | never
+      pathParamNames:
+        | never
+    }
+    'src/pages/system/job/components/JobLogsDrawer.vue': {
+      routes:
+        | '/system/job/components/JobLogsDrawer'
+      views:
+        | never
+      pathParamNames:
+        | never
+    }
     'src/pages/system/log-center/action/index.vue': {
       routes:
         | '/system/log-center/action/'
+      views:
+        | never
+      pathParamNames:
+        | never
+    }
+    'src/pages/system/log-center/action/components/ActionLogDetail.vue': {
+      routes:
+        | '/system/log-center/action/components/ActionLogDetail'
       views:
         | never
       pathParamNames:
@@ -282,9 +547,25 @@ declare module 'vue-router/auto-routes' {
       pathParamNames:
         | never
     }
+    'src/pages/system/log-center/operation/components/OpLogDetail.vue': {
+      routes:
+        | '/system/log-center/operation/components/OpLogDetail'
+      views:
+        | never
+      pathParamNames:
+        | never
+    }
     'src/pages/system/menu/index.vue': {
       routes:
         | '/system/menu/'
+      views:
+        | never
+      pathParamNames:
+        | never
+    }
+    'src/pages/system/menu/components/MenuFormModal.vue': {
+      routes:
+        | '/system/menu/components/MenuFormModal'
       views:
         | never
       pathParamNames:
@@ -298,6 +579,30 @@ declare module 'vue-router/auto-routes' {
       pathParamNames:
         | never
     }
+    'src/pages/system/region/components/RegionFormModal.vue': {
+      routes:
+        | '/system/region/components/RegionFormModal'
+      views:
+        | never
+      pathParamNames:
+        | never
+    }
+    'src/pages/system/region/components/RegionImportDrawer.vue': {
+      routes:
+        | '/system/region/components/RegionImportDrawer'
+      views:
+        | never
+      pathParamNames:
+        | never
+    }
+    'src/pages/system/region/components/RegionMoveModal.vue': {
+      routes:
+        | '/system/region/components/RegionMoveModal'
+      views:
+        | never
+      pathParamNames:
+        | never
+    }
     'src/pages/system/role/index.vue': {
       routes:
         | '/system/role/'
@@ -306,9 +611,49 @@ declare module 'vue-router/auto-routes' {
       pathParamNames:
         | never
     }
+    'src/pages/system/role/components/AddMembersModal.vue': {
+      routes:
+        | '/system/role/components/AddMembersModal'
+      views:
+        | never
+      pathParamNames:
+        | never
+    }
+    'src/pages/system/role/components/RoleFormModal.vue': {
+      routes:
+        | '/system/role/components/RoleFormModal'
+      views:
+        | never
+      pathParamNames:
+        | never
+    }
     'src/pages/system/user/index.vue': {
       routes:
         | '/system/user/'
+      views:
+        | never
+      pathParamNames:
+        | never
+    }
+    'src/pages/system/user/components/AssignRolesModal.vue': {
+      routes:
+        | '/system/user/components/AssignRolesModal'
+      views:
+        | never
+      pathParamNames:
+        | never
+    }
+    'src/pages/system/user/components/ResetPasswordModal.vue': {
+      routes:
+        | '/system/user/components/ResetPasswordModal'
+      views:
+        | never
+      pathParamNames:
+        | never
+    }
+    'src/pages/system/user/components/UserFormModal.vue': {
+      routes:
+        | '/system/user/components/UserFormModal'
       views:
         | never
       pathParamNames:

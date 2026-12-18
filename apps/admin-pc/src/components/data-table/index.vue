@@ -1,7 +1,9 @@
 <script setup lang="ts" generic="Row extends Record<string, unknown>, S extends object = Record<string, unknown>">
 import { useTableColumns } from './use-table-columns'
 import { useTableData } from './use-table-data'
-import type { DataTablePageChange, DataTableProps, DataTableRowKey, DataTableSlotContext } from './types'
+import type { CommonModalInstance } from '../common-modal/types'
+import type { DetailDrawerInstance } from '../detail-drawer/types'
+import type { DataTableInstance, DataTablePageChange, DataTableProps, DataTableRowKey, DataTableSlotContext } from './types'
 
 defineOptions({
   name: 'DataTable',
@@ -16,9 +18,9 @@ const props = withDefaults(defineProps<DataTableProps<Row, S>>(), {
   pageSize: 20,
   totalCount: 0,
   showPagination: true,
-  bordered: false,
+  bordered: true,
   singleLine: false,
-  striped: true,
+  striped: false,
   title: '',
   exportFilename: '',
 })
@@ -27,6 +29,7 @@ const emit = defineEmits<{
   (e: 'update:pageNum', value: number): void
   (e: 'update:pageSize', value: number): void
   (e: 'update:checkedRowKeys', value: DataTableRowKey[]): void
+  (e: 'update:expandedRowKeys', value: DataTableRowKey[]): void
   (e: 'page-change', payload: DataTablePageChange): void
   (e: 'refresh'): void
   /** Fired after [Search]; payload is the committed query */
@@ -45,7 +48,7 @@ const slots = defineSlots<{
 }>()
 
 const searchState = useSearchState<S>(props, model => emit('update:searchModel', model))
-const { searchModel } = searchState
+const { searchModel, query } = searchState
 const isExpanded = ref(props.defaultExpanded)
 
 function search(): void {
@@ -57,17 +60,56 @@ function reset(): void {
   emit('reset')
 }
 
+/** Built-in CommonModal / DetailDrawer (pages must never mount their own NModal / CommonModal) */
+const modalRef = ref<CommonModalInstance | null>(null)
+const doOpen: CommonModalInstance['doOpen'] = ((config: Parameters<CommonModalInstance['doOpen']>[0]) =>
+  modalRef.value?.doOpen(config as never) ?? Promise.resolve()) as CommonModalInstance['doOpen']
+const doOpenAsync: CommonModalInstance['openAsync'] = ((config: Parameters<CommonModalInstance['openAsync']>[0]) =>
+  modalRef.value?.openAsync(config as never) ?? Promise.resolve(undefined)) as CommonModalInstance['openAsync']
+const doClose: CommonModalInstance['doClose'] = () => modalRef.value?.doClose()
+
+const detailDrawerRef = ref<DetailDrawerInstance | null>(null)
+const doOpenDetail: DetailDrawerInstance['doOpen'] = ((config: Parameters<DetailDrawerInstance['doOpen']>[0]) =>
+  detailDrawerRef.value?.doOpen(config as never) ?? Promise.resolve()) as DetailDrawerInstance['doOpen']
+const doOpenDetailAsync: DetailDrawerInstance['openAsync'] = ((config: Parameters<DetailDrawerInstance['openAsync']>[0]) =>
+  detailDrawerRef.value?.openAsync(config as never) ?? Promise.resolve(undefined)) as DetailDrawerInstance['openAsync']
+const doCloseDetail: DetailDrawerInstance['doClose'] = () => detailDrawerRef.value?.doClose()
+
 const slotContext = computed<DataTableSlotContext<S>>(() => ({
   searchModel: searchModel.value,
+  query: query.value,
   search,
   reset,
   isExpanded: isExpanded.value,
+  doOpen,
+  doOpenAsync,
+  doClose,
+  doOpenDetail,
+  doOpenDetailAsync,
+  doCloseDetail,
 }))
+
+defineExpose<DataTableInstance<S>>({
+  search,
+  reset,
+  toggleExpand: () => {
+    isExpanded.value = !isExpanded.value
+  },
+  doOpen,
+  doOpenAsync,
+  doClose,
+  doOpenDetail,
+  doOpenDetailAsync,
+  doCloseDetail,
+  get query() { return query.value },
+  get searchModel() { return searchModel.value },
+  get isExpanded() { return isExpanded.value },
+})
 
 const { t } = useI18n()
 
-const { columnSettings, visibleColumns, move: moveColumn, resetColumns: resetColumnSettings } = useTableColumns<Row>(() => props.columns)
-const { tableSize, exporting, densityOptions, densityIcon, selectDensity, paginationConfig, exportExcel: handleExportExcel } = useTableData<Row, S>(props, {
+const { columnSettings, visibleColumns, dragIndex, dragOverIndex, startDrag, overDrag, drop, endDrag, move: moveColumn, resetColumns: resetColumnSettings } = useTableColumns<Row>(props)
+const { tableSize, exporting, densityOptions, selectDensity, paginationConfig, exportExcel: handleExportExcel, rangeText, totalCountNumber } = useTableData<Row, S>(props, {
   updatePageNum: value => emit('update:pageNum', value),
   updatePageSize: value => emit('update:pageSize', value),
   // eslint-disable-next-line vue/custom-event-name-casing -- keep backward-compatible event name for existing views
@@ -99,10 +141,8 @@ const { tableSize, exporting, densityOptions, densityIcon, selectDensity, pagina
       </template>
     </SearchPanel>
 
-    <NCard :bordered="false" class="shadow-sm" content-style="padding: 16px;">
-      <div
-        class="mb-4 flex flex-wrap items-center justify-between gap-3"
-      >
+    <div class="min-w-0 space-y-4 border border-line rounded-xl bg-container p-5 shadow-sm">
+      <div class="flex flex-wrap items-center justify-between gap-3">
         <div class="flex flex-wrap items-center gap-2">
           <span v-if="title" class="mr-2 text-base font-semibold text-text-1">{{ title }}</span>
           <slot name="toolbar" />
@@ -134,7 +174,7 @@ const { tableSize, exporting, densityOptions, densityIcon, selectDensity, pagina
           >
             <NButton quaternary circle size="small" :aria-label="t('common.density')">
               <template #icon>
-                <div :class="densityIcon" class="text-base" />
+                <div class="i-tabler-layout-rows text-sm" />
               </template>
             </NButton>
           </NDropdown>
@@ -142,7 +182,7 @@ const { tableSize, exporting, densityOptions, densityIcon, selectDensity, pagina
             <template #trigger>
               <NButton quaternary circle size="small" :aria-label="t('common.columnSettings')">
                 <template #icon>
-                  <div class="i-tabler-columns-3 text-base" />
+                  <div class="i-tabler-columns-3 text-sm" />
                 </template>
               </NButton>
             </template>
@@ -160,9 +200,16 @@ const { tableSize, exporting, densityOptions, densityIcon, selectDensity, pagina
                 <div
                   v-for="(column, index) in columnSettings"
                   :key="column.key"
-                  class="flex items-center gap-2 rounded-lg p-1.5 hover:bg-fill"
+                  draggable="true"
+                  class="flex items-center gap-2 rounded-lg p-1.5"
+                  :class="{ 'opacity-40': dragIndex === index, 'bg-fill': dragOverIndex === index }"
+                  @dragstart="startDrag($event, index)"
+                  @dragover="overDrag($event, index)"
+                  @drop="drop($event, index)"
+                  @dragend="endDrag"
                 >
-                  <NCheckbox v-model:checked="column.checked" class="min-w-0 flex-1">
+                  <div class="i-tabler-grip-vertical shrink-0 cursor-move text-base text-text-3" />
+                  <NCheckbox v-model:checked="column.checked" :disabled="column.disabled" class="min-w-0 flex-1">
                     {{ column.title }}
                   </NCheckbox>
                   <NButton text size="small" :disabled="index === 0" @click="moveColumn(index, -1)">
@@ -199,19 +246,46 @@ const { tableSize, exporting, densityOptions, densityIcon, selectDensity, pagina
 
       <NDataTable
         remote
+        v-bind="tableProps"
+        :expanded-row-keys="expandedRowKeys"
         :columns="visibleColumns"
         :data="[...data]"
         :loading="loading"
         :row-key="rowKey"
-        :pagination="paginationConfig"
+        :pagination="false"
         :scroll-x="scrollX"
         :bordered="bordered"
         :single-line="singleLine"
         :striped="striped"
         :size="tableSize"
         :checked-row-keys="checkedRowKeys"
+        @update:expanded-row-keys="(keys: DataTableRowKey[]) => emit('update:expandedRowKeys', keys)"
         @update:checked-row-keys="(keys: DataTableRowKey[]) => emit('update:checkedRowKeys', keys)"
       />
-    </NCard>
+
+      <div
+        v-if="rangeText || paginationConfig"
+        class="flex flex-wrap items-center justify-between gap-3 border-t border-divider pt-2"
+      >
+        <div class="text-sm text-text-3">
+          {{ rangeText }}
+        </div>
+        <NPagination
+          v-if="paginationConfig && totalCountNumber > 0"
+          v-bind="paginationConfig"
+          size="small"
+          show-quick-jumper
+          class="ml-auto"
+        />
+      </div>
+    </div>
+    <CommonModal ref="modalRef" />
+    <DetailDrawer ref="detailDrawerRef" />
   </div>
 </template>
+
+<style scoped>
+.data-table-container :deep(.n-data-table) {
+  border-radius: 0.5rem;
+}
+</style>

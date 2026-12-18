@@ -1,5 +1,5 @@
 import { parseTotalCount } from '@web/common'
-import { exportTableToExcel, extractExcelColumnsFromDataTable } from '@/utils/excel'
+import { exportTableToExcel, extractExcelColumnsFromDataTable } from '@/utils'
 import type { PaginationProps } from 'naive-ui'
 import type { DataTablePageChange, DataTableProps, TableSize } from './types'
 
@@ -18,7 +18,7 @@ export function useTableData<Row extends Record<string, unknown>, S extends obje
   const tableSize = ref<TableSize>('medium')
   const exporting = ref(false)
 
-  const densityOptions = computed(() => [
+  const densityOptions = computed(() => ([
     {
       label: t('common.densityCompact'),
       key: 'small',
@@ -31,18 +31,19 @@ export function useTableData<Row extends Record<string, unknown>, S extends obje
       label: t('common.densityLoose'),
       key: 'large',
     },
-  ])
-
-  const densityIcon = computed(() => ({
-    small: 'i-tabler-layout-list',
-    medium: 'i-tabler-layout-rows',
-    large: 'i-tabler-layout-distribute-horizontal',
-  }[tableSize.value]))
+  ] as const).map(item => ({
+    ...item,
+    icon: tableSize.value === item.key
+      ? () => h('div', { class: 'i-tabler-check text-primary text-sm' })
+      : undefined,
+  })))
 
   function selectDensity(key: string | number): void {
     if (key === 'small' || key === 'medium' || key === 'large')
       tableSize.value = key
   }
+
+  const totalCountNumber = computed(() => parseTotalCount(props.totalCount))
 
   const rangeText = computed(() => {
     const total = parseTotalCount(props.totalCount)
@@ -63,7 +64,6 @@ export function useTableData<Row extends Record<string, unknown>, S extends obje
       itemCount: total,
       showSizePicker: true,
       pageSizes: [10, 20, 50, 100],
-      prefix: () => rangeText.value || t('common.totalItems', { total }),
       onUpdatePage: (page: number) => {
         emit.updatePageNum(page)
         emit.pageChange({ pageNum: page, pageSize: props.pageSize })
@@ -100,8 +100,9 @@ export function useTableData<Row extends Record<string, unknown>, S extends obje
     tableSize,
     exporting,
     densityOptions,
-    densityIcon,
     selectDensity,
+    rangeText,
+    totalCountNumber,
     paginationConfig,
     exportExcel,
   }

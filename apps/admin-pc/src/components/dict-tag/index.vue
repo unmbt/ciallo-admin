@@ -68,11 +68,20 @@ const tagType = computed<TagTone>(() => {
   }
   return DEFAULT_TONES[val] ?? 'default'
 })
+
+const TONE_CLASSES: Readonly<Record<TagTone, string>> = {
+  default: 'text-text-3',
+  primary: 'text-primary',
+  info: 'text-info',
+  success: 'text-success',
+  warning: 'text-warning',
+  error: 'text-error',
+}
+
+const toneClass = computed(() => TONE_CLASSES[tagType.value])
 </script>
 
 <template>
   <span v-if="plain">{{ label }}</span>
-  <NTag v-else :type="tagType" :size="size" :round="round" :bordered="false">
-    {{ label }}
-  </NTag>
+  <span v-else class="font-medium" :class="toneClass">{{ label }}</span>
 </template>

@@ -17,3 +17,10 @@
    - `pnpm test:server`
    - `pnpm typecheck`
    - `pnpm build:web`
+
+## 前端开发（apps/admin-pc / admin-h5）
+
+- 开发前**必须**阅读并严格遵循 [`docs/前端规范.md`](docs/前端规范.md)（来源 demo 工程，已适配本工程）。
+- 硬性红线（ESLint 强制）：**严禁手写 `NModal` / `NDrawer`**（统一 `DataTable` 内置弹窗 `doOpen` / `doOpenDetail`、`CommonModal`、`useModal()`、`DetailDrawer`）；严禁 `NTag`；页面严禁裸写 `NDataTable` / `NPagination`；严禁显式 import 自动引入项与 `@/utils/*` / `@/hooks/*` 深层路径；按钮禁 `tiny` / `secondary` / `type="default"`。
+- 自底向上：`types` → `api`（`@ciallo-admin/api-client`）→ `stores`（按需）→ 公共组件检索复用 → `pages`。
+- 门禁：`pnpm lint:web && pnpm typecheck && pnpm build:admin:pc`。

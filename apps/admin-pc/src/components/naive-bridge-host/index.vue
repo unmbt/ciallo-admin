@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { setNaiveUiBridge } from '@/api/ui-bridge'
+import ModalHost from '../common-modal/ModalHost.vue'
 
 setNaiveUiBridge({
   message: useMessage(),
@@ -10,5 +11,7 @@ setNaiveUiBridge({
 </script>
 
 <template>
-  <slot />
+  <ModalHost>
+    <slot />
+  </ModalHost>
 </template>

@@ -1,86 +1,125 @@
-import { computed, ref, watch } from 'vue'
-import type { ColumnSetting, DataTableColumn, DataTableColumns } from './types'
+import type { DataTableColumns } from 'naive-ui'
+import type { ColumnSettingItem } from './types'
 
-function isConfigurable(column: DataTableColumn<any>): boolean {
-  const record = column as { type?: string, key?: unknown }
-  return !record.type && typeof record.key === 'string' && record.key.length > 0
-}
+export function useTableColumns<T>(props: { columns?: DataTableColumns<T> }) {
+  const { t } = useI18n()
+  const columnSettings = ref<ColumnSettingItem[]>([])
+  const dragIndex = ref<number | null>(null)
+  const dragOverIndex = ref<number | null>(null)
 
-function columnKey(column: DataTableColumn<any>): string {
-  return String((column as { key: string }).key)
-}
-
-function columnTitle(column: DataTableColumn<any>): string {
-  const record = column as { title?: unknown, key?: unknown }
-  return typeof record.title === 'string' && record.title
-    ? record.title
-    : String(record.key)
-}
-
-function buildSettings(columns: DataTableColumns<any>, previous: ColumnSetting[]): ColumnSetting[] {
-  const prevMap = new Map(previous.map(item => [item.key, item]))
-  const fresh = columns.filter(isConfigurable).map(column => ({
-    key: columnKey(column),
-    title: columnTitle(column),
-    checked: prevMap.get(columnKey(column))?.checked ?? true,
-  }))
-  const known = previous
-    .map(item => fresh.find(entry => entry.key === item.key))
-    .filter((entry): entry is ColumnSetting => entry !== undefined)
-  const added = fresh.filter(entry => !prevMap.has(entry.key))
-  return [
-    ...known,
-    ...added,
-  ]
-}
-
-/** Column visibility & ordering state for the column settings popover. */
-export function useTableColumns<Row extends Record<string, unknown>>(getColumns: () => DataTableColumns<Row>) {
-  const columnSettings = ref<ColumnSetting[]>([])
-
-  watch(
-    getColumns,
-    (columns) => {
-      columnSettings.value = buildSettings(columns, columnSettings.value)
-    },
-    { immediate: true },
-  )
-
-  const visibleColumns = computed<DataTableColumns<Row>>(() => {
-    const columns = getColumns()
-    const leading = columns.filter(column => !isConfigurable(column))
-    const byKey = new Map(columns.filter(isConfigurable).map(column => [
-      columnKey(column),
-      column,
-    ]))
-    const ordered = columnSettings.value
-      .filter(item => item.checked)
-      .map(item => byKey.get(item.key))
-      .filter((column): column is DataTableColumn<Row> => column !== undefined)
-    return [
-      ...leading,
-      ...ordered,
-    ] as DataTableColumns<Row>
-  })
-
-  function move(index: number, delta: -1 | 1): void {
-    const target = index + delta
-    const list = [...columnSettings.value]
-    if (target < 0 || target >= list.length)
-      return
-    const [item] = list.splice(index, 1)
-    list.splice(target, 0, item!)
-    columnSettings.value = list
+  function identity(column: DataTableColumns<T>[number], index: number): string {
+    if ('key' in column && column.key !== undefined)
+      return `key:${typeof column.key}:${column.key}`
+    if (column.type)
+      return `type:${column.type}`
+    return `index:${index}`
   }
 
-  function resetColumns(): void {
-    columnSettings.value = buildSettings(getColumns(), [])
+  function columnTitle(column: DataTableColumns<T>[number], index: number): string {
+    if ('title' in column && typeof column.title === 'string')
+      return column.title
+    if (column.type === 'selection')
+      return t('common.columnSelection')
+    if (column.type === 'expand')
+      return t('common.columnExpand')
+    return t('common.columnIndex', { index: index + 1 })
+  }
+
+  const entries = computed(() => (props.columns ?? []).map((column, index) => ({
+    key: identity(column, index),
+    column,
+    title: columnTitle(column, index),
+  })))
+
+  function endDrag() {
+    dragIndex.value = null
+    dragOverIndex.value = null
+  }
+
+  function reconcile(reset = false) {
+    const defaults = entries.value.map(({ key, title, column }) => ({
+      key,
+      title,
+      checked: true,
+      disabled: column.type === 'selection',
+    }))
+    if (reset) {
+      columnSettings.value = defaults
+    }
+    else {
+      const available = new Map(defaults.map(item => [item.key, item]))
+      const retained: ColumnSettingItem[] = []
+      for (const previous of columnSettings.value) {
+        const item = available.get(previous.key)
+        if (item) {
+          retained.push({ ...item, checked: item.disabled || previous.checked })
+          available.delete(previous.key)
+        }
+      }
+      columnSettings.value = [
+        ...retained,
+        ...available.values(),
+      ]
+    }
+    endDrag()
+  }
+
+  watch(entries, () => reconcile(), { immediate: true })
+
+  const visibleColumns = computed<DataTableColumns<T>>(() => {
+    const available = new Map(entries.value.map(item => [item.key, item.column]))
+    return columnSettings.value.flatMap((setting) => {
+      const column = available.get(setting.key)
+      return column && (setting.checked || setting.disabled)
+        ? [column]
+        : []
+    })
+  })
+
+  function startDrag(event: DragEvent, index: number) {
+    dragIndex.value = index
+    if (event.dataTransfer) {
+      event.dataTransfer.effectAllowed = 'move'
+      event.dataTransfer.setData('text/plain', String(index))
+    }
+  }
+
+  function overDrag(event: DragEvent, index: number) {
+    if (dragIndex.value === null)
+      return
+    event.preventDefault()
+    dragOverIndex.value = index
+  }
+
+  function drop(event: DragEvent, index: number) {
+    event.preventDefault()
+    if (dragIndex.value !== null && index >= 0 && index < columnSettings.value.length) {
+      const item = columnSettings.value.splice(dragIndex.value, 1)[0]
+      if (item)
+        columnSettings.value.splice(index, 0, item)
+    }
+    endDrag()
+  }
+
+  function move(index: number, offset: number) {
+    const target = index + offset
+    if (target < 0 || target >= columnSettings.value.length)
+      return
+    const item = columnSettings.value.splice(index, 1)[0]
+    if (item)
+      columnSettings.value.splice(target, 0, item)
   }
 
   return {
     columnSettings,
     visibleColumns,
+    dragIndex,
+    dragOverIndex,
+    startDrag,
+    overDrag,
+    drop,
+    endDrag,
     move,
-    resetColumns,
+    resetColumns: () => reconcile(true),
   }
 }

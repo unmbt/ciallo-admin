@@ -19,7 +19,7 @@ const props = defineProps<{
   kind: DocumentPreviewKind
 }>()
 
-const { t, locale } = useI18n()
+const { t } = useI18n()
 
 const container = ref<HTMLElement | null>(null)
 const viewport = ref<HTMLElement | null>(null)
@@ -28,36 +28,6 @@ const failed = ref(false)
 
 let renderSeq = 0
 let release = (): void => {}
-
-const L = computed(() => locale.value === 'zh-CN'
-  ? {
-      toolbarLabel: '文档阅读工具栏',
-      zoomLabel: '缩放比例',
-      resetZoom: '恢复原始比例',
-      prevPage: '上一页',
-      nextPage: '下一页',
-      pageLabel: '页码',
-      pageSuffix: (total: number) => `/ ${total} 页`,
-      scrollTopLeft: '返回左上角',
-      reload: '重新加载',
-      loadingText: '正在加载文档预览...',
-      failedText: '文档预览失败，可重试或下载查看',
-      retry: '重试',
-    }
-  : {
-      toolbarLabel: 'Document reader toolbar',
-      zoomLabel: 'Zoom percentage',
-      resetZoom: 'Reset to 100%',
-      prevPage: 'Previous page',
-      nextPage: 'Next page',
-      pageLabel: 'Page number',
-      pageSuffix: (total: number) => `/ ${total}`,
-      scrollTopLeft: 'Scroll to top-left',
-      reload: 'Reload',
-      loadingText: 'Loading document preview...',
-      failedText: 'Failed to render document preview. Retry or download.',
-      retry: 'Retry',
-    })
 
 async function renderDocument(): Promise<void> {
   const seq = ++renderSeq
@@ -160,7 +130,7 @@ const enabled = computed(() => (props.kind === 'docx'
   <div class="h-full min-h-0 w-full flex flex-col border border-line rounded-lg overflow-hidden">
     <div
       role="toolbar"
-      :aria-label="L.toolbarLabel"
+      :aria-label="t('components.documentPreview.toolbarLabel')"
       class="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-line bg-container px-3 py-2"
     >
       <div v-if="kind === 'docx'" class="flex items-center gap-1">
@@ -183,7 +153,7 @@ const enabled = computed(() => (props.kind === 'docx'
           :show-button="false"
           :disabled="!enabled"
           size="small"
-          :input-props="{ 'aria-label': L.zoomLabel }"
+          :input-props="{ 'aria-label': t('components.documentPreview.zoomLabel') }"
           class="w-24"
           @update:value="setZoom"
         >
@@ -220,7 +190,7 @@ const enabled = computed(() => (props.kind === 'docx'
           quaternary
           size="small"
           :disabled="!enabled"
-          :title="L.resetZoom"
+          :title="t('components.documentPreview.resetZoom')"
           @click="setZoom(100)"
         >
           100%
@@ -231,8 +201,8 @@ const enabled = computed(() => (props.kind === 'docx'
         <NButton
           quaternary
           size="small"
-          :aria-label="L.prevPage"
-          :title="L.prevPage"
+          :aria-label="t('components.documentPreview.prevPage')"
+          :title="t('components.documentPreview.prevPage')"
           :disabled="!enabled || currentPage <= 1"
           @click="goToPage(currentPage - 1)"
         >
@@ -247,16 +217,16 @@ const enabled = computed(() => (props.kind === 'docx'
           :show-button="false"
           :disabled="!enabled"
           size="small"
-          :input-props="{ 'aria-label': L.pageLabel }"
+          :input-props="{ 'aria-label': t('components.documentPreview.pageLabel') }"
           class="w-16"
           @update:value="goToPage"
         />
-        <span class="whitespace-nowrap text-sm text-text-3">{{ L.pageSuffix(pageCount) }}</span>
+        <span class="whitespace-nowrap text-sm text-text-3">{{ t('components.documentPreview.pageSuffix', { total: pageCount }) }}</span>
         <NButton
           quaternary
           size="small"
-          :aria-label="L.nextPage"
-          :title="L.nextPage"
+          :aria-label="t('components.documentPreview.nextPage')"
+          :title="t('components.documentPreview.nextPage')"
           :disabled="!enabled || currentPage >= pageCount"
           @click="goToPage(currentPage + 1)"
         >
@@ -271,13 +241,13 @@ const enabled = computed(() => (props.kind === 'docx'
           <template #icon>
             <DynamicIcon name="i-tabler-arrow-up-left" :size="15" />
           </template>
-          {{ L.scrollTopLeft }}
+          {{ t('components.documentPreview.scrollTopLeft') }}
         </NButton>
         <NButton quaternary size="small" :disabled="loading" @click="renderDocument">
           <template #icon>
             <DynamicIcon name="i-tabler-refresh" :size="15" />
           </template>
-          {{ L.reload }}
+          {{ t('components.documentPreview.reload') }}
         </NButton>
       </div>
     </div>
@@ -289,16 +259,16 @@ const enabled = computed(() => (props.kind === 'docx'
         class="absolute inset-0 z-10 flex items-center justify-center gap-3 bg-container text-sm text-text-2"
       >
         <NSpin size="small" />
-        <span>{{ L.loadingText }}</span>
+        <span>{{ t('components.documentPreview.loadingText') }}</span>
       </div>
       <div
         v-if="failed"
         role="alert"
         class="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-container text-sm text-text-2"
       >
-        <span>{{ L.failedText }}</span>
+        <span>{{ t('components.documentPreview.failedText') }}</span>
         <NButton size="small" @click="renderDocument">
-          {{ L.retry }}
+          {{ t('components.documentPreview.retry') }}
         </NButton>
       </div>
       <div

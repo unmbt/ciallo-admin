@@ -38,6 +38,7 @@ declare global {
   const customRef: typeof import('vue').customRef
   const defineAsyncComponent: typeof import('vue').defineAsyncComponent
   const defineComponent: typeof import('vue').defineComponent
+  const detectPreviewMode: typeof import('../components/file-preview-modal/utils').detectPreviewMode
   const effectScope: typeof import('vue').effectScope
   const equalSearchValue: typeof import('../components/search-panel/index').equalSearchValue
   const getCurrentInstance: typeof import('vue').getCurrentInstance
@@ -73,6 +74,7 @@ declare global {
   const readonly: typeof import('vue').readonly
   const ref: typeof import('vue').ref
   const resolveComponent: typeof import('vue').resolveComponent
+  const resolveFilePreviewWidth: typeof import('../components/file-preview-modal/utils').resolveFilePreviewWidth
   const shallowReactive: typeof import('vue').shallowReactive
   const shallowReadonly: typeof import('vue').shallowReadonly
   const shallowRef: typeof import('vue').shallowRef
@@ -113,11 +115,14 @@ declare global {
   export type { ModalComponentLoader, ModalComponent, CommonModalConfig, CommonModalInstance, CommonModalContentInstance } from '../components/common-modal/types'
   import('../components/common-modal/types')
   // @ts-ignore
-  export type { TableSize, DataTableColumn, ColumnSetting, DataTablePageChange, DataTableSlotContext, DataTableProps, DataTableColumns, DataTableRowKey } from '../components/data-table/types'
+  export type { TableSize, DataTableColumn, ColumnSettingItem, DataTablePageChange, DataTableSlotContext, DataTableInstance, DataTableProps, DataTableColumns, DataTableRowKey } from '../components/data-table/types'
   import('../components/data-table/types')
   // @ts-ignore
   export type { DetailField, DrawerComponentLoader, DrawerComponent, DetailDrawerConfig, DetailDrawerInstance } from '../components/detail-drawer/types'
   import('../components/detail-drawer/types')
+  // @ts-ignore
+  export type { ExtendedPreviewMode, FilePreviewParams } from '../components/file-preview-modal/utils'
+  import('../components/file-preview-modal/utils')
   // @ts-ignore
   export type { IconStyle, IconCategory, IconPickerProps, IconPickerModalParams } from '../components/icon-picker/types'
   import('../components/icon-picker/types')
@@ -158,6 +163,7 @@ declare module 'vue' {
     readonly customRef: UnwrapRef<typeof import('vue')['customRef']>
     readonly defineAsyncComponent: UnwrapRef<typeof import('vue')['defineAsyncComponent']>
     readonly defineComponent: UnwrapRef<typeof import('vue')['defineComponent']>
+    readonly detectPreviewMode: UnwrapRef<typeof import('../components/file-preview-modal/utils')['detectPreviewMode']>
     readonly effectScope: UnwrapRef<typeof import('vue')['effectScope']>
     readonly equalSearchValue: UnwrapRef<typeof import('../components/search-panel/index')['equalSearchValue']>
     readonly getCurrentInstance: UnwrapRef<typeof import('vue')['getCurrentInstance']>
@@ -193,6 +199,7 @@ declare module 'vue' {
     readonly readonly: UnwrapRef<typeof import('vue')['readonly']>
     readonly ref: UnwrapRef<typeof import('vue')['ref']>
     readonly resolveComponent: UnwrapRef<typeof import('vue')['resolveComponent']>
+    readonly resolveFilePreviewWidth: UnwrapRef<typeof import('../components/file-preview-modal/utils')['resolveFilePreviewWidth']>
     readonly shallowReactive: UnwrapRef<typeof import('vue')['shallowReactive']>
     readonly shallowReadonly: UnwrapRef<typeof import('vue')['shallowReadonly']>
     readonly shallowRef: UnwrapRef<typeof import('vue')['shallowRef']>

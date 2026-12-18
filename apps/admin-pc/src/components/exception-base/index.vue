@@ -20,7 +20,7 @@ const props = withDefaults(
 export type ExceptionType = '403' | '404' | '500'
 
 const router = useRouter()
-const { t, locale } = useI18n()
+const { t } = useI18n()
 
 const iconName = computed(() => {
   if (props.type === '403')
@@ -37,9 +37,7 @@ const resolvedTitle = computed(() => {
     return t('layout.forbiddenTitle')
   if (props.type === '404')
     return t('layout.notFoundTitle')
-  return locale.value === 'zh-CN'
-    ? '500 服务异常'
-    : '500 Internal Server Error'
+  return t('components.exception.serverErrorTitle')
 })
 
 const resolvedSubtitle = computed(() => {
@@ -49,9 +47,7 @@ const resolvedSubtitle = computed(() => {
     return t('layout.forbiddenSubtitle')
   if (props.type === '404')
     return t('layout.notFoundSubtitle')
-  return locale.value === 'zh-CN'
-    ? '服务器暂时无法处理您的请求，请稍后重试。'
-    : 'The server encountered an unexpected error. Please try again later.'
+  return t('components.exception.serverErrorSubtitle')
 })
 </script>
 

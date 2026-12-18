@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useClipboard } from '@vueuse/core'
-import { loadTablerIconNames } from '@/utils/icon-loader'
+import { loadTablerIconNames } from '@/utils'
 import {
   CATEGORIES,
   CHINESE_KEYWORD_MAP,
@@ -35,47 +35,9 @@ const emit = defineEmits<{
   (e: 'close', val?: string): void
 }>()
 
-const { locale, t } = useI18n()
+const { t } = useI18n()
 const message = useMessage()
 const { copy, copied } = useClipboard()
-
-const isZh = computed(() => locale.value === 'zh-CN')
-
-const L = computed(() => isZh.value
-  ? {
-      searchPlaceholder: '搜索图标（支持英文关键词或中文：如 用户、报表、设置）',
-      styleAll: '全部形态',
-      styleOutline: '线性',
-      styleFilled: '实心',
-      count: (n: number) => `共 ${n} 项`,
-      noMatch: '无匹配',
-      emptyDesc: '未找到匹配的图标',
-      clearFilters: '清空筛选条件',
-      copyClass: '复制类名',
-      copiedText: '已复制',
-      copiedToast: (val: string) => `已复制图标类名: ${val}`,
-      dblClickHint: '双击图标卡片可直接选择确认',
-      notSelectedHint: '尚未选择图标，请在上方列表中挑选',
-      clearSelection: '清空选择',
-      confirmSelect: '确定选择',
-    }
-  : {
-      searchPlaceholder: 'Search icons by English or Chinese keyword (e.g. user, chart, settings)',
-      styleAll: 'All',
-      styleOutline: 'Outline',
-      styleFilled: 'Filled',
-      count: (n: number) => `${n} icons`,
-      noMatch: '0 matches',
-      emptyDesc: 'No matching icons found',
-      clearFilters: 'Clear filters',
-      copyClass: 'Copy',
-      copiedText: 'Copied',
-      copiedToast: (val: string) => `Copied icon name: ${val}`,
-      dblClickHint: 'Double-click an icon card to confirm immediately',
-      notSelectedHint: 'No icon selected yet — pick one from the grid above',
-      clearSelection: 'Clear',
-      confirmSelect: 'Confirm Selection',
-    })
 
 const effectiveIcon = computed(() => props.params?.currentIcon ?? props.modelValue ?? '')
 const effectiveFormat = computed(() => props.params?.format ?? props.format ?? 'class')
@@ -180,7 +142,7 @@ async function handleCopy(): Promise<void> {
     return
   const formatted = formatIconName(selectedIcon.value, effectiveFormat.value)
   await copy(formatted)
-  message.success(L.value.copiedToast(formatted))
+  message.success(t('components.iconPicker.copiedToast', { val: formatted }))
 }
 
 function handleClearSelection(): void {
@@ -208,7 +170,7 @@ function handleCancel(): void {
       <div class="min-w-260px flex-1">
         <NInput
           v-model:value="searchKeyword"
-          :placeholder="L.searchPlaceholder"
+          :placeholder="t('components.iconPicker.searchPlaceholder')"
           clearable
           size="medium"
         >
@@ -221,18 +183,18 @@ function handleCancel(): void {
       <div class="flex items-center gap-3">
         <NRadioGroup v-model:value="activeStyle" size="small">
           <NRadioButton value="all">
-            {{ L.styleAll }}
+            {{ t('components.iconPicker.styleAll') }}
           </NRadioButton>
           <NRadioButton value="outline">
-            {{ L.styleOutline }}
+            {{ t('components.iconPicker.styleOutline') }}
           </NRadioButton>
           <NRadioButton value="filled">
-            {{ L.styleFilled }}
+            {{ t('components.iconPicker.styleFilled') }}
           </NRadioButton>
         </NRadioGroup>
 
         <span class="border border-line rounded-md bg-fill px-2.5 py-1 text-sm text-text-3 font-mono">
-          {{ filteredIcons.length > 0 ? L.count(filteredIcons.length) : L.noMatch }}
+          {{ filteredIcons.length > 0 ? t('components.iconPicker.count', { n: filteredIcons.length }) : t('components.iconPicker.noMatch') }}
         </span>
       </div>
     </div>
@@ -251,7 +213,7 @@ function handleCancel(): void {
         @click="activeCategory = cat.key"
       >
         <DynamicIcon v-if="cat.icon" :icon="cat.icon" :size="15" />
-        <span>{{ isZh ? cat.labelZh : cat.labelEn }}</span>
+        <span>{{ t(`components.iconPicker.categories.${cat.key}`) }}</span>
       </button>
     </div>
 
@@ -297,14 +259,14 @@ function handleCancel(): void {
         v-else-if="!loading"
         class="min-h-340px flex flex-col items-center justify-center border border-line rounded-xl border-dashed bg-fill p-8"
       >
-        <NEmpty :description="L.emptyDesc">
+        <NEmpty :description="t('components.iconPicker.emptyDesc')">
           <template #extra>
             <NButton
               size="small"
               secondary
               @click="searchKeyword = ''; activeCategory = 'all'; activeStyle = 'all'"
             >
-              {{ L.clearFilters }}
+              {{ t('components.iconPicker.clearFilters') }}
             </NButton>
           </template>
         </NEmpty>
@@ -341,16 +303,16 @@ function handleCancel(): void {
                 <template #icon>
                   <DynamicIcon :name="copied ? 'i-tabler-check' : 'i-tabler-copy'" :size="14" />
                 </template>
-                {{ copied ? L.copiedText : L.copyClass }}
+                {{ copied ? t('components.iconPicker.copiedText') : t('components.iconPicker.copyClass') }}
               </NButton>
             </div>
-            <span class="text-xs text-text-3">{{ L.dblClickHint }}</span>
+            <span class="text-xs text-text-3">{{ t('components.iconPicker.dblClickHint') }}</span>
           </div>
         </template>
         <template v-else>
           <div class="flex items-center gap-2 text-sm text-text-3">
             <DynamicIcon name="i-tabler-info-circle" :size="16" />
-            <span>{{ L.notSelectedHint }}</span>
+            <span>{{ t('components.iconPicker.notSelectedHint') }}</span>
           </div>
         </template>
       </div>
@@ -362,7 +324,7 @@ function handleCancel(): void {
           quaternary
           @click="handleClearSelection"
         >
-          {{ L.clearSelection }}
+          {{ t('components.iconPicker.clearSelection') }}
         </NButton>
         <NButton size="medium" @click="handleCancel">
           {{ t('common.cancel') }}
@@ -373,7 +335,7 @@ function handleCancel(): void {
           :disabled="!selectedIcon"
           @click="handleConfirm"
         >
-          {{ L.confirmSelect }}
+          {{ t('components.iconPicker.confirmSelect') }}
         </NButton>
       </div>
     </div>

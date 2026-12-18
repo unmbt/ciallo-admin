@@ -58,40 +58,6 @@ const authStore = useAuthStore()
 const appStore = useAppStore()
 const { t, locale } = useI18n()
 
-const L = computed(() =>
-  locale.value === 'zh-CN'
-    ? {
-        serverTime: '服务器时间',
-        readyzChecking: '探针检查中',
-        kpiUsersDesc: 'RBAC 用户账号与角色绑定',
-        kpiJobsDesc: '近期任务中已启用 {count} 个',
-        kpiOpLogsDesc: '写操作全链路审计记录',
-        kpiPermsDesc: '权限版本 Revision: {rev}',
-        allPerms: '全部权限',
-        opTime: '操作时间',
-        opAction: '操作行为',
-        opCount: '操作次数',
-        jobCount: '任务数',
-        noChartData: '暂无统计数据',
-        noJobs: '暂无定时任务',
-      }
-    : {
-        serverTime: 'Server Time',
-        readyzChecking: 'Checking',
-        kpiUsersDesc: 'RBAC identities & role bindings',
-        kpiJobsDesc: '{count} active in loaded jobs',
-        kpiOpLogsDesc: 'Append-only mutating endpoint trail',
-        kpiPermsDesc: 'RBAC Revision: {rev}',
-        allPerms: 'ALL',
-        opTime: 'Time',
-        opAction: 'Action',
-        opCount: 'Requests',
-        jobCount: 'Jobs',
-        noChartData: 'No chart data available',
-        noJobs: 'No scheduled jobs',
-      },
-)
-
 const loading = ref(false)
 const systemInfo = ref<SystemInfoResp | null>(null)
 const readyOk = ref<boolean | null>(null)
@@ -252,7 +218,7 @@ const quickLinks = computed(() => {
 
 const opColumns = computed<DataTableColumns<OpLogSummary>>(() => [
   {
-    title: L.value.opTime,
+    title: t('components.home.opTime'),
     key: 'operateAt',
     width: 168,
     render: row => formatDateTime(row.operateAt),
@@ -269,7 +235,7 @@ const opColumns = computed<DataTableColumns<OpLogSummary>>(() => [
     width: 120,
   },
   {
-    title: L.value.opAction,
+    title: t('components.home.opAction'),
     key: 'title',
     ellipsis: { tooltip: true },
   },
@@ -285,17 +251,15 @@ const opColumns = computed<DataTableColumns<OpLogSummary>>(() => [
     width: 96,
     render: row =>
       h(
-        NTag,
+        'span',
         {
-          size: 'small',
-          bordered: false,
-          type: row.status === 'SUCCESS'
-            ? 'success'
-            : 'error',
+          class: row.status === 'SUCCESS'
+            ? 'font-medium text-success'
+            : 'font-medium text-error',
         },
-        () => (row.status === 'SUCCESS'
+        row.status === 'SUCCESS'
           ? t('common.success')
-          : t('common.failure')),
+          : t('common.failure'),
       ),
   },
 ])
@@ -456,7 +420,7 @@ function renderOpMethodChart(): void {
     },
     series: [
       {
-        name: L.value.opCount,
+        name: t('components.home.opCount'),
         type: 'bar',
         barMaxWidth: 32,
         data: labels.map(m => ({
@@ -495,7 +459,7 @@ function renderJobStatusChart(): void {
     },
     series: [
       {
-        name: L.value.jobCount,
+        name: t('components.home.jobCount'),
         type: 'pie',
         radius: ['48%', '74%'],
         center: ['50%', '44%'],
@@ -589,7 +553,7 @@ onBeforeUnmount(() => {
             <span v-if="systemInfo">
               {{ systemInfo.appName }} · {{ t("dashboard.runtimeInfo") }}:
               <strong>{{ systemInfo.runtimeTarget }}</strong> · {{ t("dashboard.dbDialect") }}:
-              <strong>{{ systemInfo.dbDialect }}</strong> · {{ L.serverTime }}:
+              <strong>{{ systemInfo.dbDialect }}</strong> · {{ t("components.home.serverTime") }}:
               {{ formatDateTime(systemInfo.serverTimeMs) }}
             </span>
             <span v-else>{{ t("dashboard.welcomeSubtitle") }}</span>
@@ -597,9 +561,9 @@ onBeforeUnmount(() => {
         </div>
 
         <NSpace align="center">
-          <NTag
-            :type="readyOk === true ? 'success' : readyOk === false ? 'error' : 'default'"
-            :bordered="false"
+          <span
+            class="font-medium"
+            :class="readyOk === true ? 'text-success' : readyOk === false ? 'text-error' : 'text-text-3'"
           >
             {{ t("dashboard.healthStatus") }}:
             {{
@@ -607,22 +571,21 @@ onBeforeUnmount(() => {
                 ? t("dashboard.healthUp")
                 : readyOk === false
                   ? t("dashboard.healthDown")
-                  : L.readyzChecking
+                  : t("components.home.readyzChecking")
             }}
-          </NTag>
-          <NTag
+          </span>
+          <span
             v-for="chk in readyChecks"
             :key="chk.name"
-            size="small"
-            :bordered="false"
-            :type="
+            class="text-sm font-medium"
+            :class="
               chk.status.toUpperCase() === 'UP' || chk.status.toUpperCase() === 'OK'
-                ? 'success'
-                : 'warning'
+                ? 'text-success'
+                : 'text-warning'
             "
           >
             {{ chk.name }}: {{ chk.status }}
-          </NTag>
+          </span>
           <NButton size="small" :loading="loading" @click="loadDashboard">
             <template #icon>
               <DynamicIcon name="i-tabler-refresh" :size="15" />
@@ -640,7 +603,7 @@ onBeforeUnmount(() => {
           <NCard :bordered="false" class="shadow-sm">
             <NStatistic :label="t('dashboard.kpiUsers')" :value="userTotal ?? '-'" />
             <div class="text-sm text-[var(--ca-text-muted)] mt-2">
-              {{ L.kpiUsersDesc }}
+              {{ t("components.home.kpiUsersDesc") }}
             </div>
           </NCard>
         </NGi>
@@ -656,7 +619,7 @@ onBeforeUnmount(() => {
           <NCard :bordered="false" class="shadow-sm">
             <NStatistic :label="t('dashboard.kpiOpLogs')" :value="opLogTotal ?? '-'" />
             <div class="text-sm text-[var(--ca-text-muted)] mt-2">
-              {{ L.kpiOpLogsDesc }}
+              {{ t("components.home.kpiOpLogsDesc") }}
             </div>
           </NCard>
         </NGi>
@@ -664,10 +627,10 @@ onBeforeUnmount(() => {
           <NCard :bordered="false" class="shadow-sm">
             <NStatistic
               :label="t('dashboard.kpiPermissions')"
-              :value="authStore.isSuperAdmin ? L.allPerms : authStore.permissions.length"
+              :value="authStore.isSuperAdmin ? t('components.home.allPerms') : authStore.permissions.length"
             />
             <div class="text-sm text-[var(--ca-text-muted)] mt-2">
-              {{ L.kpiPermsDesc.replace("{rev}", String(authStore.revision)) }}
+              {{ t("components.home.kpiPermsDesc", { rev: authStore.revision }) }}
             </div>
           </NCard>
         </NGi>
@@ -685,7 +648,7 @@ onBeforeUnmount(() => {
           />
           <NEmpty
             v-if="!loading && recentOps.length === 0"
-            :description="L.noChartData"
+            :description="t('components.home.noChartData')"
             class="py-10"
           />
         </NCard>
@@ -700,7 +663,7 @@ onBeforeUnmount(() => {
           />
           <NEmpty
             v-if="!loading && recentOps.length === 0"
-            :description="L.noChartData"
+            :description="t('components.home.noChartData')"
             class="py-10"
           />
         </NCard>
@@ -715,7 +678,7 @@ onBeforeUnmount(() => {
           />
           <NEmpty
             v-if="!loading && recentJobs.length === 0"
-            :description="L.noChartData"
+            :description="t('components.home.noChartData')"
             class="py-10"
           />
         </NCard>
@@ -737,13 +700,12 @@ onBeforeUnmount(() => {
               {{ t("dashboard.viewAll") }}
             </NButton>
           </template>
-          <NDataTable
+          <DataTable
             :columns="opColumns"
             :data="recentOps.slice(0, 8)"
             :loading="loading"
             :bordered="false"
-            size="small"
-            :pagination="false"
+            :show-pagination="false"
           />
         </NCard>
       </NGi>
@@ -787,13 +749,12 @@ onBeforeUnmount(() => {
                 class="flex items-center justify-between text-sm gap-2"
               >
                 <span class="truncate">{{ job.jobName }}</span>
-                <NTag
-                  size="small"
-                  :bordered="false"
-                  :type="job.status === 1 ? 'success' : 'warning'"
+                <span
+                  class="text-sm font-medium"
+                  :class="job.status === 1 ? 'text-success' : 'text-warning'"
                 >
                   {{ job.cronExpr }}
-                </NTag>
+                </span>
               </div>
             </div>
           </div>

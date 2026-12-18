@@ -5,7 +5,7 @@ import {
   isCollectionLoaded,
   loadIconCollection,
   normalizeIconifyName,
-} from '@/utils/icon-loader'
+} from '@/utils'
 
 defineOptions({
   name: 'DynamicIcon',
