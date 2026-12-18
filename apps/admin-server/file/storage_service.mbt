@@ -265,7 +265,7 @@ fn StorageService::build_store_from_row(
 ///|
 fn row_to_storage_resp(
   row : @orm_schema.SqlRow,
-) -> @common.StorageInstanceResp raise @codec.DataError {
+) -> StorageInstanceResp raise @codec.DataError {
   let is_def : Int32 = row.decode_by_name("is_default")
   let ct : String? = row.decode_by_name("secrets_ciphertext")
   let has_secrets = match ct {
@@ -424,12 +424,12 @@ pub async fn StorageService::resolve_upload_target(
 ///|
 pub async fn StorageService::list_instances(
   self : StorageService,
-) -> Array[@common.StorageInstanceResp] raise Error {
+) -> Array[StorageInstanceResp] raise Error {
   let rows : Array[@orm_schema.SqlRow] = @orm_query.raw_query(
     self.db,
     "SELECT id, storage_id, storage_name, provider, is_default, status, config_json, secrets_ciphertext, remark, updated_at FROM sys_storage_instance WHERE deleted = 0 ORDER BY is_default DESC, id ASC",
   )
-  let out : Array[@common.StorageInstanceResp] = []
+  let out : Array[StorageInstanceResp] = []
   for row in rows {
     out.push(row_to_storage_resp(row))
   }
@@ -439,9 +439,9 @@ pub async fn StorageService::list_instances(
 ///|
 pub async fn StorageService::upsert_instance(
   self : StorageService,
-  req : @common.UpsertStorageReq,
+  req : UpsertStorageReq,
   actor : String,
-) -> @common.StorageInstanceResp raise Error {
+) -> StorageInstanceResp raise Error {
   let storage_id = validate_storage_id(req.storage_id)
   let storage_name = req.storage_name.trim().to_owned()
   if storage_name.is_empty() || storage_name.length() > 128 {

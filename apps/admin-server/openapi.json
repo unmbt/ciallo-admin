@@ -4583,13 +4583,8 @@
           }
         ],
         "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
+          "204": {
+            "description": "No Content"
           }
         },
         "x-ciallo-eden": {
@@ -4622,13 +4617,8 @@
           }
         ],
         "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
+          "204": {
+            "description": "No Content"
           }
         },
         "x-ciallo-eden": {
@@ -4922,13 +4912,8 @@
           }
         ],
         "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
+          "204": {
+            "description": "No Content"
           }
         },
         "x-ciallo-eden": {
@@ -5205,12 +5190,7 @@
         ],
         "responses": {
           "204": {
-            "description": "No Content",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
+            "description": "No Content"
           }
         },
         "x-ciallo-eden": {
@@ -5581,12 +5561,7 @@
         ],
         "responses": {
           "204": {
-            "description": "No Content",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
+            "description": "No Content"
           }
         },
         "x-ciallo-eden": {
@@ -5900,12 +5875,7 @@
         ],
         "responses": {
           "204": {
-            "description": "No Content",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
+            "description": "No Content"
           }
         },
         "x-ciallo-eden": {
@@ -6362,12 +6332,7 @@
         ],
         "responses": {
           "204": {
-            "description": "No Content",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
+            "description": "No Content"
           }
         },
         "x-ciallo-eden": {

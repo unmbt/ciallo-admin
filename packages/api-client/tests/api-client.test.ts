@@ -324,7 +324,22 @@ describe('createAdminRawClient', () => {
     assert.equal(proxyRes.upstreamStatus, 200)
   })
 
-  it('sendActionBeacon returns false on network failure without throwing', async () => {
+  it('sendActionBeacon returns false on network failure without throwing and passes keepalive', async () => {
+    let sawKeepalive = false
+    let sawAuth = ''
+    const rawOk = createAdminRawClient({
+      baseUrl: 'https://admin.example.test',
+      getAuthToken: () => 'tok-beacon',
+      fetch: async (_input, init) => {
+        sawKeepalive = init?.keepalive === true
+        sawAuth = new Headers(init?.headers).get('authorization') ?? ''
+        return new Response(null, { status: 204 })
+      },
+    })
+    assert.equal(await rawOk.sendActionBeacon('/api/v1/system/logs/actions/events', { events: [] }), true)
+    assert.equal(sawKeepalive, true)
+    assert.equal(sawAuth, 'Bearer tok-beacon')
+
     const raw = createAdminRawClient({
       baseUrl: 'https://admin.example.test',
       fetch: async () => {
@@ -333,5 +348,43 @@ describe('createAdminRawClient', () => {
     })
     const ok = await raw.sendActionBeacon('/api/v1/system/logs/actions/events', { events: [] })
     assert.equal(ok, false)
+  })
+
+  it('invokeProxyRaw returns non-2xx responses without throwing and runs hooks/timeoutMs', async () => {
+    let reqHookCalled = false
+    let respHookCalled = false
+    let errHookCalled = false
+    const raw = createAdminRawClient({
+      baseUrl: 'https://admin.example.test',
+      onRequest: () => {
+        reqHookCalled = true
+      },
+      onResponse: () => {
+        respHookCalled = true
+      },
+      onError: () => {
+        errHookCalled = true
+      },
+      fetch: async () =>
+        problemResponse({
+          type: 'about:blank',
+          title: 'Conflict',
+          status: 409,
+          detail: 'Version mismatch',
+          code: 'VERSION_CONFLICT',
+        }, { 'x-trace-id': 'tr-409' }),
+    })
+
+    const res = await raw.invokeProxyRaw('/api/v1/system/jobs/1', {
+      method: 'DELETE',
+      query: { version: 3 },
+      timeoutMs: 5000,
+    })
+    assert.equal(res.ok, false)
+    assert.equal(res.status, 409)
+    assert.equal(res.traceId, 'tr-409')
+    assert.equal(reqHookCalled, true)
+    assert.equal(respHookCalled, true)
+    assert.equal(errHookCalled, true)
   })
 })

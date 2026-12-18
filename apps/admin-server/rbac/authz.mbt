@@ -30,7 +30,7 @@ fn mount_authz_routes(
           "SELECT DISTINCT rm.menu_id FROM sys_role_menu rm INNER JOIN sys_role r ON r.id = rm.role_id INNER JOIN sys_user_role ur ON ur.role_id = r.id WHERE ur.user_id = :uid AND r.deleted = 0 AND r.status = 1",
           params=[("uid", @orm_schema.SqlValue::Int64(uid))],
         )
-        let by_id : Map[Int64, @common.MenuItem] = Map([])
+        let by_id : Map[Int64, MenuItem] = Map([])
         for m in all_menus {
           by_id[m.id] = m
         }
@@ -52,7 +52,6 @@ fn mount_authz_routes(
       options=@ciallo.RouteOptions::RouteOptions(
         operation_id="system_authz_menus",
         summary="Get grantable menu & permission tree for current operator",
-        tags=["system-authz"],
         bearer_auth=true,
         before_handle=[@security.require_permission("system:role:assignMenus")],
       ),
@@ -67,7 +66,6 @@ fn mount_authz_routes(
       options=@ciallo.RouteOptions::RouteOptions(
         operation_id="system_authz_roles",
         summary="Get assignable roles (including disabled roles for edit echo)",
-        tags=["system-authz"],
         bearer_auth=true,
         before_handle=[@security.require_permission("system:user:assignRole")],
       ),
@@ -79,9 +77,9 @@ fn mount_authz_routes(
     api.get_typed(
       "/system/authorization/users",
       ctx => {
-        let q : @common.AuthzUserPageQuery = ctx.query_as()
+        let q : AuthzUserPageQuery = ctx.query_as()
         let pg = @common.normalize_page(q.page_num, q.page_size)
-        let kw_pat = @common.like_contains(q.keyword)
+        let kw_pat = @orm_ast.like_contains(q.keyword)
         match q.role_id {
           Some(rid) => {
             let count_sql = match kw_pat {
@@ -194,10 +192,9 @@ fn mount_authz_routes(
       options=@ciallo.RouteOptions::RouteOptions(
         operation_id="system_authz_users",
         summary="List manageable users or current members of a role",
-        tags=["system-authz"],
         bearer_auth=true,
         before_handle=[@security.require_permission("system:role:assignUsers")],
-      ).with_query((None : @common.AuthzUserPageQuery?)),
+      ).with_query((None : AuthzUserPageQuery?)),
     ),
   )
 }

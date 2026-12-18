@@ -60,3 +60,16 @@ pub(all) struct MoveParentReq {
 pub(all) struct IdResp {
   id : Int64
 }
+
+///|
+#ciallo.schema
+#ciallo.serde(rename_all="camelCase")
+#derive(Debug, Eq)
+pub(all) struct LookupPageQuery {
+  /// #ciallo.int(min=1)
+  page_num : Int32?
+  /// #ciallo.int(min=1, max=100)
+  page_size : Int32?
+  keyword : String?
+  parent_id : Int64?
+}

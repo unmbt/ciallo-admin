@@ -1,58 +1,19 @@
 import {
-
-  CialloHttpError,
-
-  createCialloClient,
   createClient,
-  createSsrFetch,
-
+  extractProblemDetails,
+  extractProblemMessage,
   isCialloHttpError,
-  isProblemDetails,
-
-  parseNdjsonStream,
-  parseProblemDetails,
-  parseSseStream,
-
-  readBrowserCookie,
+  parseContentDispositionFilename,
   readJsonOrThrow,
-  readProblemDetails,
-
-  toApiError,
 } from './generated/admin.client'
-import type { ApiResult, CialloClient, CialloOperations, ClientOptions, ErrorContext, ErrorHook, OpBody, OpParams, OpQuery, OpResponse, ProblemDetails, RequestContext, RequestHook, RequestOptions, ResponseHook, RetryHook, SsrFetchOptions } from './generated/admin.client'
-
-export {
-  type ApiResult,
-  type CialloClient,
-  CialloHttpError,
-  type CialloOperations,
-  type ClientOptions,
-  createCialloClient,
-  createClient,
-  createSsrFetch,
-  type ErrorContext,
-  type ErrorHook,
-  isCialloHttpError,
-  isProblemDetails,
-  type OpBody,
-  type OpParams,
-  type OpQuery,
-  type OpResponse,
-  parseNdjsonStream,
-  parseProblemDetails,
-  parseSseStream,
-  type ProblemDetails,
-  readBrowserCookie,
-  readJsonOrThrow,
-  readProblemDetails,
-  type RequestContext,
-  type RequestHook,
-  type RequestOptions,
-  type ResponseHook,
-  type RetryHook,
-  type SsrFetchOptions,
-  toApiError,
-}
+import type {
+  CialloClient,
+  ErrorContext,
+  ErrorHook,
+  RequestHook,
+  ResponseHook,
+  RetryHook,
+} from './generated/admin.client'
 
 export * from './generated/admin.client'
 
@@ -94,69 +55,6 @@ export function broadcastAdminUnauthorized(ctx: ErrorContext): void {
   }
 }
 
-function extractProblemDetailsInternal(
-  input: unknown,
-  depth: number,
-): ProblemDetails | null {
-  if (depth > 4 || input === null || input === undefined) {
-    return null
-  }
-  if (isProblemDetails(input)) {
-    return input
-  }
-  if (isCialloHttpError(input)) {
-    return input.problem
-  }
-  if (typeof input === 'object') {
-    const record = input as Record<string, unknown>
-    if ('problem' in record && isProblemDetails(record.problem)) {
-      return record.problem
-    }
-    if ('error' in record && record.error !== input) {
-      const nested = extractProblemDetailsInternal(record.error, depth + 1)
-      if (nested)
-        return nested
-    }
-    if ('cause' in record && record.cause !== input) {
-      return extractProblemDetailsInternal(record.cause, depth + 1)
-    }
-  }
-  return null
-}
-
-/**
- * Extracts RFC 9457 ProblemDetails from a CialloHttpError, ErrorContext,
- * ApiResult failure object, raw ProblemDetails, or wrapped Error cause.
- */
-export function extractProblemDetails(input: unknown): ProblemDetails | null {
-  return extractProblemDetailsInternal(input, 0)
-}
-
-/**
- * Extracts a human-readable error message from a ProblemDetails-bearing error or value.
- */
-export function extractProblemMessage(
-  input: unknown,
-  fallback = 'Request failed',
-): string {
-  const problem = extractProblemDetails(input)
-  if (problem) {
-    const detail = problem.detail.trim()
-    if (detail.length > 0)
-      return detail
-    const title = problem.title.trim()
-    if (title.length > 0)
-      return title
-  }
-  if (input instanceof Error && input.message.trim().length > 0) {
-    return input.message
-  }
-  if (typeof input === 'string' && input.trim().length > 0) {
-    return input
-  }
-  return fallback
-}
-
 /**
  * Checks whether an error, ErrorContext, or ProblemDetails represents
  * a 403 SAFE_AUTH_REQUIRED challenge.
@@ -168,14 +66,12 @@ export function isSafeAuthRequired(input: unknown): boolean {
   }
   if (typeof input === 'object' && input !== null) {
     const record = input as Record<string, unknown>
-    if (
+    return (
       record.status === 403
       && typeof record.problem === 'object'
       && record.problem !== null
       && (record.problem as Record<string, unknown>).code === SAFE_AUTH_REQUIRED_CODE
-    ) {
-      return true
-    }
+    )
   }
   return false
 }
@@ -191,10 +87,7 @@ export function isUnauthorizedError(input: unknown): boolean {
   if (problem) {
     return problem.status === 401 || problem.code === UNAUTHORIZED_CODE
   }
-  if (typeof input === 'object' && input !== null) {
-    return (input as Record<string, unknown>).status === 401
-  }
-  return false
+  return typeof input === 'object' && input !== null && (input as Record<string, unknown>).status === 401
 }
 
 export interface AdminApiClientOptions {
@@ -222,12 +115,6 @@ export interface AdminApiClientOptions {
   fetch?: typeof globalThis.fetch
 }
 
-function resolveAuthTokenProvider(
-  opts: Pick<AdminApiClientOptions, 'getAuthToken' | 'getToken'>,
-): AuthTokenProvider | undefined {
-  return opts.getAuthToken ?? opts.getToken
-}
-
 function defaultFilterQueryValue(_key: string, value: unknown): boolean {
   return value !== '' && value !== null && value !== undefined
 }
@@ -242,15 +129,13 @@ function defaultFilterQueryValue(_key: string, value: unknown): boolean {
 export function createAdminApiClient(
   opts: AdminApiClientOptions = {},
 ): CialloClient {
-  const tokenProvider = resolveAuthTokenProvider(opts)
-
   return createClient({
     baseUrl: opts.baseUrl ?? '',
     headers: opts.headers,
     credentials: opts.credentials,
     timeoutMs: opts.timeoutMs,
     fetch: opts.fetch,
-    getAuthToken: tokenProvider,
+    getAuthToken: opts.getAuthToken ?? opts.getToken,
     authHeaderName: opts.authHeaderName,
     authScheme: opts.authScheme,
     filterQueryValue: opts.filterQueryValue ?? defaultFilterQueryValue,
@@ -270,10 +155,9 @@ export function createAdminApiClient(
           return false
         }
       }
-      if (opts.shouldRetry) {
-        return opts.shouldRetry(ctx)
-      }
-      return false
+      return opts.shouldRetry
+        ? opts.shouldRetry(ctx)
+        : false
     },
     onError: async (ctx) => {
       if (ctx.status === 401 && ctx.request.meta?.skipUnauthorized !== true) {
@@ -307,6 +191,7 @@ export interface RawRequestOptions {
   query?: Record<string, unknown>
   headers?: Record<string, string>
   signal?: AbortSignal
+  timeoutMs?: number
   meta?: Record<string, unknown>
   credentials?: RequestCredentials
 }
@@ -347,101 +232,6 @@ export interface ProxyRawResponse {
   response: Response
 }
 
-/**
- * Extracts a filename from a `Content-Disposition` header (supports RFC 5987 `filename*` and `filename`).
- */
-export function parseContentDispositionFilename(
-  headerValue: string | null | undefined,
-): string | null {
-  if (!headerValue)
-    return null
-  const utf8Match = /filename\*\s*=\s*UTF-8''([^;]+)/i.exec(headerValue)
-  if (utf8Match?.[1]) {
-    try {
-      return decodeURIComponent(utf8Match[1].trim().replace(/^"|"$/g, ''))
-    }
-    catch {
-      return utf8Match[1].trim().replace(/^"|"$/g, '')
-    }
-  }
-  const plainMatch = /filename\s*=\s*"([^"]+)"|filename\s*=\s*([^;]+)/i.exec(headerValue)
-  const raw = plainMatch?.[1] ?? plainMatch?.[2]
-  return raw
-    ? raw.trim()
-    : null
-}
-
-function buildUrlWithQuery(
-  baseUrl: string,
-  path: string,
-  query?: Record<string, unknown>,
-  filterQueryValue: (key: string, value: unknown) => boolean = defaultFilterQueryValue,
-): string {
-  let baseEnd = baseUrl.length
-  while (baseEnd > 0 && baseUrl[baseEnd - 1] === '/') {
-    baseEnd -= 1
-  }
-  const normalizedBase = baseUrl.slice(0, baseEnd)
-  const pathPart = path.startsWith('/')
-    ? path
-    : `/${path}`
-  const normalizedPath = /^https?:\/\//i.test(path)
-    ? path
-    : `${normalizedBase}${pathPart}`
-  if (!query)
-    return normalizedPath
-  const usp = new URLSearchParams()
-  for (const [key, value] of Object.entries(query)) {
-    if (value === undefined || value === null)
-      continue
-    if (Array.isArray(value)) {
-      for (const item of value) {
-        if (item === undefined || item === null)
-          continue
-        if (!filterQueryValue(key, item))
-          continue
-        usp.append(key, String(item))
-      }
-    }
-    else {
-      if (!filterQueryValue(key, value))
-        continue
-      usp.set(key, String(value))
-    }
-  }
-  const qs = usp.toString()
-  if (!qs)
-    return normalizedPath
-  return normalizedPath.includes('?')
-    ? `${normalizedPath}&${qs}`
-    : `${normalizedPath}?${qs}`
-}
-
-async function resolveAuthHeader(
-  opts: AdminApiClientOptions,
-  headers: Record<string, string>,
-): Promise<void> {
-  const tokenProvider = resolveAuthTokenProvider(opts)
-  if (!tokenProvider)
-    return
-  const headerName = opts.authHeaderName ?? 'Authorization'
-  const target = headerName.toLowerCase()
-  if (Object.keys(headers).some(k => k.toLowerCase() === target)) {
-    return
-  }
-  const token = await tokenProvider()
-  if (!token || token.length === 0)
-    return
-  const scheme
-    = opts.authScheme ?? (target === 'authorization'
-      ? 'Bearer'
-      : '')
-  headers[headerName]
-    = scheme.length > 0 && !token.startsWith(`${scheme} `)
-      ? `${scheme} ${token}`
-      : token
-}
-
 export interface AdminRawClient {
   uploadFile: <T = unknown>(
     path: string,
@@ -463,167 +253,64 @@ export interface AdminRawClient {
   sendActionBeacon: (path: string, payload: unknown) => Promise<boolean>
 }
 
+const PROXY_RESPONSE_CAPTURE = Symbol('cialloProxyResponseCapture')
+const KEEPALIVE_HEADER = 'x-ciallo-internal-keepalive'
+
+function hasHeader(headers: Record<string, string>, name: string): boolean {
+  const lower = name.toLowerCase()
+  return Object.keys(headers).some(k => k.toLowerCase() === lower)
+}
+
+function toProxyRawResponse(resp: Response): ProxyRawResponse {
+  const upstreamRaw = resp.headers.get('x-proxy-upstream-status')
+  const upstreamStatus
+    = upstreamRaw !== null && /^\d+$/.test(upstreamRaw.trim())
+      ? Number(upstreamRaw.trim())
+      : null
+  return {
+    ok: resp.ok,
+    status: resp.status,
+    headers: resp.headers,
+    contentType: resp.headers.get('content-type') || 'application/octet-stream',
+    traceId: resp.headers.get('x-trace-id'),
+    proxyCache: resp.headers.get('x-proxy-cache'),
+    upstreamStatus,
+    response: resp,
+  }
+}
+
 /**
- * Creates binary/multipart/raw-proxy helpers sharing the same auth, 401 broadcast,
- * 403 `SAFE_AUTH_REQUIRED` replay, and RFC 9457 `ProblemDetails` conventions as `createAdminApiClient`.
+ * Creates binary/multipart/raw-proxy helpers backed by Eden `client.raw`, inheriting
+ * auth injection, query filtering, `timeoutMs`, `SAFE_AUTH_REQUIRED` replay, 401 broadcast,
+ * and `onRequest` / `onResponse` / `onError` hooks.
  */
 export function createAdminRawClient(
   opts: AdminApiClientOptions = {},
 ): AdminRawClient {
-  const fetchImpl = opts.fetch ?? globalThis.fetch
-  const baseUrl = opts.baseUrl ?? ''
-  const maxRetries = Math.max(0, opts.maxRetries ?? 1)
-  const filterQuery = opts.filterQueryValue ?? defaultFilterQueryValue
-
-  async function executeRaw(
-    method: string,
-    path: string,
-    body: BodyInit | undefined,
-    reqOpts?: RawRequestOptions,
-  ): Promise<Response> {
-    const url = buildUrlWithQuery(baseUrl, path, reqOpts?.query, filterQuery)
-    const isNonReplayableStream
-      = typeof ReadableStream !== 'undefined' && body instanceof ReadableStream
-
-    for (let attempt = 0; ; attempt++) {
-      const headers: Record<string, string> = {
-        ...(opts.headers ?? {}),
-        ...(reqOpts?.headers ?? {}),
-      }
-      await resolveAuthHeader(opts, headers)
-
-      const reqCtx: RequestContext = {
-        method,
-        path,
-        url,
-        headers,
-        signal: reqOpts?.signal,
-        meta: reqOpts?.meta
-          ? { ...reqOpts.meta }
-          : undefined,
-      }
-      if (opts.onRequest) {
-        await opts.onRequest(reqCtx)
-      }
-
-      const retryAllowed
-        = attempt < maxRetries
-          && reqCtx.meta?.disableRetry !== true
-          && !isNonReplayableStream
-          && !reqOpts?.signal?.aborted
-
-      const init: RequestInit = {
-        method: reqCtx.method,
-        headers: reqCtx.headers,
-      }
-      if (body !== undefined)
-        init.body = body
-      if (reqCtx.signal !== undefined)
-        init.signal = reqCtx.signal
-      const credentials = reqOpts?.credentials ?? opts.credentials
-      if (credentials !== undefined)
-        init.credentials = credentials
-
-      let resp: Response
-      try {
-        resp = await fetchImpl(reqCtx.url, init)
-      }
-      catch (err) {
-        const errCtx: ErrorContext = {
-          request: reqCtx,
-          status: 0,
-          problem: null,
-          error: err,
-          attempt,
+  const baseFetch = opts.fetch ?? globalThis.fetch
+  const client = createAdminApiClient({
+    ...opts,
+    fetch: (input, init) => {
+      if (init?.headers) {
+        const hdrs = new Headers(init.headers)
+        if (hdrs.has(KEEPALIVE_HEADER)) {
+          hdrs.delete(KEEPALIVE_HEADER)
+          return baseFetch(input, { ...init, headers: hdrs, keepalive: true })
         }
-        if (
-          retryAllowed
-          && opts.shouldRetry
-          && (await opts.shouldRetry(errCtx))
-        ) {
-          continue
-        }
-        await dispatchRawError(errCtx)
-        throw err
       }
-
+      return baseFetch(input, init)
+    },
+    onResponse: async (resp, reqCtx) => {
+      const meta = reqCtx.meta as Record<PropertyKey, unknown> | undefined
+      const capture = meta?.[PROXY_RESPONSE_CAPTURE]
+      if (typeof capture === 'function') {
+        (capture as (r: Response) => void)(resp)
+      }
       if (opts.onResponse) {
         await opts.onResponse(resp, reqCtx)
       }
-
-      if (!resp.ok) {
-        const problem = await readProblemDetails(
-          typeof resp.clone === 'function'
-            ? resp.clone()
-            : resp,
-        )
-        const httpErr = new CialloHttpError(
-          resp.status,
-          problem,
-          `HTTP ${resp.status}`,
-        )
-        const errCtx: ErrorContext = {
-          request: reqCtx,
-          status: resp.status,
-          problem,
-          response: resp,
-          error: httpErr,
-          attempt,
-        }
-        if (retryAllowed) {
-          let shouldReplay = false
-          if (
-            errCtx.status === 403
-            && errCtx.problem?.code === SAFE_AUTH_REQUIRED_CODE
-            && opts.onSafeAuthRequired
-          ) {
-            try {
-              shouldReplay = Boolean(await opts.onSafeAuthRequired(errCtx))
-            }
-            catch {
-              shouldReplay = false
-            }
-          }
-          else if (opts.shouldRetry) {
-            shouldReplay = Boolean(await opts.shouldRetry(errCtx))
-          }
-          if (shouldReplay) {
-            continue
-          }
-        }
-        await dispatchRawError(errCtx)
-        throw httpErr
-      }
-
-      return resp
-    }
-  }
-
-  async function dispatchRawError(ctx: ErrorContext): Promise<void> {
-    if (ctx.status === 401 && ctx.request.meta?.skipUnauthorized !== true) {
-      if (opts.onUnauthorized) {
-        await opts.onUnauthorized(ctx)
-      }
-      if (opts.broadcastUnauthorized !== false) {
-        broadcastAdminUnauthorized(ctx)
-      }
-    }
-    if (opts.onError) {
-      await opts.onError(ctx)
-    }
-    if (ctx.request.meta?.silent === true) {
-      return
-    }
-    if (opts.onErrorMessage) {
-      const message = extractProblemMessage(
-        ctx.problem ?? ctx.error,
-        ctx.status > 0
-          ? `HTTP ${ctx.status}`
-          : 'Request failed',
-      )
-      opts.onErrorMessage(message, ctx)
-    }
-  }
+    },
+  })
 
   return {
     async uploadFile<T = unknown>(
@@ -631,17 +318,9 @@ export function createAdminRawClient(
       formData: FormData,
       requestOptions?: RawRequestOptions,
     ): Promise<T> {
-      const headers = {
-        ...(requestOptions?.headers ?? {}),
-      }
-      for (const key of Object.keys(headers)) {
-        if (key.toLowerCase() === 'content-type') {
-          delete headers[key]
-        }
-      }
-      const resp = await executeRaw('POST', path, formData, {
+      const resp = await client.raw('POST', path, {
         ...requestOptions,
-        headers,
+        body: formData,
       })
       return readJsonOrThrow<T>(resp)
     },
@@ -650,19 +329,12 @@ export function createAdminRawClient(
       path: string,
       requestOptions?: RawRequestOptions,
     ): Promise<BlobFetchResult> {
-      const resp = await executeRaw('GET', path, undefined, requestOptions)
+      const resp = await client.raw('GET', path, requestOptions)
       const blob = await resp.blob()
-      const contentType
-        = resp.headers.get('content-type')
-          || blob.type
-          || 'application/octet-stream'
-      const filename = parseContentDispositionFilename(
-        resp.headers.get('content-disposition'),
-      )
       return {
         blob,
-        contentType,
-        filename,
+        contentType: resp.headers.get('content-type') || blob.type || 'application/octet-stream',
+        filename: parseContentDispositionFilename(resp.headers.get('content-disposition')),
         status: resp.status,
         etag: resp.headers.get('etag'),
         response: resp,
@@ -694,89 +366,57 @@ export function createAdminRawClient(
       path: string,
       init: ProxyRawRequestInit = {},
     ): Promise<ProxyRawResponse> {
-      const method = (init.method ?? 'GET').toUpperCase()
       const headers: Record<string, string> = {
-        ...(opts.headers ?? {}),
         ...(init.headers ?? {}),
       }
       if (init.responseMode) {
         headers['X-Proxy-Response-Mode'] = init.responseMode
       }
-      await resolveAuthHeader(opts, headers)
+      const body = init.body === null
+        ? undefined
+        : init.body
+      const contentType
+        = typeof body === 'string' && !hasHeader(headers, 'content-type')
+          ? 'text/plain;charset=UTF-8'
+          : undefined
 
-      let payload: BodyInit | undefined
-      if (init.body !== undefined && init.body !== null) {
-        if (
-          typeof init.body === 'string'
-          || init.body instanceof URLSearchParams
-          || (typeof FormData !== 'undefined' && init.body instanceof FormData)
-          || (typeof Blob !== 'undefined' && init.body instanceof Blob)
-          || init.body instanceof ArrayBuffer
-          || ArrayBuffer.isView(init.body)
-          || (typeof ReadableStream !== 'undefined'
-            && init.body instanceof ReadableStream)
-        ) {
-          payload = init.body as BodyInit
-        }
-        else {
-          if (
-            !Object.keys(headers).some(
-              k => k.toLowerCase() === 'content-type',
-            )
-          ) {
-            headers['Content-Type'] = 'application/json'
-          }
-          payload = JSON.stringify(init.body)
-        }
+      let captured: Response | undefined
+      const meta: Record<PropertyKey, unknown> = {
+        silent: true,
+        disableRetry: true,
+        ...(init.meta ?? {}),
+        [PROXY_RESPONSE_CAPTURE]: (resp: Response) => {
+          captured = resp
+        },
       }
 
-      const url = buildUrlWithQuery(baseUrl, path, init.query, filterQuery)
-      const fetchInit: RequestInit = {
-        method,
-        headers,
+      try {
+        const resp = await client.raw((init.method ?? 'GET').toUpperCase(), path, {
+          query: init.query,
+          headers,
+          body,
+          contentType,
+          signal: init.signal,
+          timeoutMs: init.timeoutMs,
+          credentials: init.credentials,
+          meta: meta as Record<string, unknown>,
+        })
+        return toProxyRawResponse(resp)
       }
-      if (payload !== undefined)
-        fetchInit.body = payload
-      if (init.signal !== undefined)
-        fetchInit.signal = init.signal
-      const credentials = init.credentials ?? opts.credentials
-      if (credentials !== undefined)
-        fetchInit.credentials = credentials
-
-      const resp = await fetchImpl(url, fetchInit)
-      const upstreamRaw = resp.headers.get('x-proxy-upstream-status')
-      const upstreamStatus
-        = upstreamRaw !== null && /^\d+$/.test(upstreamRaw.trim())
-          ? Number(upstreamRaw.trim())
-          : null
-
-      return {
-        ok: resp.ok,
-        status: resp.status,
-        headers: resp.headers,
-        contentType:
-          resp.headers.get('content-type') || 'application/octet-stream',
-        traceId: resp.headers.get('x-trace-id'),
-        proxyCache: resp.headers.get('x-proxy-cache'),
-        upstreamStatus,
-        response: resp,
+      catch (err) {
+        if (captured && isCialloHttpError(err)) {
+          return toProxyRawResponse(captured)
+        }
+        throw err
       }
     },
 
     async sendActionBeacon(path: string, payload: unknown): Promise<boolean> {
       try {
-        const headers: Record<string, string> = {
-          ...(opts.headers ?? {}),
-          'Content-Type': 'application/json',
-        }
-        await resolveAuthHeader(opts, headers)
-        const url = buildUrlWithQuery(baseUrl, path, undefined, filterQuery)
-        const resp = await fetchImpl(url, {
-          method: 'POST',
-          headers,
-          body: JSON.stringify(payload),
-          keepalive: true,
-          credentials: opts.credentials,
+        const resp = await client.raw('POST', path, {
+          body: payload,
+          headers: { [KEEPALIVE_HEADER]: '1' },
+          meta: { silent: true, disableRetry: true, skipUnauthorized: true },
         })
         return resp.ok
       }

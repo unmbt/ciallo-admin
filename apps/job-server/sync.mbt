@@ -1,22 +1,5 @@
 ///|
-/// Parses either a 5-field (`min hour dom month dow`) or 6-field (`sec min hour dom month dow`)
-/// Cron expression transparently.
-pub fn parse_cron_auto(
-  expr : StringView,
-) -> @queue.CronExpr raise @queue.QueueError {
-  let parts : Array[String] = []
-  for p in expr.trim().split(" ") {
-    let t = p.trim().to_owned()
-    if !t.is_empty() {
-      parts.push(t)
-    }
-  }
-  if parts.length() == 6 {
-    @queue.CronExpr::parse_with_seconds(expr)
-  } else {
-    @queue.CronExpr::parse(expr)
-  }
-}
+/// Reconciles `sys_job` rows from MySQL/SQLite into `@queue.CronRunner`.
 
 ///|
 #derive(Debug, Eq)
@@ -143,7 +126,7 @@ pub async fn DbJobSyncer::sync_once(
       created_at: row.decode_by_name("created_at"),
       updated_at: row.decode_by_name("updated_at"),
     }
-    let expr = parse_cron_auto(item.cron_expr) catch {
+    let expr = @queue.CronExpr::parse_auto(item.cron_expr) catch {
       _ => {
         invalid.push(item.job_code)
         continue

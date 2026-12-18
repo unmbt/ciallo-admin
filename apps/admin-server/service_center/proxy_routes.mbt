@@ -191,7 +191,7 @@ fn eval_json_pointer(root : @json.Json, pointer : String) -> @json.Json? {
 ///|
 fn apply_structure_extraction(
   raw_body : Bytes,
-  structure : @common.ProxyStructureDetail,
+  structure : ProxyStructureDetail,
 ) -> (Bytes, String) {
   let text = @utf8.decode(raw_body[:]) catch {
     _ => return (raw_body, "application/octet-stream")
@@ -567,8 +567,7 @@ async fn dispatch_proxy_request(
     Some(id) => Some(id)
     None => target_svc.structure_id
   }
-  let structure_opt : @common.ProxyStructureDetail? = if response_mode ==
-    "STANDARD" {
+  let structure_opt : ProxyStructureDetail? = if response_mode == "STANDARD" {
     match structure_id_opt {
       Some(sid) =>
         match load_structure_row(sc_ctx.db, sid) {

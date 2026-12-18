@@ -4,7 +4,8 @@ import { useRoute } from 'vue-router'
 import { showConfirmDialog, showSuccessToast } from 'vant'
 import { formatDateTime, formatDuration, parseTotalCount } from '@web/common'
 import { api } from '../api/client'
-import { useAuthStore } from '../stores/auth'
+import CommonPopup from '../components/CommonPopup.vue'
+import { useAuthStore } from '../store/auth'
 import type {
   CronPreviewResp,
   LoginLogItem,
@@ -435,12 +436,9 @@ onMounted(() => {
     </van-tabs>
 
     <!-- Cron Next-5 Runs Popup -->
-    <van-popup
+    <CommonPopup
       v-model:show="cronPopupOpen"
-      position="bottom"
-      round
-      closeable
-      :style="{ maxHeight: '65vh' }"
+      max-height="65vh"
     >
       <div class="p-4">
         <h3 class="text-base font-semibold m-0">
@@ -464,15 +462,12 @@ onMounted(() => {
           </van-cell-group>
         </template>
       </div>
-    </van-popup>
+    </CommonPopup>
 
     <!-- Job Logs Popup -->
-    <van-popup
+    <CommonPopup
       v-model:show="jobLogsPopupOpen"
-      position="bottom"
-      round
-      closeable
-      :style="{ maxHeight: '75vh' }"
+      max-height="75vh"
     >
       <div class="p-4">
         <h3 class="text-base font-semibold m-0 mb-3">
@@ -495,15 +490,12 @@ onMounted(() => {
           </van-cell>
         </van-cell-group>
       </div>
-    </van-popup>
+    </CommonPopup>
 
     <!-- OpLog Detail Popup -->
-    <van-popup
+    <CommonPopup
       v-model:show="opDetailOpen"
-      position="bottom"
-      round
-      closeable
-      :style="{ maxHeight: '80vh' }"
+      max-height="80vh"
     >
       <div class="p-4">
         <h3 class="text-base font-semibold m-0 mb-3">
@@ -534,6 +526,6 @@ onMounted(() => {
           </div>
         </template>
       </div>
-    </van-popup>
+    </CommonPopup>
   </div>
 </template>

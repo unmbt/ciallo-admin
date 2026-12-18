@@ -31,36 +31,6 @@ pub fn normalize_page(
 }
 
 ///|
-/// Escapes SQL LIKE wildcards (`\`, `%`, `_`) in user search keywords.
-pub fn escape_like_literal(raw : StringView) -> String {
-  let sb = StringBuilder(capacity=raw.length() + 4)
-  for ch in raw {
-    if ch == '\\' || ch == '%' || ch == '_' {
-      sb.write_char('\\')
-    }
-    sb.write_char(ch)
-  }
-  sb.to_string()
-}
-
-///|
-/// Wraps a trimmed non-empty keyword as `%escaped%` for LIKE/ILIKE filters; returns `None` if blank.
-pub fn like_contains(raw : String?) -> String? {
-  match raw {
-    Some(s) => {
-      let trimmed = s.trim()
-      if trimmed.is_empty() {
-        None
-      } else {
-        let escaped = escape_like_literal(trimmed)
-        Some("%\{escaped}%")
-      }
-    }
-    None => None
-  }
-}
-
-///|
 /// Parses a positive 64-bit path/query ID parameter or raises 422 Unprocessable Entity.
 #callsite(autofill(loc))
 pub fn parse_id_param(
@@ -70,18 +40,16 @@ pub fn parse_id_param(
 ) -> Int64 raise @ciallo_core.HttpError {
   let parsed = @string.parse_int64(raw.trim()) catch {
     _ =>
-      raise @problem.ProblemBuilder::ProblemBuilder(
-        status=422,
+      raise @problem.unprocessable_entity(
+        "invalid \{field}",
         code="INVALID_PARAMETER",
-        detail="invalid \{field}",
         loc~,
       ).into_http_error()
   }
   if parsed <= 0L {
-    raise @problem.ProblemBuilder::ProblemBuilder(
-      status=422,
+    raise @problem.unprocessable_entity(
+      "\{field} must be a positive integer",
       code="INVALID_PARAMETER",
-      detail="\{field} must be a positive integer",
       loc~,
     ).into_http_error()
   }
@@ -126,7 +94,7 @@ pub fn err_bad_request(
   code~ : String = "BAD_REQUEST",
   loc~ : SourceLoc,
 ) -> @ciallo_core.HttpError {
-  @problem.ProblemBuilder::ProblemBuilder(status=400, code~, detail~, loc~).into_http_error()
+  @problem.bad_request(detail, code~, loc~).into_http_error()
 }
 
 ///|
@@ -136,7 +104,7 @@ pub fn err_unauthorized(
   code~ : String = "UNAUTHORIZED",
   loc~ : SourceLoc,
 ) -> @ciallo_core.HttpError {
-  @problem.ProblemBuilder::ProblemBuilder(status=401, code~, detail~, loc~).into_http_error()
+  @problem.unauthorized(detail, code~, loc~).into_http_error()
 }
 
 ///|
@@ -146,7 +114,7 @@ pub fn err_forbidden(
   code~ : String = "FORBIDDEN",
   loc~ : SourceLoc,
 ) -> @ciallo_core.HttpError {
-  @problem.ProblemBuilder::ProblemBuilder(status=403, code~, detail~, loc~).into_http_error()
+  @problem.forbidden(detail, code~, loc~).into_http_error()
 }
 
 ///|
@@ -155,12 +123,7 @@ pub fn err_safe_auth_required(
   detail~ : String = "Secondary password verification required",
   loc~ : SourceLoc,
 ) -> @ciallo_core.HttpError {
-  @problem.ProblemBuilder::ProblemBuilder(
-    status=403,
-    code="SAFE_AUTH_REQUIRED",
-    detail~,
-    loc~,
-  ).into_http_error()
+  @problem.forbidden(detail, code="SAFE_AUTH_REQUIRED", loc~).into_http_error()
 }
 
 ///|
@@ -170,7 +133,7 @@ pub fn err_not_found(
   code~ : String = "NOT_FOUND",
   loc~ : SourceLoc,
 ) -> @ciallo_core.HttpError {
-  @problem.ProblemBuilder::ProblemBuilder(status=404, code~, detail~, loc~).into_http_error()
+  @problem.not_found(detail, code~, loc~).into_http_error()
 }
 
 ///|
@@ -208,7 +171,7 @@ pub fn err_unprocessable(
   code~ : String = "UNPROCESSABLE_ENTITY",
   loc~ : SourceLoc,
 ) -> @ciallo_core.HttpError {
-  @problem.ProblemBuilder::ProblemBuilder(status=422, code~, detail~, loc~).into_http_error()
+  @problem.unprocessable_entity(detail, code~, loc~).into_http_error()
 }
 
 ///|
@@ -219,16 +182,8 @@ pub fn db_with_actor(
   now_ms? : Int64,
   skip_soft_delete~ : Bool = false,
 ) -> @orm_query.Db {
-  let now_micros : Int64? = match now_ms {
-    Some(ms) => Some(ms * 1000L)
-    None => None
-  }
   db.with_context(
-    @orm_query.QueryContext::QueryContext(
-      actor_id~,
-      now_micros?,
-      skip_soft_delete~,
-    ),
+    @orm_query.QueryContext::QueryContext(actor_id~, now_ms?, skip_soft_delete~),
   )
 }
 

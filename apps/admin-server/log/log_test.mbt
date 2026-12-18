@@ -161,7 +161,7 @@ async test "Log Center SQLite E2E: op_log_around_hook, login logs, action batch+
   )
   assert_eq(op_page_resp.status, 200)
   let op_page_json = @json.parse(op_page_resp.body.read_all_text())
-  let op_page : @common.PageResult[@common.OpLogSummary] = @json.from_json(
+  let op_page : @common.PageResult[@log_center.OpLogSummary] = @json.from_json(
     op_page_json,
   )
   assert_eq(op_page.total_count, 1L)
@@ -197,7 +197,7 @@ async test "Log Center SQLite E2E: op_log_around_hook, login logs, action batch+
     ),
   )
   assert_eq(op_fail_page_resp.status, 200)
-  let op_fail_page : @common.PageResult[@common.OpLogSummary] = @json.from_json(
+  let op_fail_page : @common.PageResult[@log_center.OpLogSummary] = @json.from_json(
     @json.parse(op_fail_page_resp.body.read_all_text()),
   )
   assert_eq(op_fail_page.total_count, 1L)
@@ -253,7 +253,7 @@ async test "Log Center SQLite E2E: op_log_around_hook, login logs, action batch+
     ),
   )
   assert_eq(login_page_resp.status, 200)
-  let login_page : @common.PageResult[@common.LoginLogItem] = @json.from_json(
+  let login_page : @common.PageResult[@log_center.LoginLogItem] = @json.from_json(
     @json.parse(login_page_resp.body.read_all_text()),
   )
   assert_eq(login_page.total_count, 1L)
@@ -309,7 +309,7 @@ async test "Log Center SQLite E2E: op_log_around_hook, login logs, action batch+
     ),
   )
   assert_eq(ing1.status, 202)
-  let ack1 : @common.ActionEventAckResp = @json.from_json(
+  let ack1 : @log_center.ActionEventAckResp = @json.from_json(
     @json.parse(ing1.body.read_all_text()),
   )
   assert_eq(ack1, { accepted: 2, deduplicated: 0, })
@@ -327,7 +327,7 @@ async test "Log Center SQLite E2E: op_log_around_hook, login logs, action batch+
     ),
   )
   assert_eq(ing2.status, 202)
-  let ack2 : @common.ActionEventAckResp = @json.from_json(
+  let ack2 : @log_center.ActionEventAckResp = @json.from_json(
     @json.parse(ing2.body.read_all_text()),
   )
   assert_eq(ack2, { accepted: 0, deduplicated: 2, })
@@ -351,7 +351,7 @@ async test "Log Center SQLite E2E: op_log_around_hook, login logs, action batch+
     ),
   )
   assert_eq(act_page_resp.status, 200)
-  let act_page : @common.PageResult[@common.ActionLogSummary] = @json.from_json(
+  let act_page : @common.PageResult[@log_center.ActionLogSummary] = @json.from_json(
     @json.parse(act_page_resp.body.read_all_text()),
   )
   assert_eq(act_page.total_count, 1L)

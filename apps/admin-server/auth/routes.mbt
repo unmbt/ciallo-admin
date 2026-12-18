@@ -11,16 +11,19 @@ pub fn mount_auth_routes(
   ignore(
     api.post_typed(
       "/auth/login",
-      (ctx, req : @common.LoginReq) => {
+      (ctx, req : LoginReq) => {
         let started_ms = auth_ctx.clock.now_ms()
         let uname = req.user_name.trim().to_owned()
         let ip = ctx.client_ip()
         let ua = ctx.header("user-agent")
         let tid = ctx.trace_id()
-        let rows : Array[@orm_schema.SqlRow] = @orm_query.raw_query(
-          auth_ctx.db,
-          "SELECT id, user_name, password_hash, nick_name, status FROM sys_user WHERE user_name = :uname AND deleted = 0 LIMIT 1",
-          params=[("uname", @orm_schema.SqlValue::Text(uname))],
+        let rows : Array[@orm_schema.SqlRow] = auth_ctx.db.find_all(
+          @orm_ast.SelectAst::SelectAst(
+            from_table="sys_user",
+            soft_delete_col="deleted",
+            where_clause=@orm_ast.col("user_name").eq(uname),
+            limit=1,
+          ),
         )
         if rows.is_empty() {
           record_login_log(
@@ -93,14 +96,17 @@ pub fn mount_auth_routes(
           None => @orm_schema.SqlValue::Null
         }
         ignore(
-          @orm_query.raw_exec(
-            auth_ctx.db,
-            "UPDATE sys_user SET last_login_at = :ts, last_login_ip = :ip WHERE id = :uid AND deleted = 0",
-            params=[
-              ("ts", @orm_schema.SqlValue::Int64(now_ms)),
-              ("ip", ip_val),
-              ("uid", @orm_schema.SqlValue::Int64(uid)),
-            ],
+          auth_ctx.db.update(
+            @orm_ast.UpdateAst::UpdateAst(
+              table="sys_user",
+              assignments=[
+                ("last_login_at", @orm_ast.val(now_ms)),
+                ("last_login_ip", @orm_ast.Expr::Param(ip_val)),
+              ],
+              where_clause=@orm_ast.col("id")
+                .eq(uid)
+                .and_(@orm_ast.col("deleted").eq(0L)),
+            ),
           ),
         )
         let snap = match load_user_authz(auth_ctx.db, uid) {
@@ -130,7 +136,7 @@ pub fn mount_auth_routes(
           user_agent?=ua,
           trace_id=tid,
         )
-        @common.LoginResp::{
+        LoginResp::{
           token: raw_token,
           token_type: "Bearer",
           expires_at: rec.expires_at_ms,
@@ -150,10 +156,11 @@ pub fn mount_auth_routes(
     api.guard_group(
       bearer_auth=true,
       before_handle=[@security.require_authenticated()],
+      tags=["auth"],
       api => {
         // POST /auth/logout
         ignore(
-          api.post(
+          api.post_no_content_unit(
             "/auth/logout",
             ctx => {
               let sess = current_session(ctx)
@@ -172,14 +179,10 @@ pub fn mount_auth_routes(
                 user_agent?=ctx.header("user-agent"),
                 trace_id=ctx.trace_id(),
               )
-              @http.Response::empty(status=204)
             },
             options=@ciallo.RouteOptions::RouteOptions(
               operation_id="auth_logout",
-              status=204,
               summary="Revoke current session token",
-              tags=["auth"],
-              response_kind=@openapi.ResponseKind::Empty,
               bearer_auth=true,
               before_handle=[@security.require_authenticated()],
             ),
@@ -188,16 +191,18 @@ pub fn mount_auth_routes(
 
         // POST /auth/open-safe
         ignore(
-          api.post(
+          api.post_no_content(
             "/auth/open-safe",
-            ctx => {
-              let req : @common.OpenSafeReq = ctx.json_as()
+            (ctx, req : OpenSafeReq) => {
               let sess = current_session(ctx)
               let uid = current_user_id(ctx)
-              let rows : Array[@orm_schema.SqlRow] = @orm_query.raw_query(
-                auth_ctx.db,
-                "SELECT user_name, nick_name, password_hash, status FROM sys_user WHERE id = :uid AND deleted = 0 LIMIT 1",
-                params=[("uid", @orm_schema.SqlValue::Int64(uid))],
+              let rows : Array[@orm_schema.SqlRow] = auth_ctx.db.find_all(
+                @orm_ast.SelectAst::SelectAst(
+                  from_table="sys_user",
+                  soft_delete_col="deleted",
+                  where_clause=@orm_ast.col("id").eq(uid),
+                  limit=1,
+                ),
               )
               if rows.is_empty() {
                 raise @common.err_unauthorized("account not found")
@@ -256,17 +261,10 @@ pub fn mount_auth_routes(
                 client_ip?=ctx.client_ip(),
                 trace_id=ctx.trace_id(),
               )
-              @http.Response::empty(status=204)
             },
             options=@ciallo.RouteOptions::RouteOptions(
               operation_id="auth_open_safe",
-              status=204,
               summary="Verify password to unlock one-time secondary safe auth",
-              tags=["auth"],
-              body_schema=@schema.Schema::schema_ref(
-                (None : @common.OpenSafeReq?),
-              ),
-              response_kind=@openapi.ResponseKind::Empty,
               bearer_auth=true,
               before_handle=[@security.require_authenticated()],
             ),
@@ -283,7 +281,7 @@ pub fn mount_auth_routes(
                 Some(s) if s.profile.status == 1 => s
                 _ => raise @common.err_unauthorized("session user is inactive")
               }
-              @common.CurrentUserResp::{
+              CurrentUserResp::{
                 user_info: snap.profile,
                 roles: snap.roles,
                 permissions: snap.permissions,
@@ -295,7 +293,6 @@ pub fn mount_auth_routes(
             options=@ciallo.RouteOptions::RouteOptions(
               operation_id="auth_current_user",
               summary="Get current user profile, roles, permissions, and nav menus",
-              tags=["auth"],
               bearer_auth=true,
               before_handle=[@security.require_authenticated()],
             ),
@@ -317,7 +314,6 @@ pub fn mount_auth_routes(
             options=@ciallo.RouteOptions::RouteOptions(
               operation_id="auth_nav_menus",
               summary="Get dynamic authorized sidebar navigation menu tree",
-              tags=["auth"],
               bearer_auth=true,
               before_handle=[@security.require_authenticated()],
             ),

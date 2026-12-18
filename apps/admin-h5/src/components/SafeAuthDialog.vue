@@ -4,6 +4,7 @@ import { showSuccessToast } from 'vant'
 import { extractProblemMessage } from '@ciallo-admin/api-client'
 import { api } from '../api/client'
 import { resolveSafeAuth, safeAuthState } from '../api/safeAuth'
+import CommonDialog from './CommonDialog.vue'
 
 const password = ref<string>('')
 const errorText = ref<string>('')
@@ -54,7 +55,7 @@ function handleCancel(): void {
 </script>
 
 <template>
-  <van-dialog
+  <CommonDialog
     :show="safeAuthState.visible"
     title="Secondary Verification"
     :show-confirm-button="false"
@@ -98,5 +99,5 @@ function handleCancel(): void {
         </van-button>
       </div>
     </div>
-  </van-dialog>
+  </CommonDialog>
 </template>

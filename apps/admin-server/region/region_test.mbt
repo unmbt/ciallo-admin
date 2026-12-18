@@ -148,7 +148,7 @@ async test "region CRUD, closure ancestors/descendants, subtree move, effective 
   defer @async.protect_from_cancel(() => handle.close())
 
   // 1. Create Province (level 1), two Cities (level 2), County (level 3), Town (level 4)
-  let mk_region = async fn(body : String) -> @common.RegionItem {
+  let mk_region = async fn(body : String) -> @region.RegionItem {
     let resp = app.fetch(
       @http.Request::Request(
         meth=@http.Method::Post,
@@ -201,7 +201,7 @@ async test "region CRUD, closure ancestors/descendants, subtree move, effective 
     ),
   )
   assert_eq(anc_resp.status, 200)
-  let anc : Array[@common.RegionItem] = @json.from_json(
+  let anc : Array[@region.RegionItem] = @json.from_json(
     @json.parse(anc_resp.body.read_all_text()),
   )
   assert_eq(anc.length(), 4)
@@ -220,7 +220,7 @@ async test "region CRUD, closure ancestors/descendants, subtree move, effective 
     ),
   )
   assert_eq(move_resp.status, 200)
-  let anc_after : Array[@common.RegionItem] = @json.from_json(
+  let anc_after : Array[@region.RegionItem] = @json.from_json(
     @json.parse(
       app.fetch(
         @http.Request::Request(
@@ -235,7 +235,7 @@ async test "region CRUD, closure ancestors/descendants, subtree move, effective 
   assert_eq(anc_after[1].code, "330200")
 
   // Page by ancestorId=city_b returns city_b + county + town (3 nodes); city_a now has only itself (1 node)
-  let page_b : @common.PageResult[@common.RegionItem] = @json.from_json(
+  let page_b : @common.PageResult[@region.RegionItem] = @json.from_json(
     @json.parse(
       app.fetch(
         @http.Request::Request(
@@ -260,7 +260,7 @@ async test "region CRUD, closure ancestors/descendants, subtree move, effective 
     ).status,
     200,
   )
-  let lookup_res : Array[@common.RegionLookupItem] = @json.from_json(
+  let lookup_res : Array[@region.RegionLookupItem] = @json.from_json(
     @json.parse(
       app.fetch(
         @http.Request::Request(
@@ -344,7 +344,7 @@ async test "region streaming CSV and DEFLATE XLSX import preview, revalidate, co
     ),
   )
   assert_eq(up_csv.status, 201)
-  let csv_job : @common.RegionImportJobView = @json.from_json(
+  let csv_job : @region.RegionImportJobView = @json.from_json(
     @json.parse(up_csv.body.read_all_text()),
   )
   assert_eq(csv_job.state, "PREVIEW_READY")
@@ -353,7 +353,7 @@ async test "region streaming CSV and DEFLATE XLSX import preview, revalidate, co
   assert_eq(csv_job.error_count, 0L)
 
   // Inspect diff page
-  let diff_page : @common.PageResult[@common.RegionImportDiffRow] = @json.from_json(
+  let diff_page : @common.PageResult[@region.RegionImportDiffRow] = @json.from_json(
     @json.parse(
       app.fetch(
         @http.Request::Request(
@@ -403,7 +403,7 @@ async test "region streaming CSV and DEFLATE XLSX import preview, revalidate, co
     ),
   )
   assert_eq(reval_resp.status, 200)
-  let reval_job : @common.RegionImportJobView = @json.from_json(
+  let reval_job : @region.RegionImportJobView = @json.from_json(
     @json.parse(reval_resp.body.read_all_text()),
   )
   assert_eq(reval_job.state, "PREVIEW_READY")
@@ -420,7 +420,7 @@ async test "region streaming CSV and DEFLATE XLSX import preview, revalidate, co
     ),
   )
   assert_eq(confirm_resp.status, 200)
-  let done_job : @common.RegionImportJobView = @json.from_json(
+  let done_job : @region.RegionImportJobView = @json.from_json(
     @json.parse(confirm_resp.body.read_all_text()),
   )
   assert_eq(done_job.state, "SUCCESS")
@@ -469,7 +469,7 @@ async test "region streaming CSV and DEFLATE XLSX import preview, revalidate, co
     ),
   )
   assert_eq(up_xlsx.status, 201)
-  let xlsx_job : @common.RegionImportJobView = @json.from_json(
+  let xlsx_job : @region.RegionImportJobView = @json.from_json(
     @json.parse(up_xlsx.body.read_all_text()),
   )
   assert_eq(xlsx_job.state, "PREVIEW_READY")
@@ -490,7 +490,7 @@ async test "region streaming CSV and DEFLATE XLSX import preview, revalidate, co
     ),
   )
   assert_eq(confirm_xlsx.status, 200)
-  let gz_lookup : @common.PageResult[@common.RegionLookupItem] = @json.from_json(
+  let gz_lookup : @common.PageResult[@region.RegionLookupItem] = @json.from_json(
     @json.parse(
       app.fetch(
         @http.Request::Request(
@@ -535,7 +535,7 @@ async test "region streaming CSV and DEFLATE XLSX import preview, revalidate, co
     @utf8.encode(bad_csv),
   )
   bad_hdrs.set("authorization", "Bearer \{token}")
-  let bad_job : @common.RegionImportJobView = @json.from_json(
+  let bad_job : @region.RegionImportJobView = @json.from_json(
     @json.parse(
       app.fetch(
         @http.Request::Request(
@@ -549,7 +549,7 @@ async test "region streaming CSV and DEFLATE XLSX import preview, revalidate, co
   )
   assert_eq(bad_job.state, "FAILED")
   assert_eq(bad_job.error_count, 2L)
-  let err_page : @common.PageResult[@common.RegionImportErrorRow] = @json.from_json(
+  let err_page : @common.PageResult[@region.RegionImportErrorRow] = @json.from_json(
     @json.parse(
       app.fetch(
         @http.Request::Request(
@@ -561,7 +561,7 @@ async test "region streaming CSV and DEFLATE XLSX import preview, revalidate, co
     ),
   )
   assert_eq(err_page.total_count, 2L)
-  let cancel_job : @common.RegionImportJobView = @json.from_json(
+  let cancel_job : @region.RegionImportJobView = @json.from_json(
     @json.parse(
       app.fetch(
         @http.Request::Request(

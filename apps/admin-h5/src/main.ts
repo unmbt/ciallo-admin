@@ -7,7 +7,7 @@ import './styles/main.css'
 import App from './App.vue'
 import { router } from './router'
 import { setUnauthorizedHandler } from './api/client'
-import { useAuthStore } from './stores/auth'
+import { useAuthStore } from './store/auth'
 
 const app = createApp(App)
 const pinia = createPinia()

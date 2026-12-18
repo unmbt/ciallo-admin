@@ -1,44 +1,34 @@
 {
   "cialloRoot": "../ciallo",
   "gen": {
-    "migrations": {
-      "dir": "packages/server-common/migrations/mysql",
-      "out": "packages/server-common/migrations_mysql.gen.mbt",
-      "fnName": "mysql_migrations",
-      "migrateAlias": "migrate"
-    },
+    "migrations": [
+      {
+        "dir": "packages/server-common/migrations/mysql",
+        "out": "packages/server-common/migrations_mysql.gen.mbt",
+        "fnName": "mysql_migrations",
+        "migrateAlias": "migrate"
+      },
+      {
+        "dir": "packages/server-common/migrations/sqlite",
+        "out": "packages/server-common/migrations_sqlite.gen.mbt",
+        "fnName": "sqlite_migrations",
+        "migrateAlias": "migrate"
+      }
+    ],
     "schemas": [
       {
-        "input": "packages/server-common/dto.mbt",
-        "output": "packages/server-common/dto.schema.gen.mbt"
+        "dir": "packages/server-common",
+        "glob": "*.mbt"
       },
       {
-        "input": "packages/server-common/dto_shared.mbt",
-        "output": "packages/server-common/dto_shared.schema.gen.mbt"
-      },
-      {
-        "input": "packages/server-common/dto_auth_rbac.mbt",
-        "output": "packages/server-common/dto_auth_rbac.schema.gen.mbt"
-      },
-      {
-        "input": "packages/server-common/dto_dict_region.mbt",
-        "output": "packages/server-common/dto_dict_region.schema.gen.mbt"
-      },
-      {
-        "input": "packages/server-common/dto_file_log_job_proxy.mbt",
-        "output": "packages/server-common/dto_file_log_job_proxy.schema.gen.mbt"
+        "dir": "apps/admin-server",
+        "glob": "**/*.mbt"
       }
     ]
   },
   "apps": {
     "admin-server": {
       "gen": {
-        "migrations": {
-          "dir": "packages/server-common/migrations/sqlite",
-          "out": "packages/server-common/migrations_sqlite.gen.mbt",
-          "fnName": "sqlite_migrations",
-          "migrateAlias": "migrate"
-        },
         "openapiTestPkg": "apps/admin-server",
         "openapiTestTarget": "native",
         "eden": [

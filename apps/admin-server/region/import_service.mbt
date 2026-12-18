@@ -88,7 +88,7 @@ fn parse_single_import_row(
 ///|
 fn decode_import_job(
   row : @orm_schema.SqlRow,
-) -> @common.RegionImportJobView raise @codec.DataError {
+) -> RegionImportJobView raise @codec.DataError {
   let retry_i : Int32 = row.decode_by_name("retryable")
   {
     id: row.decode_by_name("id"),
@@ -111,7 +111,7 @@ fn decode_import_job(
 ///|
 fn decode_import_diff_row(
   row : @orm_schema.SqlRow,
-) -> @common.RegionImportDiffRow raise @codec.DataError {
+) -> RegionImportDiffRow raise @codec.DataError {
   let moved_i : Int32 = row.decode_by_name("moved")
   let sc_i : Int32 = row.decode_by_name("status_changed")
   {
@@ -133,7 +133,7 @@ fn decode_import_diff_row(
 ///|
 fn decode_import_error_row(
   row : @orm_schema.SqlRow,
-) -> @common.RegionImportErrorRow raise @codec.DataError {
+) -> RegionImportErrorRow raise @codec.DataError {
   {
     row_no: row.decode_by_name("row_no"),
     message: row.decode_by_name("message"),
@@ -144,7 +144,7 @@ fn decode_import_error_row(
 async fn load_import_job_by_id(
   db : @orm_query.Db,
   job_id : Int64,
-) -> (@common.RegionImportJobView, Int64) {
+) -> (RegionImportJobView, Int64) {
   let rows : Array[@orm_schema.SqlRow] = @orm_query.raw_query(
     db,
     "SELECT * FROM sys_region_import_job WHERE id = :id LIMIT 1",
@@ -161,7 +161,7 @@ async fn load_import_job_by_id(
 async fn load_import_job_tx(
   tx : @orm_query.DbTx,
   job_id : Int64,
-) -> (@common.RegionImportJobView, Int64) {
+) -> (RegionImportJobView, Int64) {
   let rows : Array[@orm_schema.SqlRow] = @orm_query.raw_query(
     tx,
     "SELECT * FROM sys_region_import_job WHERE id = :id LIMIT 1",
@@ -182,7 +182,7 @@ async fn build_import_projection(
   job_id : Int64,
   now_ms : Int64,
   extra_errors : Array[(Int64, String)],
-) -> @common.RegionImportJobView {
+) -> RegionImportJobView {
   let base_rev = lock_region_revision(tx)
   ignore(
     @orm_query.raw_exec(
@@ -560,7 +560,7 @@ async fn create_and_stage_import_job(
   owner_id : Int64,
   filename : String,
   data : Bytes,
-) -> @common.RegionImportJobView {
+) -> RegionImportJobView {
   let lower_name = filename.trim().to_lower().to_owned()
   let format = if lower_name.has_suffix(".xlsx") ||
     (
@@ -655,7 +655,7 @@ async fn confirm_import_job(
   confirmed_by : Int64,
   job_id : Int64,
   expected_preview_version : Int64,
-) -> @common.RegionImportJobView {
+) -> RegionImportJobView {
   let now_ms = clock.now_ms()
   let actor_db = @common.db_with_actor(db, actor_id, now_ms~)
   actor_db.transaction(tx => {

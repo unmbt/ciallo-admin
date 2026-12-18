@@ -1,5 +1,5 @@
 import { createRouter, createWebHistory } from 'vue-router'
-import { useAuthStore } from '../stores/auth'
+import { useAuthStore } from '../store/auth'
 import MobileLayout from '../layouts/MobileLayout.vue'
 import type { RouteRecordRaw } from 'vue-router'
 
@@ -14,7 +14,7 @@ const routes: RouteRecordRaw[] = [
   {
     path: '/login',
     name: 'login',
-    component: () => import('../views/LoginView.vue'),
+    component: () => import('../pages/LoginView.vue'),
     meta: { title: 'Sign In', public: true },
   },
   {
@@ -25,31 +25,31 @@ const routes: RouteRecordRaw[] = [
       {
         path: 'home',
         name: 'home',
-        component: () => import('../views/HomeView.vue'),
+        component: () => import('../pages/HomeView.vue'),
         meta: { title: 'Workbench' },
       },
       {
         path: 'directory',
         name: 'directory',
-        component: () => import('../views/DirectoryView.vue'),
+        component: () => import('../pages/DirectoryView.vue'),
         meta: { title: 'Directory' },
       },
       {
         path: 'files',
         name: 'files',
-        component: () => import('../views/FilesView.vue'),
+        component: () => import('../pages/FilesView.vue'),
         meta: { title: 'Files' },
       },
       {
         path: 'monitor',
         name: 'monitor',
-        component: () => import('../views/MonitorView.vue'),
+        component: () => import('../pages/MonitorView.vue'),
         meta: { title: 'Monitor' },
       },
       {
         path: 'profile',
         name: 'profile',
-        component: () => import('../views/ProfileView.vue'),
+        component: () => import('../pages/ProfileView.vue'),
         meta: { title: 'Profile' },
       },
     ],

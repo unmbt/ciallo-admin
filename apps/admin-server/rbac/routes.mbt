@@ -12,10 +12,26 @@ pub fn mount_rbac_routes(
       bearer_auth=true,
       before_handle=[@security.require_authenticated()],
       g => {
-        mount_user_routes(g, auth_ctx)
-        mount_role_routes(g, auth_ctx)
-        mount_menu_routes(g, auth_ctx)
-        mount_authz_routes(g, auth_ctx)
+        ignore(
+          g.guard_group(tags=["system-user"], u => {
+            mount_user_routes(u, auth_ctx)
+          }),
+        )
+        ignore(
+          g.guard_group(tags=["system-role"], r => {
+            mount_role_routes(r, auth_ctx)
+          }),
+        )
+        ignore(
+          g.guard_group(tags=["system-menu"], m => {
+            mount_menu_routes(m, auth_ctx)
+          }),
+        )
+        ignore(
+          g.guard_group(tags=["system-authz"], a => {
+            mount_authz_routes(a, auth_ctx)
+          }),
+        )
       },
     ),
   )

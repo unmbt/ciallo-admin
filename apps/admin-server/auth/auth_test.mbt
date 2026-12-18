@@ -158,3 +158,44 @@ async test "auth login, current-user, nav-menus, open-safe one-time replay, logo
   )
   assert_true(logs.length() >= 4)
 }
+
+///|
+test "NavMenuItem self-referential camelCase round-trip" {
+  let child : @auth.NavMenuItem = {
+    id: 510L,
+    parent_id: 500L,
+    key: "/system/user",
+    label: "Users",
+    icon: Some("i-tabler-id"),
+    route_path: Some("/system/user"),
+    sort_order: 1,
+    menu_type: "MENU",
+    visible: 1,
+    keep_alive: 0,
+    is_external: 0,
+    external_url: None,
+    children: [],
+  }
+  let root : @auth.NavMenuItem = {
+    id: 500L,
+    parent_id: 0L,
+    key: "/system-group",
+    label: "System",
+    icon: Some("i-tabler-settings"),
+    route_path: Some("/system-group"),
+    sort_order: 2,
+    menu_type: "DIR",
+    visible: 1,
+    keep_alive: 0,
+    is_external: 0,
+    external_url: None,
+    children: [child],
+  }
+  let j = root.to_json()
+  let s = j.stringify()
+  assert_true(s.contains("\"parentId\":\"0\""))
+  assert_true(s.contains("\"routePath\":\"/system/user\""))
+  assert_true(s.contains("\"keepAlive\":0"))
+  let back : @auth.NavMenuItem = @json.from_json(j)
+  assert_eq(back, root)
+}

@@ -117,7 +117,7 @@ async test "service_center: CRUD, AEAD secret slot rotation, auth_credential AAD
     ),
   )
   assert_eq(st_resp.status, 201)
-  let st_detail : @common.ProxyStructureDetail = @json.from_json(
+  let st_detail : @service_center.ProxyStructureDetail = @json.from_json(
     @json.parse(st_resp.body.read_all_text()),
   )
   assert_eq(st_detail.revision, 1L)
@@ -130,7 +130,7 @@ async test "service_center: CRUD, AEAD secret slot rotation, auth_credential AAD
     ),
   )
   assert_eq(auth_svc_resp.status, 201)
-  let auth_svc : @common.ProxyServiceDetail = @json.from_json(
+  let auth_svc : @service_center.ProxyServiceDetail = @json.from_json(
     @json.parse(auth_svc_resp.body.read_all_text()),
   )
   @service_center.save_auth_credential_token(
@@ -169,7 +169,7 @@ async test "service_center: CRUD, AEAD secret slot rotation, auth_credential AAD
   let svc_text = svc_resp.body.read_all_text()
   // Plaintext secret MUST NEVER appear in API response
   assert_false(svc_text.contains("super-secret-k1"))
-  let svc_detail : @common.ProxyServiceDetail = @json.from_json(
+  let svc_detail : @service_center.ProxyServiceDetail = @json.from_json(
     @json.parse(svc_text),
   )
   assert_eq(svc_detail.secret_slots, ["apiKey"])
@@ -237,7 +237,7 @@ async test "service_center: CRUD, AEAD secret slot rotation, auth_credential AAD
     ),
   )
   assert_eq(ep_get_resp.status, 201)
-  let ep_get : @common.ProxyEndpointDetail = @json.from_json(
+  let ep_get : @service_center.ProxyEndpointDetail = @json.from_json(
     @json.parse(ep_get_resp.body.read_all_text()),
   )
 
@@ -344,7 +344,7 @@ async test "service_center: CRUD, AEAD secret slot rotation, auth_credential AAD
     "/api/v1/service-center/endpoints/\{ep_get.id}/debug-context",
   )
   assert_eq(dbg_ctx.status, 200)
-  let dbg : @common.ProxyDebugContextResp = @json.from_json(
+  let dbg : @service_center.ProxyDebugContextResp = @json.from_json(
     @json.parse(dbg_ctx.body.read_all_text()),
   )
   assert_eq(dbg.service_code, "erp-svc")

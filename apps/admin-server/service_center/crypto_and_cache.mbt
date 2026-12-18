@@ -202,7 +202,7 @@ fn apply_secret_mutation(
   keyring : @security.AeadKeyRing,
   aad : String,
   existing_ciphertext : String?,
-  mutation : @common.SecretMutationReq?,
+  mutation : SecretMutationReq?,
 ) -> (String?, Array[String]) raise @ciallo.HttpError {
   let map = decrypt_secret_map(keyring, aad, existing_ciphertext)
   match mutation {

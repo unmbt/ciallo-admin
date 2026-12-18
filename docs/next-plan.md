@@ -2,7 +2,7 @@
 
 > **对照基线**：企业级参照工程 `demo`（Java 21 / Spring Boot 3.5 / Vue 3）与上游 `../ciallo` v0.5（Round 3 已有能力 + Round 4 规划）  
 > **保留的既有优势**：继续坚持原生 REST + RFC 9457 `ProblemDetails`（不包装 `{ code, message, data }` 外壳）、`ciallo-gen eden --target ts --with-runtime` 零手写前端接口类型、Native + Node.js/Bun 双目标运行，以及 ESLint 中已加强的 `vue/no-restricted-html-elements` 与内联 `zh-CN`/`en-US` 文案禁令。  
-> **当前状态**：`In Progress`（Wave 1、Wave 2 已完成，Wave 3–4 待推进；Wave 3 承接 `ciallo` v0.5 Round 4；Wave 4 推进切片深度重构与前端齐平）
+> **当前状态**：`Completed`（Wave 1–4 全部 `CA-01` ~ `CA-13` 已完成并通过交付验收门禁）
 
 ---
 
@@ -140,7 +140,7 @@
 
 ### Wave 3（P1，承接 `ciallo` v0.5 Round 4）：删除自研垫片与精简 `api-client`
 
-#### - [ ] `CA-10` [P1] 替换已上收 `ciallo` 的后端垫片
+#### - [x] `CA-10` [P1] 替换已上收 `ciallo` 的后端垫片
 - **前置依赖**：`ciallo` v0.5 Round 4 对应 `TASK-01` ~ `TASK-14` 完成。
 - **改造内容**：
   - `apps/admin-server/file/sha256_stream.mbt` → 删掉，改用 `@crypto.Sha256State`；
@@ -155,34 +155,38 @@
   - `job-server` `parse_cron_auto` → `CronExpr::parse_auto`；启用 `CronRunner` 租约自动续期；
   - `ciallo.config.json` 将 `gen.migrations` 合并为数组，并将 `gen.schemas` 改为目录/glob 扫描；`serve` 与 `TrustProxyOptions` 对齐新签名。
 - **验收标准**：`packages/server-common` 显著瘦身；全部 Native + JS 单测与 `pnpm gen:check` 通过。
+- **落地说明**：`file/sha256_stream.mbt` 已删除并切换为 `@crypto.Sha256State`；21 处 204 路由已迁移至 `post_no_content` / `post_no_content_unit` / `put_no_content` / `delete_no_content`；`guard_group` 已补齐 `tags` 并移除组内重复标签；`err_*` 与 `parse_id_param` 已委托 `@problem.*`；`escape_like_literal` / `like_contains` 改为 `@orm_ast.*`；`db_with_actor` 改为 `QueryContext(..., now_ms?)`；`store.mbt` 已移除 `parse_redis_url` 与自研 `DistributedLock`，改用 `RedisConfig::from_url` 与 `&@runtime.DistributedLock`（`RedisDistributedLock` / `KvDistributedLock` / 兼容 V1 `sys_job_lease` 表的 `SysJobLeaseLock`）；密码哈希改为 `Argon2idHasher::hash_password_auto`；`log/sanitize.mbt` 瘦身为 22 行委托 `@security.sanitize_*`；`job-server` 与 `job_admin` 改用 `CronExpr::parse_auto`、`CronLockGuard::from_lease` 与 `lock_renew_interval_ms`；`ciallo.config.json` 已合并 `gen.migrations` 数组并切换 `gen.schemas` 为目录/glob 扫描（`OrmBundle`、`RedisHealthCheck`、`ctx.client_ip()`、`read_process_env`、`read_optional_text_file`、`serve`/`TrustProxyOptions` 已在 Wave 2 对齐）。
 
-#### - [ ] `CA-11` [P1] 精简 `packages/api-client/src/index.ts`
+#### - [x] `CA-11` [P1] 精简 `packages/api-client/src/index.ts`
 - **前置依赖**：`ciallo` v0.5 Round 4 `TASK-10`（Eden `client.raw` 与工具导出）。
 - **改造内容**：
   1. 删除顶部与 `export * from './generated/admin.client'` 重复的显式重导出块（第 24–55 行）。
   2. 基于 `client.raw(...)` 重构 `createAdminRawClient`（`uploadFile`、`fetchBlob`、`fetchFileBlobUrl`）与 `invokeProxyRaw`，删除重复的 `buildUrlWithQuery`、`resolveAuthHeader`、重试循环与 `dispatchRawError`，使两者完整继承 `timeoutMs`、`onRequest`、`onResponse`、`onError`。
   3. 复用 Eden 导出的 `extractProblemDetails` / `extractProblemMessage` / `parseContentDispositionFilename`。
 - **验收标准**：`packages/api-client` 代码行数大幅下降；`api-client` 测试、`pnpm typecheck` 与 `pnpm build:web` 通过。
+- **落地说明**：`packages/api-client/src/index.ts` 从 788 行精简至 428 行（-45.7%）；删除重复显式重导出块与自研 `extractProblemDetails` / `extractProblemMessage` / `parseContentDispositionFilename` / `buildUrlWithQuery` / `resolveAuthHeader` / 重试循环；`createAdminRawClient`（含 `uploadFile`、`fetchBlob`、`fetchFileBlobUrl`、`invokeProxyRaw`、`sendActionBeacon`）统一基于 Eden `client.raw` 构建并继承 `timeoutMs` 与 `onRequest`/`onResponse`/`onError` 钩子（`invokeProxyRaw` 保持非 2xx 返回 `ProxyRawResponse` 而不抛出异常）。
 
 ---
 
 ### Wave 4（P2）：切片深度重构与前端齐平
 
-#### - [ ] `CA-12` [P2] 真正落实垂直切片与收口裸 SQL
+#### - [x] `CA-12` [P2] 真正落实垂直切片与收口裸 SQL
 - **定位**：`packages/server-common/dto*.mbt`、`apps/admin-server/*`
 - **改造内容**：
   1. 将各业务域 DTO 从 `packages/server-common` 下沉回对应切片目录（`server-common` 仅保留跨 `admin-server`/`job-server` 共享 DTO），配合 `ciallo.config.json` `gen.schemas` 自动扫描。
   2. 按 `routes.mbt`（协议适配）/ `service.mbt`（业务逻辑与事务）/ `repo.mbt`（数据访问与行映射）拆分超长单文件，优先处理 `service_center/crud_routes.mbt`（2,045 行）、`dict/routes.mbt`（1,681 行）、`region/routes.mbt`（1,099 行）、`job_admin/routes.mbt`（947 行）、`file/routes.mbt`（809 行），目标单文件控制在 500 行以内。
   3. 借助 `ciallo` R4 `TASK-12` ORM DSL，将普通 CRUD 与动态条件查询从 132 处裸 SQL 中逐步迁回类型安全 AST（仅将复杂多表联查/闭包表批量 SQL 留在明确注释的 `repo.mbt` 白名单内）。
 - **验收标准**：`server-common` DTO 与 `.schema.gen.mbt` 体积大幅下降；OpenAPI 快照零破坏性变更（`pnpm gen:check`）；全量测试通过。
+- **落地说明**：84 个领域 DTO 已下沉至 8 个切片目录（`packages/server-common` DTO 从 1,673 行降至 262 行 `-84.3%`，`.schema.gen.mbt` 从 10,460 行降至 990 行 `-90.5%`，仅保留 `dto.mbt`、`dto_shared.mbt` 与跨服务 `dto_job.mbt`）；`ciallo.config.json` `gen.schemas` 同步扫描 `apps/admin-server/**/*.mbt`；5 个超长路由文件已全部拆分（`service_center/crud_routes.mbt` 2,264 → 6 文件 233–524 行、`dict/routes.mbt` 1,809 → 7 文件 34–493 行、`region/routes.mbt` 1,211 → 4 文件 222–323 行、`job_admin/routes.mbt` 962 → 3 文件 204–464 行、`file/routes.mbt` 835 → 3 文件 254–317 行）；`scripts/fmt-check-common.mjs` 扩展为递归校验全仓非 `.gen.mbt`；已将 `service_center` / `file` / `job_admin` / `auth` / `rbac` 中 15 处简单单表 CRUD 裸 SQL 及 3 处 `where_id_*` 条件构造迁回 `@orm_ast` DSL（`admin-server` 非测试代码剩余 107 处多表联查/闭包表/追加日志/修订计数等 `raw_query`/`raw_exec`，可按需继续演进）。
 
-#### - [ ] `CA-13` [P2] 前端齐平、测试补全与 `ciallo dev` 接入
+#### - [x] `CA-13` [P2] 前端齐平、测试补全与 `ciallo dev` 接入
 - **定位**：`apps/admin-pc/`、`apps/admin-h5/`、`apps/{admin-server,job-server}/package.json`
 - **改造内容**：
   1. `apps/admin-pc/tests/` 从 3 个测试文件逐步补齐（对标 `demo` 的 19 个），优先覆盖 `DataTable`、`CommonModal`、分页契约、请求客户端与权限/菜单/字典/区划核心逻辑。
   2. 推进 `apps/admin-h5`（当前 16 个文件 vs `demo` 113 个）按需补齐基础组件、页面与规范；统一目录命名为 `pages/` 与 `store/`（与 `demo` 及 ESLint 规则对齐）。
   3. 在 `apps/admin-server` 与 `apps/job-server` 的 `dev` / `dev:js` 脚本接入 `ciallo dev`（`ciallo` R4 `TASK-11`），提供自动重建重启与增量 `gen`。
 - **验收标准**：`pnpm lint:web && pnpm typecheck && pnpm test:web && pnpm build:web` 全部通过。
+- **落地说明**：`apps/admin-pc/tests/` 由 3 个扩展至 19 个测试文件（87 个用例，覆盖 `DataTable`、`CommonModal`/`ModalHost`/`use-overlay-session`、`api/client` 与 `ui-bridge`、`router/menu`、`auth`/`dict`/`tabs`/`app` stores 与全部核心 `utils`）；`apps/admin-h5` 已将 `src/views/` 重命名为 `src/pages/`、`src/stores/` 重命名为 `src/store/`，新增 `CommonPopup.vue` 与 `CommonDialog.vue` 并替换 `SafeAuthDialog.vue` 与业务页面中的裸 `van-dialog`/`van-popup`（同步移除 `eslint.config.ts` 遗留 `views/` 降级规则）；`apps/{admin-server,job-server}/package.json` 的 `dev` / `dev:js` 已接入 `ciallo dev --config ../../ciallo.config.json --app <name> [--target js]`。
 
 ---
 

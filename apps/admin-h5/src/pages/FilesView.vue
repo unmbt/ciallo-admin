@@ -14,7 +14,8 @@ import {
   parseTotalCount,
 } from '@web/common'
 import { api, rawApi } from '../api/client'
-import { useAuthStore } from '../stores/auth'
+import CommonPopup from '../components/CommonPopup.vue'
+import { useAuthStore } from '../store/auth'
 import type {
   BlobUrlResult,
   FileInfoResp,
@@ -361,12 +362,9 @@ onBeforeUnmount(() => {
     </van-pull-refresh>
 
     <!-- File Preview & Actions Popup -->
-    <van-popup
+    <CommonPopup
       v-model:show="previewOpen"
-      position="bottom"
-      round
-      closeable
-      :style="{ maxHeight: '85vh' }"
+      max-height="85vh"
       @closed="revokeActivePreview"
     >
       <div v-if="previewFile" class="p-4">
@@ -442,6 +440,6 @@ onBeforeUnmount(() => {
           </van-button>
         </div>
       </div>
-    </van-popup>
+    </CommonPopup>
   </div>
 </template>

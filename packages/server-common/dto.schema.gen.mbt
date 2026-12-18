@@ -11,7 +11,7 @@ pub impl @schema.Schema for PageQuery with fn schema_node(_proxy) -> @schema.Sch
     [
       @schema.ObjectField::ObjectField("pageNum", @schema.SchemaNode::integer(min=1L, max=2147483647L, meta=@schema.SchemaMeta::SchemaMeta(description="Current page number (1-based)", format="int32")), required=false, description="Current page number (1-based)"),
       @schema.ObjectField::ObjectField("pageSize", @schema.SchemaNode::integer(min=1L, max=200L, meta=@schema.SchemaMeta::SchemaMeta(description="Page size (1..200)", format="int32")), required=false, description="Page size (1..200)"),
-      @schema.ObjectField::ObjectField("keyword", @schema.schema_ref_of((None : String?)), required=false, description="Optional search keyword"),
+      @schema.field_of("keyword", (None : String?), required=false, description="Optional search keyword"),
     ],
     schema_id?=@schema.Schema::schema_id((None : PageQuery?)),
     meta=@schema.SchemaMeta::SchemaMeta(description="Standard pagination query parameters (`?pageNum=1&pageSize=20&keyword=...`)"),
@@ -20,30 +20,15 @@ pub impl @schema.Schema for PageQuery with fn schema_node(_proxy) -> @schema.Sch
 
 ///|
 pub impl @schema.Schema for PageQuery with fn schema_ref(_proxy) -> @schema.SchemaNode {
-  let id = @schema.Schema::schema_id((None : PageQuery?)).unwrap_or("PageQuery")
-  @schema.SchemaNode::schema_ref(id~, build=() => @schema.Schema::schema_node((None : PageQuery?)))
-}
-
-///|
-pub impl @schema.Schema for PageQuery with fn contains_dynamic_or_sensitive(_proxy) -> Bool {
-  false
+  @schema.lazy_schema_ref("PageQuery", (None : PageQuery?))
 }
 
 ///|
 pub impl ToJson for PageQuery with fn to_json(self) -> Json {
   let __m : Map[String, Json] = Map([])
-  match self.page_num {
-    Some(inner) => __m["pageNum"] = ToJson::to_json(inner)
-    None => ()
-  }
-  match self.page_size {
-    Some(inner) => __m["pageSize"] = ToJson::to_json(inner)
-    None => ()
-  }
-  match self.keyword {
-    Some(inner) => __m["keyword"] = ToJson::to_json(inner)
-    None => ()
-  }
+  @schema.set_opt_json(__m, "pageNum", self.page_num)
+  @schema.set_opt_json(__m, "pageSize", self.page_size)
+  @schema.set_opt_json(__m, "keyword", self.keyword)
   Json::object(__m)
 }
 
@@ -52,23 +37,11 @@ pub extend PageQuery with ToJson::{to_json}
 
 ///|
 pub impl FromJson for PageQuery with fn from_json(json, path) -> PageQuery raise {
-  match json {
-    Object(__m) => {
-      let _f0 : Int32? = match __m.get("pageNum") {
-        Some(Null) | None => None
-        Some(raw) => Some(FromJson::from_json(raw, path.add_key("pageNum")))
-      }
-      let _f1 : Int32? = match __m.get("pageSize") {
-        Some(Null) | None => None
-        Some(raw) => Some(FromJson::from_json(raw, path.add_key("pageSize")))
-      }
-      let _f2 : String? = match __m.get("keyword") {
-        Some(Null) | None => None
-        Some(raw) => Some(FromJson::from_json(raw, path.add_key("keyword")))
-      }
-      PageQuery::{ page_num: _f0, page_size: _f1, keyword: _f2 }
-    }
-    _ => raise path.error("expected JSON object for PageQuery")
+  let __m = @schema.expect_json_object(json, path, "PageQuery")
+  PageQuery::{
+    page_num: @schema.opt_json_field(__m, "pageNum", path),
+    page_size: @schema.opt_json_field(__m, "pageSize", path),
+    keyword: @schema.opt_json_field(__m, "keyword", path),
   }
 }
 
@@ -84,10 +57,10 @@ pub impl[T : @schema.Schema] @schema.Schema for PageResult[T] with fn schema_id(
 pub impl[T : @schema.Schema] @schema.Schema for PageResult[T] with fn schema_node(_proxy) -> @schema.SchemaNode {
   @schema.SchemaNode::object(
     [
-      @schema.ObjectField::ObjectField("pageNum", @schema.schema_ref_of((None : Int32?))),
-      @schema.ObjectField::ObjectField("pageSize", @schema.schema_ref_of((None : Int32?))),
-      @schema.ObjectField::ObjectField("totalCount", @schema.schema_ref_of((None : Int64?))),
-      @schema.ObjectField::ObjectField("records", @schema.schema_ref_of((None : Array[T]?))),
+      @schema.field_of("pageNum", (None : Int32?)),
+      @schema.field_of("pageSize", (None : Int32?)),
+      @schema.field_of("totalCount", (None : Int64?)),
+      @schema.field_of("records", (None : Array[T]?)),
     ],
     schema_id?=@schema.Schema::schema_id((None : PageResult[T]?)),
     meta=@schema.SchemaMeta::SchemaMeta(description="Generic paginated response envelope"),
@@ -96,8 +69,7 @@ pub impl[T : @schema.Schema] @schema.Schema for PageResult[T] with fn schema_nod
 
 ///|
 pub impl[T : @schema.Schema] @schema.Schema for PageResult[T] with fn schema_ref(_proxy) -> @schema.SchemaNode {
-  let id = @schema.Schema::schema_id((None : PageResult[T]?)).unwrap_or("PageResult")
-  @schema.SchemaNode::schema_ref(id~, build=() => @schema.Schema::schema_node((None : PageResult[T]?)))
+  @schema.lazy_schema_ref("PageResult", (None : PageResult[T]?))
 }
 
 ///|
@@ -106,12 +78,7 @@ let _ciallo_visiting_PageResult : Map[String, Bool] = Map([])
 ///|
 pub impl[T : @schema.Schema] @schema.Schema for PageResult[T] with fn contains_dynamic_or_sensitive(_proxy) -> Bool {
   let sid = @schema.Schema::schema_id((None : PageResult[T]?)).unwrap_or("PageResult")
-  if _ciallo_visiting_PageResult.contains(sid) {
-    return false
-  }
-  _ciallo_visiting_PageResult[sid] = true
-  defer _ciallo_visiting_PageResult.remove(sid)
-  @schema.Schema::contains_dynamic_or_sensitive((None : Array[T]?))
+  @schema.with_visiting_key(_ciallo_visiting_PageResult, sid, () => @schema.Schema::contains_dynamic_or_sensitive((None : Array[T]?)))
 }
 
 ///|
@@ -129,27 +96,12 @@ pub extend PageResult with ToJson::{to_json}
 
 ///|
 pub impl[T : FromJson] FromJson for PageResult[T] with fn from_json(json, path) -> PageResult[T] raise {
-  match json {
-    Object(__m) => {
-      let _f0 : Int32 = match __m.get("pageNum") {
-        Some(raw) => FromJson::from_json(raw, path.add_key("pageNum"))
-        None => raise path.add_key("pageNum").error("missing required field 'pageNum'")
-      }
-      let _f1 : Int32 = match __m.get("pageSize") {
-        Some(raw) => FromJson::from_json(raw, path.add_key("pageSize"))
-        None => raise path.add_key("pageSize").error("missing required field 'pageSize'")
-      }
-      let _f2 : Int64 = match __m.get("totalCount") {
-        Some(raw) => FromJson::from_json(raw, path.add_key("totalCount"))
-        None => raise path.add_key("totalCount").error("missing required field 'totalCount'")
-      }
-      let _f3 : Array[T] = match __m.get("records") {
-        Some(raw) => FromJson::from_json(raw, path.add_key("records"))
-        None => raise path.add_key("records").error("missing required field 'records'")
-      }
-      PageResult::{ page_num: _f0, page_size: _f1, total_count: _f2, records: _f3 }
-    }
-    _ => raise path.error("expected JSON object for PageResult")
+  let __m = @schema.expect_json_object(json, path, "PageResult")
+  PageResult::{
+    page_num: @schema.req_json_field(__m, "pageNum", path),
+    page_size: @schema.req_json_field(__m, "pageSize", path),
+    total_count: @schema.req_json_field(__m, "totalCount", path),
+    records: @schema.req_json_field(__m, "records", path),
   }
 }
 
@@ -162,12 +114,12 @@ pub impl @schema.Schema for UserItem with fn schema_id(_proxy) -> String? {
 pub impl @schema.Schema for UserItem with fn schema_node(_proxy) -> @schema.SchemaNode {
   @schema.SchemaNode::object(
     [
-      @schema.ObjectField::ObjectField("userId", @schema.schema_ref_of((None : Int64?))),
-      @schema.ObjectField::ObjectField("userName", @schema.schema_ref_of((None : String?))),
-      @schema.ObjectField::ObjectField("nickName", @schema.schema_ref_of((None : String?))),
-      @schema.ObjectField::ObjectField("deptId", @schema.schema_ref_of((None : Int64?)), required=false),
-      @schema.ObjectField::ObjectField("status", @schema.schema_ref_of((None : Int32?))),
-      @schema.ObjectField::ObjectField("createdAt", @schema.schema_ref_of((None : Int64?))),
+      @schema.field_of("userId", (None : Int64?)),
+      @schema.field_of("userName", (None : String?)),
+      @schema.field_of("nickName", (None : String?)),
+      @schema.field_of("deptId", (None : Int64?), required=false),
+      @schema.field_of("status", (None : Int32?)),
+      @schema.field_of("createdAt", (None : Int64?)),
     ],
     schema_id?=@schema.Schema::schema_id((None : UserItem?)),
     meta=@schema.SchemaMeta::SchemaMeta(description="System user view item (sensitive `password_hash` automatically stripped by Track 2 normalization)"),
@@ -176,8 +128,7 @@ pub impl @schema.Schema for UserItem with fn schema_node(_proxy) -> @schema.Sche
 
 ///|
 pub impl @schema.Schema for UserItem with fn schema_ref(_proxy) -> @schema.SchemaNode {
-  let id = @schema.Schema::schema_id((None : UserItem?)).unwrap_or("UserItem")
-  @schema.SchemaNode::schema_ref(id~, build=() => @schema.Schema::schema_node((None : UserItem?)))
+  @schema.lazy_schema_ref("UserItem", (None : UserItem?))
 }
 
 ///|
@@ -191,10 +142,7 @@ pub impl ToJson for UserItem with fn to_json(self) -> Json {
   __m["userId"] = ToJson::to_json(self.user_id)
   __m["userName"] = ToJson::to_json(self.user_name)
   __m["nickName"] = ToJson::to_json(self.nick_name)
-  match self.dept_id {
-    Some(inner) => __m["deptId"] = ToJson::to_json(inner)
-    None => ()
-  }
+  @schema.set_opt_json(__m, "deptId", self.dept_id)
   __m["status"] = ToJson::to_json(self.status)
   __m["createdAt"] = ToJson::to_json(self.created_at)
   __m["passwordHash"] = ToJson::to_json(self.password_hash)
@@ -206,39 +154,15 @@ pub extend UserItem with ToJson::{to_json}
 
 ///|
 pub impl FromJson for UserItem with fn from_json(json, path) -> UserItem raise {
-  match json {
-    Object(__m) => {
-      let _f0 : Int64 = match __m.get("userId") {
-        Some(raw) => FromJson::from_json(raw, path.add_key("userId"))
-        None => raise path.add_key("userId").error("missing required field 'userId'")
-      }
-      let _f1 : String = match __m.get("userName") {
-        Some(raw) => FromJson::from_json(raw, path.add_key("userName"))
-        None => raise path.add_key("userName").error("missing required field 'userName'")
-      }
-      let _f2 : String = match __m.get("nickName") {
-        Some(raw) => FromJson::from_json(raw, path.add_key("nickName"))
-        None => raise path.add_key("nickName").error("missing required field 'nickName'")
-      }
-      let _f3 : Int64? = match __m.get("deptId") {
-        Some(Null) | None => None
-        Some(raw) => Some(FromJson::from_json(raw, path.add_key("deptId")))
-      }
-      let _f4 : Int32 = match __m.get("status") {
-        Some(raw) => FromJson::from_json(raw, path.add_key("status"))
-        None => raise path.add_key("status").error("missing required field 'status'")
-      }
-      let _f5 : Int64 = match __m.get("createdAt") {
-        Some(raw) => FromJson::from_json(raw, path.add_key("createdAt"))
-        None => raise path.add_key("createdAt").error("missing required field 'createdAt'")
-      }
-      let _f6 : String = match __m.get("passwordHash") {
-        Some(raw) => FromJson::from_json(raw, path.add_key("passwordHash"))
-        None => raise path.add_key("passwordHash").error("missing required field 'passwordHash'")
-      }
-      UserItem::{ user_id: _f0, user_name: _f1, nick_name: _f2, dept_id: _f3, status: _f4, created_at: _f5, password_hash: _f6 }
-    }
-    _ => raise path.error("expected JSON object for UserItem")
+  let __m = @schema.expect_json_object(json, path, "UserItem")
+  UserItem::{
+    user_id: @schema.req_json_field(__m, "userId", path),
+    user_name: @schema.req_json_field(__m, "userName", path),
+    nick_name: @schema.req_json_field(__m, "nickName", path),
+    dept_id: @schema.opt_json_field(__m, "deptId", path),
+    status: @schema.req_json_field(__m, "status", path),
+    created_at: @schema.req_json_field(__m, "createdAt", path),
+    password_hash: @schema.req_json_field(__m, "passwordHash", path),
   }
 }
 
@@ -251,10 +175,10 @@ pub impl @schema.Schema for CreateUserReq with fn schema_id(_proxy) -> String? {
 pub impl @schema.Schema for CreateUserReq with fn schema_node(_proxy) -> @schema.SchemaNode {
   @schema.SchemaNode::object(
     [
-      @schema.ObjectField::ObjectField("userName", @schema.SchemaNode::string(min_len=2, max_len=64, meta=@schema.SchemaMeta::SchemaMeta())),
-      @schema.ObjectField::ObjectField("nickName", @schema.SchemaNode::string(min_len=1, max_len=64, meta=@schema.SchemaMeta::SchemaMeta())),
-      @schema.ObjectField::ObjectField("deptId", @schema.schema_ref_of((None : Int64?)), required=false),
-      @schema.ObjectField::ObjectField("password", @schema.SchemaNode::string(min_len=6, max_len=128, meta=@schema.SchemaMeta::SchemaMeta())),
+      @schema.ObjectField::ObjectField("userName", @schema.SchemaNode::string(min_len=2, max_len=64)),
+      @schema.ObjectField::ObjectField("nickName", @schema.SchemaNode::string(min_len=1, max_len=64)),
+      @schema.field_of("deptId", (None : Int64?), required=false),
+      @schema.ObjectField::ObjectField("password", @schema.SchemaNode::string(min_len=6, max_len=128)),
     ],
     schema_id?=@schema.Schema::schema_id((None : CreateUserReq?)),
     meta=@schema.SchemaMeta::SchemaMeta(description="Create system user request"),
@@ -263,13 +187,7 @@ pub impl @schema.Schema for CreateUserReq with fn schema_node(_proxy) -> @schema
 
 ///|
 pub impl @schema.Schema for CreateUserReq with fn schema_ref(_proxy) -> @schema.SchemaNode {
-  let id = @schema.Schema::schema_id((None : CreateUserReq?)).unwrap_or("CreateUserReq")
-  @schema.SchemaNode::schema_ref(id~, build=() => @schema.Schema::schema_node((None : CreateUserReq?)))
-}
-
-///|
-pub impl @schema.Schema for CreateUserReq with fn contains_dynamic_or_sensitive(_proxy) -> Bool {
-  false
+  @schema.lazy_schema_ref("CreateUserReq", (None : CreateUserReq?))
 }
 
 ///|
@@ -277,10 +195,7 @@ pub impl ToJson for CreateUserReq with fn to_json(self) -> Json {
   let __m : Map[String, Json] = Map([])
   __m["userName"] = ToJson::to_json(self.user_name)
   __m["nickName"] = ToJson::to_json(self.nick_name)
-  match self.dept_id {
-    Some(inner) => __m["deptId"] = ToJson::to_json(inner)
-    None => ()
-  }
+  @schema.set_opt_json(__m, "deptId", self.dept_id)
   __m["password"] = ToJson::to_json(self.password)
   Json::object(__m)
 }
@@ -290,27 +205,12 @@ pub extend CreateUserReq with ToJson::{to_json}
 
 ///|
 pub impl FromJson for CreateUserReq with fn from_json(json, path) -> CreateUserReq raise {
-  match json {
-    Object(__m) => {
-      let _f0 : String = match __m.get("userName") {
-        Some(raw) => FromJson::from_json(raw, path.add_key("userName"))
-        None => raise path.add_key("userName").error("missing required field 'userName'")
-      }
-      let _f1 : String = match __m.get("nickName") {
-        Some(raw) => FromJson::from_json(raw, path.add_key("nickName"))
-        None => raise path.add_key("nickName").error("missing required field 'nickName'")
-      }
-      let _f2 : Int64? = match __m.get("deptId") {
-        Some(Null) | None => None
-        Some(raw) => Some(FromJson::from_json(raw, path.add_key("deptId")))
-      }
-      let _f3 : String = match __m.get("password") {
-        Some(raw) => FromJson::from_json(raw, path.add_key("password"))
-        None => raise path.add_key("password").error("missing required field 'password'")
-      }
-      CreateUserReq::{ user_name: _f0, nick_name: _f1, dept_id: _f2, password: _f3 }
-    }
-    _ => raise path.error("expected JSON object for CreateUserReq")
+  let __m = @schema.expect_json_object(json, path, "CreateUserReq")
+  CreateUserReq::{
+    user_name: @schema.req_json_field(__m, "userName", path),
+    nick_name: @schema.req_json_field(__m, "nickName", path),
+    dept_id: @schema.opt_json_field(__m, "deptId", path),
+    password: @schema.req_json_field(__m, "password", path),
   }
 }
 
@@ -323,10 +223,10 @@ pub impl @schema.Schema for DictItem with fn schema_id(_proxy) -> String? {
 pub impl @schema.Schema for DictItem with fn schema_node(_proxy) -> @schema.SchemaNode {
   @schema.SchemaNode::object(
     [
-      @schema.ObjectField::ObjectField("dictCode", @schema.schema_ref_of((None : String?))),
-      @schema.ObjectField::ObjectField("dictLabel", @schema.schema_ref_of((None : String?))),
-      @schema.ObjectField::ObjectField("dictValue", @schema.schema_ref_of((None : String?))),
-      @schema.ObjectField::ObjectField("sortOrder", @schema.schema_ref_of((None : Int32?))),
+      @schema.field_of("dictCode", (None : String?)),
+      @schema.field_of("dictLabel", (None : String?)),
+      @schema.field_of("dictValue", (None : String?)),
+      @schema.field_of("sortOrder", (None : Int32?)),
     ],
     schema_id?=@schema.Schema::schema_id((None : DictItem?)),
     meta=@schema.SchemaMeta::SchemaMeta(description="Dictionary entry item"),
@@ -335,13 +235,7 @@ pub impl @schema.Schema for DictItem with fn schema_node(_proxy) -> @schema.Sche
 
 ///|
 pub impl @schema.Schema for DictItem with fn schema_ref(_proxy) -> @schema.SchemaNode {
-  let id = @schema.Schema::schema_id((None : DictItem?)).unwrap_or("DictItem")
-  @schema.SchemaNode::schema_ref(id~, build=() => @schema.Schema::schema_node((None : DictItem?)))
-}
-
-///|
-pub impl @schema.Schema for DictItem with fn contains_dynamic_or_sensitive(_proxy) -> Bool {
-  false
+  @schema.lazy_schema_ref("DictItem", (None : DictItem?))
 }
 
 ///|
@@ -359,27 +253,12 @@ pub extend DictItem with ToJson::{to_json}
 
 ///|
 pub impl FromJson for DictItem with fn from_json(json, path) -> DictItem raise {
-  match json {
-    Object(__m) => {
-      let _f0 : String = match __m.get("dictCode") {
-        Some(raw) => FromJson::from_json(raw, path.add_key("dictCode"))
-        None => raise path.add_key("dictCode").error("missing required field 'dictCode'")
-      }
-      let _f1 : String = match __m.get("dictLabel") {
-        Some(raw) => FromJson::from_json(raw, path.add_key("dictLabel"))
-        None => raise path.add_key("dictLabel").error("missing required field 'dictLabel'")
-      }
-      let _f2 : String = match __m.get("dictValue") {
-        Some(raw) => FromJson::from_json(raw, path.add_key("dictValue"))
-        None => raise path.add_key("dictValue").error("missing required field 'dictValue'")
-      }
-      let _f3 : Int32 = match __m.get("sortOrder") {
-        Some(raw) => FromJson::from_json(raw, path.add_key("sortOrder"))
-        None => raise path.add_key("sortOrder").error("missing required field 'sortOrder'")
-      }
-      DictItem::{ dict_code: _f0, dict_label: _f1, dict_value: _f2, sort_order: _f3 }
-    }
-    _ => raise path.error("expected JSON object for DictItem")
+  let __m = @schema.expect_json_object(json, path, "DictItem")
+  DictItem::{
+    dict_code: @schema.req_json_field(__m, "dictCode", path),
+    dict_label: @schema.req_json_field(__m, "dictLabel", path),
+    dict_value: @schema.req_json_field(__m, "dictValue", path),
+    sort_order: @schema.req_json_field(__m, "sortOrder", path),
   }
 }
 
@@ -392,10 +271,10 @@ pub impl @schema.Schema for SystemInfoResp with fn schema_id(_proxy) -> String? 
 pub impl @schema.Schema for SystemInfoResp with fn schema_node(_proxy) -> @schema.SchemaNode {
   @schema.SchemaNode::object(
     [
-      @schema.ObjectField::ObjectField("appName", @schema.schema_ref_of((None : String?))),
-      @schema.ObjectField::ObjectField("runtimeTarget", @schema.schema_ref_of((None : String?))),
-      @schema.ObjectField::ObjectField("dbDialect", @schema.schema_ref_of((None : String?))),
-      @schema.ObjectField::ObjectField("serverTimeMs", @schema.schema_ref_of((None : Int64?))),
+      @schema.field_of("appName", (None : String?)),
+      @schema.field_of("runtimeTarget", (None : String?)),
+      @schema.field_of("dbDialect", (None : String?)),
+      @schema.field_of("serverTimeMs", (None : Int64?)),
     ],
     schema_id?=@schema.Schema::schema_id((None : SystemInfoResp?)),
     meta=@schema.SchemaMeta::SchemaMeta(description="Backend runtime & database metadata response"),
@@ -404,13 +283,7 @@ pub impl @schema.Schema for SystemInfoResp with fn schema_node(_proxy) -> @schem
 
 ///|
 pub impl @schema.Schema for SystemInfoResp with fn schema_ref(_proxy) -> @schema.SchemaNode {
-  let id = @schema.Schema::schema_id((None : SystemInfoResp?)).unwrap_or("SystemInfoResp")
-  @schema.SchemaNode::schema_ref(id~, build=() => @schema.Schema::schema_node((None : SystemInfoResp?)))
-}
-
-///|
-pub impl @schema.Schema for SystemInfoResp with fn contains_dynamic_or_sensitive(_proxy) -> Bool {
-  false
+  @schema.lazy_schema_ref("SystemInfoResp", (None : SystemInfoResp?))
 }
 
 ///|
@@ -428,27 +301,12 @@ pub extend SystemInfoResp with ToJson::{to_json}
 
 ///|
 pub impl FromJson for SystemInfoResp with fn from_json(json, path) -> SystemInfoResp raise {
-  match json {
-    Object(__m) => {
-      let _f0 : String = match __m.get("appName") {
-        Some(raw) => FromJson::from_json(raw, path.add_key("appName"))
-        None => raise path.add_key("appName").error("missing required field 'appName'")
-      }
-      let _f1 : String = match __m.get("runtimeTarget") {
-        Some(raw) => FromJson::from_json(raw, path.add_key("runtimeTarget"))
-        None => raise path.add_key("runtimeTarget").error("missing required field 'runtimeTarget'")
-      }
-      let _f2 : String = match __m.get("dbDialect") {
-        Some(raw) => FromJson::from_json(raw, path.add_key("dbDialect"))
-        None => raise path.add_key("dbDialect").error("missing required field 'dbDialect'")
-      }
-      let _f3 : Int64 = match __m.get("serverTimeMs") {
-        Some(raw) => FromJson::from_json(raw, path.add_key("serverTimeMs"))
-        None => raise path.add_key("serverTimeMs").error("missing required field 'serverTimeMs'")
-      }
-      SystemInfoResp::{ app_name: _f0, runtime_target: _f1, db_dialect: _f2, server_time_ms: _f3 }
-    }
-    _ => raise path.error("expected JSON object for SystemInfoResp")
+  let __m = @schema.expect_json_object(json, path, "SystemInfoResp")
+  SystemInfoResp::{
+    app_name: @schema.req_json_field(__m, "appName", path),
+    runtime_target: @schema.req_json_field(__m, "runtimeTarget", path),
+    db_dialect: @schema.req_json_field(__m, "dbDialect", path),
+    server_time_ms: @schema.req_json_field(__m, "serverTimeMs", path),
   }
 }
 
@@ -461,10 +319,10 @@ pub impl @schema.Schema for JobStatusItem with fn schema_id(_proxy) -> String? {
 pub impl @schema.Schema for JobStatusItem with fn schema_node(_proxy) -> @schema.SchemaNode {
   @schema.SchemaNode::object(
     [
-      @schema.ObjectField::ObjectField("jobCode", @schema.schema_ref_of((None : String?))),
-      @schema.ObjectField::ObjectField("jobName", @schema.schema_ref_of((None : String?))),
-      @schema.ObjectField::ObjectField("cronExpr", @schema.schema_ref_of((None : String?))),
-      @schema.ObjectField::ObjectField("enabled", @schema.schema_ref_of((None : Bool?))),
+      @schema.field_of("jobCode", (None : String?)),
+      @schema.field_of("jobName", (None : String?)),
+      @schema.field_of("cronExpr", (None : String?)),
+      @schema.field_of("enabled", (None : Bool?)),
     ],
     schema_id?=@schema.Schema::schema_id((None : JobStatusItem?)),
     meta=@schema.SchemaMeta::SchemaMeta(description="Scheduled job status item exposed by `job-server`"),
@@ -473,13 +331,7 @@ pub impl @schema.Schema for JobStatusItem with fn schema_node(_proxy) -> @schema
 
 ///|
 pub impl @schema.Schema for JobStatusItem with fn schema_ref(_proxy) -> @schema.SchemaNode {
-  let id = @schema.Schema::schema_id((None : JobStatusItem?)).unwrap_or("JobStatusItem")
-  @schema.SchemaNode::schema_ref(id~, build=() => @schema.Schema::schema_node((None : JobStatusItem?)))
-}
-
-///|
-pub impl @schema.Schema for JobStatusItem with fn contains_dynamic_or_sensitive(_proxy) -> Bool {
-  false
+  @schema.lazy_schema_ref("JobStatusItem", (None : JobStatusItem?))
 }
 
 ///|
@@ -497,26 +349,11 @@ pub extend JobStatusItem with ToJson::{to_json}
 
 ///|
 pub impl FromJson for JobStatusItem with fn from_json(json, path) -> JobStatusItem raise {
-  match json {
-    Object(__m) => {
-      let _f0 : String = match __m.get("jobCode") {
-        Some(raw) => FromJson::from_json(raw, path.add_key("jobCode"))
-        None => raise path.add_key("jobCode").error("missing required field 'jobCode'")
-      }
-      let _f1 : String = match __m.get("jobName") {
-        Some(raw) => FromJson::from_json(raw, path.add_key("jobName"))
-        None => raise path.add_key("jobName").error("missing required field 'jobName'")
-      }
-      let _f2 : String = match __m.get("cronExpr") {
-        Some(raw) => FromJson::from_json(raw, path.add_key("cronExpr"))
-        None => raise path.add_key("cronExpr").error("missing required field 'cronExpr'")
-      }
-      let _f3 : Bool = match __m.get("enabled") {
-        Some(raw) => FromJson::from_json(raw, path.add_key("enabled"))
-        None => raise path.add_key("enabled").error("missing required field 'enabled'")
-      }
-      JobStatusItem::{ job_code: _f0, job_name: _f1, cron_expr: _f2, enabled: _f3 }
-    }
-    _ => raise path.error("expected JSON object for JobStatusItem")
+  let __m = @schema.expect_json_object(json, path, "JobStatusItem")
+  JobStatusItem::{
+    job_code: @schema.req_json_field(__m, "jobCode", path),
+    job_name: @schema.req_json_field(__m, "jobName", path),
+    cron_expr: @schema.req_json_field(__m, "cronExpr", path),
+    enabled: @schema.req_json_field(__m, "enabled", path),
   }
 }

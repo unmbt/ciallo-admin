@@ -238,3 +238,24 @@ async test "RBAC full E2E: users, SafeAuth replay, kick-on-disable, role tree cy
   assert_eq(admin.delete("/api/v1/system/menus/\{btn_id}").status, 204)
   assert_eq(admin.delete("/api/v1/system/menus/\{dir_id}").status, 204)
 }
+
+///|
+test "RoleTreeItem self-referential camelCase round-trip" {
+  let role_tree : @rbac.RoleTreeItem = {
+    id: 1L,
+    parent_id: 0L,
+    role_code: "ROLE_SUPER_ADMIN",
+    role_name: "Super Admin",
+    sort_order: 1,
+    status: 1,
+    data_scope: 1,
+    user_count: 1L,
+    remark: None,
+    children: [],
+  }
+  let rj = role_tree.to_json()
+  assert_true(rj.stringify().contains("\"roleCode\":\"ROLE_SUPER_ADMIN\""))
+  assert_true(rj.stringify().contains("\"userCount\":\"1\""))
+  let rback : @rbac.RoleTreeItem = @json.from_json(rj)
+  assert_eq(rback, role_tree)
+}

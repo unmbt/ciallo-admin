@@ -143,7 +143,7 @@ fn DictItemTree::height(
 fn DictItemTree::to_resp(
   self : DictItemTree,
   row : DictItemRow,
-) -> @common.DictItemResp {
+) -> DictItemResp {
   {
     id: row.id,
     type_id: row.type_id,
@@ -159,7 +159,7 @@ fn DictItemTree::to_resp(
 }
 
 ///|
-fn DictItemRow::to_lookup(self : DictItemRow) -> @common.DictLookupItem {
+fn DictItemRow::to_lookup(self : DictItemRow) -> DictLookupItem {
   {
     id: self.id,
     value: self.item_value,

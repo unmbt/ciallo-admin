@@ -3,8 +3,8 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "moon run cmd/native --target native",
-    "dev:js": "moon run cmd/node --target js",
+    "dev": "ciallo dev --config ../../ciallo.config.json --app job-server",
+    "dev:js": "ciallo dev --config ../../ciallo.config.json --app job-server --target js",
     "build": "moon build cmd/native --target native --release --deny-warn",
     "build:js": "moon build cmd/node --target js --release --deny-warn",
     "test": "moon test -p unmbt/ciallo-job-server --target native --deny-warn"

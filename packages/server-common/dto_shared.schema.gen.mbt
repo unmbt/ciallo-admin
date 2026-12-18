@@ -9,7 +9,7 @@ pub impl @schema.Schema for BatchIdsReq with fn schema_id(_proxy) -> String? {
 pub impl @schema.Schema for BatchIdsReq with fn schema_node(_proxy) -> @schema.SchemaNode {
   @schema.SchemaNode::object(
     [
-      @schema.ObjectField::ObjectField("ids", @schema.schema_ref_of((None : Array[Int64]?))),
+      @schema.field_of("ids", (None : Array[Int64]?)),
     ],
     schema_id?=@schema.Schema::schema_id((None : BatchIdsReq?)),
     meta=@schema.SchemaMeta::SchemaMeta(description="Batch ID list request (1..100 positive IDs)"),
@@ -18,21 +18,7 @@ pub impl @schema.Schema for BatchIdsReq with fn schema_node(_proxy) -> @schema.S
 
 ///|
 pub impl @schema.Schema for BatchIdsReq with fn schema_ref(_proxy) -> @schema.SchemaNode {
-  let id = @schema.Schema::schema_id((None : BatchIdsReq?)).unwrap_or("BatchIdsReq")
-  @schema.SchemaNode::schema_ref(id~, build=() => @schema.Schema::schema_node((None : BatchIdsReq?)))
-}
-
-///|
-let _ciallo_visiting_BatchIdsReq : Ref[Bool] = { val: false, }
-
-///|
-pub impl @schema.Schema for BatchIdsReq with fn contains_dynamic_or_sensitive(_proxy) -> Bool {
-  if _ciallo_visiting_BatchIdsReq.val {
-    return false
-  }
-  _ciallo_visiting_BatchIdsReq.val = true
-  defer { _ciallo_visiting_BatchIdsReq.val = false }
-  @schema.Schema::contains_dynamic_or_sensitive((None : Array[Int64]?))
+  @schema.lazy_schema_ref("BatchIdsReq", (None : BatchIdsReq?))
 }
 
 ///|
@@ -47,15 +33,9 @@ pub extend BatchIdsReq with ToJson::{to_json}
 
 ///|
 pub impl FromJson for BatchIdsReq with fn from_json(json, path) -> BatchIdsReq raise {
-  match json {
-    Object(__m) => {
-      let _f0 : Array[Int64] = match __m.get("ids") {
-        Some(raw) => FromJson::from_json(raw, path.add_key("ids"))
-        None => raise path.add_key("ids").error("missing required field 'ids'")
-      }
-      BatchIdsReq::{ ids: _f0 }
-    }
-    _ => raise path.error("expected JSON object for BatchIdsReq")
+  let __m = @schema.expect_json_object(json, path, "BatchIdsReq")
+  BatchIdsReq::{
+    ids: @schema.req_json_field(__m, "ids", path),
   }
 }
 
@@ -77,13 +57,7 @@ pub impl @schema.Schema for ChangeStatusReq with fn schema_node(_proxy) -> @sche
 
 ///|
 pub impl @schema.Schema for ChangeStatusReq with fn schema_ref(_proxy) -> @schema.SchemaNode {
-  let id = @schema.Schema::schema_id((None : ChangeStatusReq?)).unwrap_or("ChangeStatusReq")
-  @schema.SchemaNode::schema_ref(id~, build=() => @schema.Schema::schema_node((None : ChangeStatusReq?)))
-}
-
-///|
-pub impl @schema.Schema for ChangeStatusReq with fn contains_dynamic_or_sensitive(_proxy) -> Bool {
-  false
+  @schema.lazy_schema_ref("ChangeStatusReq", (None : ChangeStatusReq?))
 }
 
 ///|
@@ -98,15 +72,9 @@ pub extend ChangeStatusReq with ToJson::{to_json}
 
 ///|
 pub impl FromJson for ChangeStatusReq with fn from_json(json, path) -> ChangeStatusReq raise {
-  match json {
-    Object(__m) => {
-      let _f0 : Int32 = match __m.get("status") {
-        Some(raw) => FromJson::from_json(raw, path.add_key("status"))
-        None => raise path.add_key("status").error("missing required field 'status'")
-      }
-      ChangeStatusReq::{ status: _f0 }
-    }
-    _ => raise path.error("expected JSON object for ChangeStatusReq")
+  let __m = @schema.expect_json_object(json, path, "ChangeStatusReq")
+  ChangeStatusReq::{
+    status: @schema.req_json_field(__m, "status", path),
   }
 }
 
@@ -119,7 +87,7 @@ pub impl @schema.Schema for VersionedStatusReq with fn schema_id(_proxy) -> Stri
 pub impl @schema.Schema for VersionedStatusReq with fn schema_node(_proxy) -> @schema.SchemaNode {
   @schema.SchemaNode::object(
     [
-      @schema.ObjectField::ObjectField("version", @schema.schema_ref_of((None : Int64?))),
+      @schema.field_of("version", (None : Int64?)),
       @schema.ObjectField::ObjectField("status", @schema.SchemaNode::integer(min=0L, max=1L, meta=@schema.SchemaMeta::SchemaMeta(format="int32"))),
     ],
     schema_id?=@schema.Schema::schema_id((None : VersionedStatusReq?)),
@@ -129,13 +97,7 @@ pub impl @schema.Schema for VersionedStatusReq with fn schema_node(_proxy) -> @s
 
 ///|
 pub impl @schema.Schema for VersionedStatusReq with fn schema_ref(_proxy) -> @schema.SchemaNode {
-  let id = @schema.Schema::schema_id((None : VersionedStatusReq?)).unwrap_or("VersionedStatusReq")
-  @schema.SchemaNode::schema_ref(id~, build=() => @schema.Schema::schema_node((None : VersionedStatusReq?)))
-}
-
-///|
-pub impl @schema.Schema for VersionedStatusReq with fn contains_dynamic_or_sensitive(_proxy) -> Bool {
-  false
+  @schema.lazy_schema_ref("VersionedStatusReq", (None : VersionedStatusReq?))
 }
 
 ///|
@@ -151,19 +113,10 @@ pub extend VersionedStatusReq with ToJson::{to_json}
 
 ///|
 pub impl FromJson for VersionedStatusReq with fn from_json(json, path) -> VersionedStatusReq raise {
-  match json {
-    Object(__m) => {
-      let _f0 : Int64 = match __m.get("version") {
-        Some(raw) => FromJson::from_json(raw, path.add_key("version"))
-        None => raise path.add_key("version").error("missing required field 'version'")
-      }
-      let _f1 : Int32 = match __m.get("status") {
-        Some(raw) => FromJson::from_json(raw, path.add_key("status"))
-        None => raise path.add_key("status").error("missing required field 'status'")
-      }
-      VersionedStatusReq::{ version: _f0, status: _f1 }
-    }
-    _ => raise path.error("expected JSON object for VersionedStatusReq")
+  let __m = @schema.expect_json_object(json, path, "VersionedStatusReq")
+  VersionedStatusReq::{
+    version: @schema.req_json_field(__m, "version", path),
+    status: @schema.req_json_field(__m, "status", path),
   }
 }
 
@@ -176,7 +129,7 @@ pub impl @schema.Schema for RevisionStatusReq with fn schema_id(_proxy) -> Strin
 pub impl @schema.Schema for RevisionStatusReq with fn schema_node(_proxy) -> @schema.SchemaNode {
   @schema.SchemaNode::object(
     [
-      @schema.ObjectField::ObjectField("revision", @schema.schema_ref_of((None : Int64?))),
+      @schema.field_of("revision", (None : Int64?)),
       @schema.ObjectField::ObjectField("status", @schema.SchemaNode::integer(min=0L, max=1L, meta=@schema.SchemaMeta::SchemaMeta(format="int32"))),
     ],
     schema_id?=@schema.Schema::schema_id((None : RevisionStatusReq?)),
@@ -186,13 +139,7 @@ pub impl @schema.Schema for RevisionStatusReq with fn schema_node(_proxy) -> @sc
 
 ///|
 pub impl @schema.Schema for RevisionStatusReq with fn schema_ref(_proxy) -> @schema.SchemaNode {
-  let id = @schema.Schema::schema_id((None : RevisionStatusReq?)).unwrap_or("RevisionStatusReq")
-  @schema.SchemaNode::schema_ref(id~, build=() => @schema.Schema::schema_node((None : RevisionStatusReq?)))
-}
-
-///|
-pub impl @schema.Schema for RevisionStatusReq with fn contains_dynamic_or_sensitive(_proxy) -> Bool {
-  false
+  @schema.lazy_schema_ref("RevisionStatusReq", (None : RevisionStatusReq?))
 }
 
 ///|
@@ -208,19 +155,10 @@ pub extend RevisionStatusReq with ToJson::{to_json}
 
 ///|
 pub impl FromJson for RevisionStatusReq with fn from_json(json, path) -> RevisionStatusReq raise {
-  match json {
-    Object(__m) => {
-      let _f0 : Int64 = match __m.get("revision") {
-        Some(raw) => FromJson::from_json(raw, path.add_key("revision"))
-        None => raise path.add_key("revision").error("missing required field 'revision'")
-      }
-      let _f1 : Int32 = match __m.get("status") {
-        Some(raw) => FromJson::from_json(raw, path.add_key("status"))
-        None => raise path.add_key("status").error("missing required field 'status'")
-      }
-      RevisionStatusReq::{ revision: _f0, status: _f1 }
-    }
-    _ => raise path.error("expected JSON object for RevisionStatusReq")
+  let __m = @schema.expect_json_object(json, path, "RevisionStatusReq")
+  RevisionStatusReq::{
+    revision: @schema.req_json_field(__m, "revision", path),
+    status: @schema.req_json_field(__m, "status", path),
   }
 }
 
@@ -233,8 +171,8 @@ pub impl @schema.Schema for MoveParentReq with fn schema_id(_proxy) -> String? {
 pub impl @schema.Schema for MoveParentReq with fn schema_node(_proxy) -> @schema.SchemaNode {
   @schema.SchemaNode::object(
     [
-      @schema.ObjectField::ObjectField("version", @schema.schema_ref_of((None : Int64?))),
-      @schema.ObjectField::ObjectField("parentId", @schema.schema_ref_of((None : Int64?))),
+      @schema.field_of("version", (None : Int64?)),
+      @schema.field_of("parentId", (None : Int64?)),
     ],
     schema_id?=@schema.Schema::schema_id((None : MoveParentReq?)),
     meta=@schema.SchemaMeta::SchemaMeta(description="Tree node reparenting request with optimistic lock version"),
@@ -243,13 +181,7 @@ pub impl @schema.Schema for MoveParentReq with fn schema_node(_proxy) -> @schema
 
 ///|
 pub impl @schema.Schema for MoveParentReq with fn schema_ref(_proxy) -> @schema.SchemaNode {
-  let id = @schema.Schema::schema_id((None : MoveParentReq?)).unwrap_or("MoveParentReq")
-  @schema.SchemaNode::schema_ref(id~, build=() => @schema.Schema::schema_node((None : MoveParentReq?)))
-}
-
-///|
-pub impl @schema.Schema for MoveParentReq with fn contains_dynamic_or_sensitive(_proxy) -> Bool {
-  false
+  @schema.lazy_schema_ref("MoveParentReq", (None : MoveParentReq?))
 }
 
 ///|
@@ -265,19 +197,10 @@ pub extend MoveParentReq with ToJson::{to_json}
 
 ///|
 pub impl FromJson for MoveParentReq with fn from_json(json, path) -> MoveParentReq raise {
-  match json {
-    Object(__m) => {
-      let _f0 : Int64 = match __m.get("version") {
-        Some(raw) => FromJson::from_json(raw, path.add_key("version"))
-        None => raise path.add_key("version").error("missing required field 'version'")
-      }
-      let _f1 : Int64 = match __m.get("parentId") {
-        Some(raw) => FromJson::from_json(raw, path.add_key("parentId"))
-        None => raise path.add_key("parentId").error("missing required field 'parentId'")
-      }
-      MoveParentReq::{ version: _f0, parent_id: _f1 }
-    }
-    _ => raise path.error("expected JSON object for MoveParentReq")
+  let __m = @schema.expect_json_object(json, path, "MoveParentReq")
+  MoveParentReq::{
+    version: @schema.req_json_field(__m, "version", path),
+    parent_id: @schema.req_json_field(__m, "parentId", path),
   }
 }
 
@@ -290,7 +213,7 @@ pub impl @schema.Schema for IdResp with fn schema_id(_proxy) -> String? {
 pub impl @schema.Schema for IdResp with fn schema_node(_proxy) -> @schema.SchemaNode {
   @schema.SchemaNode::object(
     [
-      @schema.ObjectField::ObjectField("id", @schema.schema_ref_of((None : Int64?))),
+      @schema.field_of("id", (None : Int64?)),
     ],
     schema_id?=@schema.Schema::schema_id((None : IdResp?)),
     meta=@schema.SchemaMeta::SchemaMeta(description="Simple ID response"),
@@ -299,13 +222,7 @@ pub impl @schema.Schema for IdResp with fn schema_node(_proxy) -> @schema.Schema
 
 ///|
 pub impl @schema.Schema for IdResp with fn schema_ref(_proxy) -> @schema.SchemaNode {
-  let id = @schema.Schema::schema_id((None : IdResp?)).unwrap_or("IdResp")
-  @schema.SchemaNode::schema_ref(id~, build=() => @schema.Schema::schema_node((None : IdResp?)))
-}
-
-///|
-pub impl @schema.Schema for IdResp with fn contains_dynamic_or_sensitive(_proxy) -> Bool {
-  false
+  @schema.lazy_schema_ref("IdResp", (None : IdResp?))
 }
 
 ///|
@@ -320,14 +237,55 @@ pub extend IdResp with ToJson::{to_json}
 
 ///|
 pub impl FromJson for IdResp with fn from_json(json, path) -> IdResp raise {
-  match json {
-    Object(__m) => {
-      let _f0 : Int64 = match __m.get("id") {
-        Some(raw) => FromJson::from_json(raw, path.add_key("id"))
-        None => raise path.add_key("id").error("missing required field 'id'")
-      }
-      IdResp::{ id: _f0 }
-    }
-    _ => raise path.error("expected JSON object for IdResp")
+  let __m = @schema.expect_json_object(json, path, "IdResp")
+  IdResp::{
+    id: @schema.req_json_field(__m, "id", path),
+  }
+}
+
+///|
+pub impl @schema.Schema for LookupPageQuery with fn schema_id(_proxy) -> String? {
+  Some("LookupPageQuery")
+}
+
+///|
+pub impl @schema.Schema for LookupPageQuery with fn schema_node(_proxy) -> @schema.SchemaNode {
+  @schema.SchemaNode::object(
+    [
+      @schema.ObjectField::ObjectField("pageNum", @schema.SchemaNode::integer(min=1L, max=2147483647L, meta=@schema.SchemaMeta::SchemaMeta(format="int32")), required=false),
+      @schema.ObjectField::ObjectField("pageSize", @schema.SchemaNode::integer(min=1L, max=100L, meta=@schema.SchemaMeta::SchemaMeta(format="int32")), required=false),
+      @schema.field_of("keyword", (None : String?), required=false),
+      @schema.field_of("parentId", (None : Int64?), required=false),
+    ],
+    schema_id?=@schema.Schema::schema_id((None : LookupPageQuery?)),
+  )
+}
+
+///|
+pub impl @schema.Schema for LookupPageQuery with fn schema_ref(_proxy) -> @schema.SchemaNode {
+  @schema.lazy_schema_ref("LookupPageQuery", (None : LookupPageQuery?))
+}
+
+///|
+pub impl ToJson for LookupPageQuery with fn to_json(self) -> Json {
+  let __m : Map[String, Json] = Map([])
+  @schema.set_opt_json(__m, "pageNum", self.page_num)
+  @schema.set_opt_json(__m, "pageSize", self.page_size)
+  @schema.set_opt_json(__m, "keyword", self.keyword)
+  @schema.set_opt_json(__m, "parentId", self.parent_id)
+  Json::object(__m)
+}
+
+///|
+pub extend LookupPageQuery with ToJson::{to_json}
+
+///|
+pub impl FromJson for LookupPageQuery with fn from_json(json, path) -> LookupPageQuery raise {
+  let __m = @schema.expect_json_object(json, path, "LookupPageQuery")
+  LookupPageQuery::{
+    page_num: @schema.opt_json_field(__m, "pageNum", path),
+    page_size: @schema.opt_json_field(__m, "pageSize", path),
+    keyword: @schema.opt_json_field(__m, "keyword", path),
+    parent_id: @schema.opt_json_field(__m, "parentId", path),
   }
 }

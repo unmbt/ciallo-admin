@@ -3,7 +3,7 @@ import { ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { showSuccessToast } from 'vant'
 import { extractProblemMessage } from '@ciallo-admin/api-client'
-import { useAuthStore } from '../stores/auth'
+import { useAuthStore } from '../store/auth'
 
 const route = useRoute()
 const router = useRouter()

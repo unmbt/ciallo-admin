@@ -268,7 +268,7 @@ export default antfu({
     ],
   },
 }, {
-  // 对齐 demo：pages/ 下禁止裸写 van-dialog / van-popup；历史 views/ 暂设 warn，待 CA-13 补齐 CommonPopup/CommonDialog 并迁移至 pages/
+  // 对齐 demo：pages/ 下禁止裸写 van-dialog / van-popup，统一使用 CommonDialog / CommonPopup
   files: ['apps/admin-h5/src/pages/**/*.{vue,tsx}'],
   rules: {
     'vue/no-restricted-html-elements': [
@@ -277,17 +277,6 @@ export default antfu({
       { element: 'VanDialog', message: '页面端严禁直接写 VanDialog，请使用 CommonDialog 或函数式调用。' },
       { element: 'van-popup', message: '页面端严禁直接写 van-popup，请使用 CommonPopup。' },
       { element: 'VanPopup', message: '页面端严禁直接写 VanPopup，请使用 CommonPopup。' },
-    ],
-  },
-}, {
-  files: ['apps/admin-h5/src/views/**/*.{vue,tsx}'],
-  rules: {
-    'vue/no-restricted-html-elements': [
-      'warn',
-      { element: 'van-dialog', message: '待 CA-13 迁移至 pages/ 并改用 CommonDialog。' },
-      { element: 'VanDialog', message: '待 CA-13 迁移至 pages/ 并改用 CommonDialog。' },
-      { element: 'van-popup', message: '待 CA-13 迁移至 pages/ 并改用 CommonPopup。' },
-      { element: 'VanPopup', message: '待 CA-13 迁移至 pages/ 并改用 CommonPopup。' },
     ],
   },
 }, {

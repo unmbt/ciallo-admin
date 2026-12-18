@@ -5,7 +5,7 @@ import { showConfirmDialog, showSuccessToast, showToast } from 'vant'
 import { formatDateTime } from '@web/common'
 import { api } from '../api/client'
 import { requestSafeAuth } from '../api/safeAuth'
-import { useAuthStore } from '../stores/auth'
+import { useAuthStore } from '../store/auth'
 import type {
   StorageInstanceResp,
   SystemInfoResp,

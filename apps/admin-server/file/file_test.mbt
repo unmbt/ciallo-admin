@@ -268,7 +268,7 @@ async test "File & Storage E2E: storage CRUD + AEAD secrets, default switch, mul
   assert_eq(anon.get("/api/v1/system/files/storages").status, 401)
 
   // Create unprivileged user "bob" in DB directly to test permission guards
-  let bob_pw = @auth.hash_password("bob123", ids)
+  let bob_pw = @auth.hash_password("bob123")
   ignore(
     @orm_query.raw_exec(
       handle.db,

@@ -1,7 +1,5 @@
 import {
-  "unmbt/webstd/http",
   "unmbt/ciallo",
-  "unmbt/ciallo/openapi",
   "unmbt/ciallo/schema",
   "unmbt/ciallo-data/codec",
   "unmbt/ciallo-orm/ast" @orm_ast,

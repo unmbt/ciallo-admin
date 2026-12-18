@@ -62,7 +62,7 @@ async test "dict type & tree item CRUD, optimistic version lock, cycle/reference
     ),
   )
   assert_eq(list_resp.status, 200)
-  let seeded_types : Array[@common.DictTypeItem] = @json.from_json(
+  let seeded_types : Array[@dict.DictTypeItem] = @json.from_json(
     @json.parse(list_resp.body.read_all_text()),
   )
   assert_true(seeded_types.length() >= 3)
@@ -79,7 +79,7 @@ async test "dict type & tree item CRUD, optimistic version lock, cycle/reference
     ),
   )
   assert_eq(create_resp.status, 201)
-  let created_type : @common.DictTypeItem = @json.from_json(
+  let created_type : @dict.DictTypeItem = @json.from_json(
     @json.parse(create_resp.body.read_all_text()),
   )
   assert_eq(created_type.code, "biz_category")
@@ -111,7 +111,7 @@ async test "dict type & tree item CRUD, optimistic version lock, cycle/reference
     ),
   )
   assert_eq(upd_resp.status, 200)
-  let updated_type : @common.DictTypeItem = @json.from_json(
+  let updated_type : @dict.DictTypeItem = @json.from_json(
     @json.parse(upd_resp.body.read_all_text()),
   )
   assert_eq(updated_type.version, 2L)
@@ -141,7 +141,7 @@ async test "dict type & tree item CRUD, optimistic version lock, cycle/reference
     ),
   )
   assert_eq(r_root.status, 201)
-  let root_item : @common.DictItemResp = @json.from_json(
+  let root_item : @dict.DictItemResp = @json.from_json(
     @json.parse(r_root.body.read_all_text()),
   )
   assert_true(root_item.effective)
@@ -157,7 +157,7 @@ async test "dict type & tree item CRUD, optimistic version lock, cycle/reference
     ),
   )
   assert_eq(r_child.status, 201)
-  let child_item : @common.DictItemResp = @json.from_json(
+  let child_item : @dict.DictItemResp = @json.from_json(
     @json.parse(r_child.body.read_all_text()),
   )
   assert_true(child_item.effective)
@@ -171,7 +171,7 @@ async test "dict type & tree item CRUD, optimistic version lock, cycle/reference
     ),
   )
   assert_eq(anc_resp.status, 200)
-  let ancestors : Array[@common.DictItemResp] = @json.from_json(
+  let ancestors : Array[@dict.DictItemResp] = @json.from_json(
     @json.parse(anc_resp.body.read_all_text()),
   )
   assert_eq(ancestors.length(), 2)
@@ -201,7 +201,7 @@ async test "dict type & tree item CRUD, optimistic version lock, cycle/reference
     ),
   )
   assert_eq(dis_resp.status, 200)
-  let child_after_dis : @common.DictItemResp = @json.from_json(
+  let child_after_dis : @dict.DictItemResp = @json.from_json(
     @json.parse(
       app.fetch(
         @http.Request::Request(
@@ -257,7 +257,7 @@ async test "dict type & tree item CRUD, optimistic version lock, cycle/reference
     ),
   )
   assert_eq(lookup_code.status, 200)
-  let lookup_page : @common.PageResult[@common.DictLookupItem] = @json.from_json(
+  let lookup_page : @common.PageResult[@dict.DictLookupItem] = @json.from_json(
     @json.parse(lookup_code.body.read_all_text()),
   )
   assert_eq(lookup_page.total_count, 2L)
@@ -271,7 +271,7 @@ async test "dict type & tree item CRUD, optimistic version lock, cycle/reference
     ),
   )
   assert_eq(resolve_resp.status, 200)
-  let resolved : Array[@common.DictLookupItem] = @json.from_json(
+  let resolved : Array[@dict.DictLookupItem] = @json.from_json(
     @json.parse(resolve_resp.body.read_all_text()),
   )
   assert_eq(resolved.length(), 1)

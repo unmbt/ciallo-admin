@@ -3,7 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { formatDateTime } from '@web/common'
 import { api } from '../api/client'
-import { useAuthStore } from '../stores/auth'
+import { useAuthStore } from '../store/auth'
 import type { SystemInfoResp } from '@ciallo-admin/api-client'
 
 interface QuickShortcut {

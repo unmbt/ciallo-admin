@@ -3,10 +3,10 @@
 ## 1. 技术栈与现状
 
 - **框架**：Vue 3 + TypeScript + Vite + UnoCSS + Vant 4 + Pinia + Vue Router。
-- **当前状态**：基础移动端管理端已可构建运行，当前尚未启用 `unplugin-auto-import` / `unplugin-vue-components`，且尚未封装 `CommonPopup` / `CommonDialog`（计划在 Wave 4 `CA-13` 推进齐平）。
+- **公共弹窗组件**：已封装 `src/components/CommonPopup.vue` 与 `src/components/CommonDialog.vue` 统一收口 `van-popup` / `van-dialog`（`SafeAuthDialog.vue` 与业务页面均已接入）。
 - **目录约定**：
-  - 历史页面位于 `src/views/`（ESLint 对其中的 `van-popup` / `van-dialog` 暂降级为 `warn`）。
-  - 新增与重构页面须放入 `src/pages/`，Store 放入 `src/store/`（与 `demo` 及 ESLint 规则对齐，`pages/` 中直接写 `van-popup` / `van-dialog` 为 `error`）。
+  - 页面统一位于 `src/pages/`（ESLint 对 `pages/` 中裸写 `van-popup` / `van-dialog` 报错）。
+  - Store 统一位于 `src/store/`（与 `demo` 及 ESLint 规则对齐）。
 
 ## 2. 接口与复用
 

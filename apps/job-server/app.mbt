@@ -30,7 +30,7 @@ pub fn default_jobs() -> Array[@common.JobStatusItem] {
 ///|
 /// Validates either a 5-field or 6-field Cron expression.
 pub fn validate_cron(expr : String) -> Bool {
-  let parsed : @queue.CronExpr? = Some(parse_cron_auto(expr)) catch {
+  let parsed : @queue.CronExpr? = Some(@queue.CronExpr::parse_auto(expr)) catch {
     _ => None
   }
   parsed is Some(_)
@@ -45,7 +45,7 @@ pub fn preview_cron_runs(
   tz_offset_mins~ : Int32 = 480,
 ) -> @common.CronPreviewResp {
   let clamped = if count <= 0 { 5 } else if count > 20 { 20 } else { count }
-  try parse_cron_auto(expr) catch {
+  try @queue.CronExpr::parse_auto(expr) catch {
     @queue.QueueError::InvalidCron(msg) =>
       { valid: false, error_message: Some(msg), next_runs_ms: [], }
     err =>
@@ -103,11 +103,23 @@ pub fn build_job_runtime(
   let jobs_by_code : Map[String, @common.SysJobItem] = Map([])
   let default_lock_ttl = config.default_lock_ttl_ms
 
+  let renew_interval_ms : Int32 = {
+    let third = (default_lock_ttl / 3L).to_int()
+    if third < 1000 {
+      1000
+    } else if third > 30_000 {
+      30_000
+    } else {
+      third
+    }
+  }
+
   let runner = @queue.CronRunner::CronRunner(
     name="ciallo-job-cron-runner",
     clock~,
     max_concurrent_jobs=config.max_concurrent_jobs,
     shutdown_drain_ms=config.shutdown_drain_ms,
+    lock_renew_interval_ms=renew_interval_ms,
     on_acquire_lock=async fn(
       ctx : @queue.CronJobContext,
     ) -> @queue.CronLockGuard? {
@@ -130,20 +142,7 @@ pub fn build_job_runtime(
           None
         }
       }
-      match lease_opt {
-        Some(lease) =>
-          Some(
-            @queue.CronLockGuard::CronLockGuard(async fn() -> Unit {
-              ignore(lease.release()) catch {
-                err =>
-                  println(
-                    "[WARN] job-server: failed to release lock for job '\{ctx.job_id}': \{Repr(err)}",
-                  )
-              }
-            }),
-          )
-        None => None
-      }
+      lease_opt.map(lease => @queue.CronLockGuard::from_lease(lease, ttl_ms~))
     },
     on_job_start=async fn(ctx : @queue.CronJobContext) -> Unit {
       match jobs_by_code.get(ctx.job_id) {

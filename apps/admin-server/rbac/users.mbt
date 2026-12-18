@@ -68,7 +68,7 @@ async fn fetch_user_role_ids(
 async fn load_user_detail(
   db : @orm_query.Db,
   user_id : Int64,
-) -> @common.UserDetailResp? raise @codec.DataError {
+) -> UserDetailResp? raise @codec.DataError {
   let rows : Array[@orm_schema.SqlRow] = @orm_query.raw_query(
     db,
     "SELECT id, user_name, nick_name, avatar, phone, email, gender, status, is_admin, dept_id, remark, created_at, updated_at FROM sys_user WHERE id = :uid AND deleted = 0 LIMIT 1",
@@ -211,10 +211,10 @@ fn mount_user_routes(
     api.get_typed(
       "/system/users",
       ctx => {
-        let q : @common.UserPageQuery = ctx.query_as()
+        let q : UserPageQuery = ctx.query_as()
         let pg = @common.normalize_page(q.page_num, q.page_size)
         let mut where_clause : @orm_ast.Expr? = None
-        match @common.like_contains(q.keyword) {
+        match @orm_ast.like_contains(q.keyword) {
           Some(pat) => {
             let cond = @orm_ast.Expr::Or([
               @orm_ast.Expr::Binary(
@@ -284,10 +284,9 @@ fn mount_user_routes(
       options=@ciallo.RouteOptions::RouteOptions(
         operation_id="system_user_page",
         summary="List system users with pagination and filters",
-        tags=["system-user"],
         bearer_auth=true,
         before_handle=[@security.require_permission("system:user:query")],
-      ).with_query((None : @common.UserPageQuery?)),
+      ).with_query((None : UserPageQuery?)),
     ),
   )
 
@@ -305,7 +304,6 @@ fn mount_user_routes(
       options=@ciallo.RouteOptions::RouteOptions(
         operation_id="system_user_get",
         summary="Get system user detail including assigned role IDs",
-        tags=["system-user"],
         bearer_auth=true,
         before_handle=[@security.require_permission("system:user:query")],
       ),
@@ -333,7 +331,7 @@ fn mount_user_routes(
           Some(d) => @orm_schema.SqlValue::Int64(d)
           None => @orm_schema.SqlValue::Null
         }
-        let pw_hash = @auth.hash_password(req.password, auth_ctx.ids)
+        let pw_hash = @auth.hash_password(req.password)
         ignore(
           conn.insert(
             @orm_ast.InsertAst::InsertAst(
@@ -378,7 +376,6 @@ fn mount_user_routes(
       options=@ciallo.RouteOptions::RouteOptions(
         operation_id="system_user_create",
         summary="Create a new system user",
-        tags=["system-user"],
         bearer_auth=true,
         before_handle=[@security.require_permission("system:user:create")],
       ),
@@ -389,7 +386,7 @@ fn mount_user_routes(
   ignore(
     api.put_typed(
       "/system/users/:id",
-      (ctx, req : @common.UpdateUserReq) => {
+      (ctx, req : UpdateUserReq) => {
         let uid = @common.parse_id_param(ctx.param("id").unwrap_or(""))
         let sess = @auth.current_session(ctx)
         let actor_id = @auth.current_actor_id(ctx)
@@ -521,7 +518,6 @@ fn mount_user_routes(
       options=@ciallo.RouteOptions::RouteOptions(
         operation_id="system_user_update",
         summary="Update an existing system user",
-        tags=["system-user"],
         bearer_auth=true,
         before_handle=[@security.require_permission("system:user:update")],
       ),
@@ -530,7 +526,7 @@ fn mount_user_routes(
 
   // DELETE /system/users/:id (SafeAuth + super-admin & self protection + revoke sessions)
   ignore(
-    api.delete(
+    api.delete_no_content(
       "/system/users/:id",
       ctx => {
         let uid = @common.parse_id_param(ctx.param("id").unwrap_or(""))
@@ -584,14 +580,10 @@ fn mount_user_routes(
               "[WARN] rbac: failed to revoke sessions for deleted user \{uid}: \{Repr(err)}",
             )
         }
-        @http.Response::empty(status=204)
       },
       options=@ciallo.RouteOptions::RouteOptions(
         operation_id="system_user_delete",
-        status=204,
         summary="Soft-delete a system user (SafeAuth required)",
-        tags=["system-user"],
-        response_kind=@openapi.ResponseKind::Empty,
         bearer_auth=true,
         before_handle=[
           @security.require_permission("system:user:delete"),
@@ -603,11 +595,10 @@ fn mount_user_routes(
 
   // PUT /system/users/:id/status (SafeAuth + kick sessions on disable)
   ignore(
-    api.put(
+    api.put_no_content(
       "/system/users/:id/status",
-      ctx => {
+      (ctx, req : @common.ChangeStatusReq) => {
         let uid = @common.parse_id_param(ctx.param("id").unwrap_or(""))
-        let req : @common.ChangeStatusReq = ctx.json_as()
         let actor_uid = @auth.current_user_id(ctx)
         let existing = match load_user_detail(auth_ctx.db, uid) {
           Some(u) => u
@@ -642,17 +633,10 @@ fn mount_user_routes(
               )
           }
         }
-        @http.Response::empty(status=204)
       },
       options=@ciallo.RouteOptions::RouteOptions(
         operation_id="system_user_change_status",
-        status=204,
         summary="Enable or disable a system user (SafeAuth required)",
-        tags=["system-user"],
-        body_schema=@schema.Schema::schema_ref(
-          (None : @common.ChangeStatusReq?),
-        ),
-        response_kind=@openapi.ResponseKind::Empty,
         bearer_auth=true,
         before_handle=[
           @security.require_permission("system:user:changeStatus"),
@@ -664,16 +648,15 @@ fn mount_user_routes(
 
   // PUT /system/users/:id/reset-password (SafeAuth + revoke sessions)
   ignore(
-    api.put(
+    api.put_no_content(
       "/system/users/:id/reset-password",
-      ctx => {
+      (ctx, req : ResetPasswordReq) => {
         let uid = @common.parse_id_param(ctx.param("id").unwrap_or(""))
-        let req : @common.ResetPasswordReq = ctx.json_as()
         let actor_id = @auth.current_actor_id(ctx)
         if load_user_detail(auth_ctx.db, uid) is None {
           raise @common.err_not_found("user not found")
         }
-        let pw_hash = @auth.hash_password(req.new_password, auth_ctx.ids)
+        let pw_hash = @auth.hash_password(req.new_password)
         let conn = @common.db_with_actor(
           auth_ctx.db,
           actor_id,
@@ -696,17 +679,10 @@ fn mount_user_routes(
               "[WARN] rbac: failed to revoke sessions for password-reset user \{uid}: \{Repr(err)}",
             )
         }
-        @http.Response::empty(status=204)
       },
       options=@ciallo.RouteOptions::RouteOptions(
         operation_id="system_user_reset_password",
-        status=204,
         summary="Reset a system user's password and revoke active sessions (SafeAuth required)",
-        tags=["system-user"],
-        body_schema=@schema.Schema::schema_ref(
-          (None : @common.ResetPasswordReq?),
-        ),
-        response_kind=@openapi.ResponseKind::Empty,
         bearer_auth=true,
         before_handle=[
           @security.require_permission("system:user:resetPwd"),
@@ -718,24 +694,18 @@ fn mount_user_routes(
 
   // PUT /system/users/:id/roles
   ignore(
-    api.put(
+    api.put_no_content(
       "/system/users/:id/roles",
-      ctx => {
+      (ctx, req : AssignRolesReq) => {
         let uid = @common.parse_id_param(ctx.param("id").unwrap_or(""))
-        let req : @common.AssignRolesReq = ctx.json_as()
         if load_user_detail(auth_ctx.db, uid) is None {
           raise @common.err_not_found("user not found")
         }
         replace_user_roles(auth_ctx, uid, req.role_ids)
-        @http.Response::empty(status=204)
       },
       options=@ciallo.RouteOptions::RouteOptions(
         operation_id="system_user_assign_roles",
-        status=204,
         summary="Replace role assignments for a system user",
-        tags=["system-user"],
-        body_schema=@schema.Schema::schema_ref((None : @common.AssignRolesReq?)),
-        response_kind=@openapi.ResponseKind::Empty,
         bearer_auth=true,
         before_handle=[@security.require_permission("system:user:assignRole")],
       ),

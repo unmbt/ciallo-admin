@@ -32,6 +32,13 @@ export interface RequestOptions {
   timeoutMs?: number;
 }
 
+export interface RawRequestInit extends RequestOptions {
+  query?: Record<string, unknown>;
+  body?: unknown;
+  contentType?: string;
+  credentials?: RequestCredentials;
+}
+
 export type ApiResult<T> =
   | { ok: true; status: number; data: T }
   | { ok: false; status: number; problem: ProblemDetails };
@@ -63,6 +70,57 @@ export async function readProblemDetails(resp: Response): Promise<ProblemDetails
 
 export function isCialloHttpError(err: unknown): err is CialloHttpError {
   return err instanceof CialloHttpError;
+}
+
+function extractProblemDetailsInternal(input: unknown, depth: number): ProblemDetails | null {
+  if (depth > 4 || input === null || input === undefined) return null;
+  if (isProblemDetails(input)) return input;
+  if (isCialloHttpError(input)) return input.problem;
+  if (typeof input === "object") {
+    const record = input as Record<string, unknown>;
+    if ("problem" in record && isProblemDetails(record.problem)) return record.problem;
+    if ("error" in record && record.error !== input) {
+      const nested = extractProblemDetailsInternal(record.error, depth + 1);
+      if (nested) return nested;
+    }
+    if ("cause" in record && record.cause !== input) {
+      return extractProblemDetailsInternal(record.cause, depth + 1);
+    }
+  }
+  return null;
+}
+
+export function extractProblemDetails(input: unknown): ProblemDetails | null {
+  return extractProblemDetailsInternal(input, 0);
+}
+
+export function extractProblemMessage(input: unknown, fallback = "Request failed"): string {
+  const problem = extractProblemDetails(input);
+  if (problem) {
+    const detail = problem.detail.trim();
+    if (detail.length > 0) return detail;
+    const title = problem.title.trim();
+    if (title.length > 0) return title;
+  }
+  if (input instanceof Error && input.message.trim().length > 0) return input.message;
+  if (typeof input === "string" && input.trim().length > 0) return input;
+  return fallback;
+}
+
+export function parseContentDispositionFilename(headerValue: string | null | undefined): string | null {
+  if (!headerValue) return null;
+  const extMatch = /filename\*\s*=\s*[^;']*'[^']*'([^;]+)/i.exec(headerValue);
+  if (extMatch && extMatch[1]) {
+    const cleaned = extMatch[1].trim().replace(/^"|"$/g, "");
+    try {
+      return decodeURIComponent(cleaned);
+    } catch {
+      return cleaned;
+    }
+  }
+  const plainMatch = /filename\s*=\s*"([^"]+)"|filename\s*=\s*([^;]+)/i.exec(headerValue);
+  const raw = plainMatch ? (plainMatch[1] ?? plainMatch[2]) : undefined;
+  return raw ? raw.trim() : null;
 }
 
 export function readBrowserCookie(names: readonly string[], cookieSource?: string): string | null {
@@ -1744,13 +1802,13 @@ export interface CialloOperations {
     params: { storageId: string };
     query: never;
     body: never;
-    response: unknown;
+    response: void;
   };
   systemFileDeleteStorage: {
     params: { storageId: string };
     query: never;
     body: never;
-    response: unknown;
+    response: void;
   };
   systemFileUpload: {
     params: never;
@@ -1792,7 +1850,7 @@ export interface CialloOperations {
     params: { id: string };
     query: never;
     body: never;
-    response: unknown;
+    response: void;
   };
   serviceCenterServiceList: {
     params: never;
@@ -2271,8 +2329,10 @@ export function createClient(options: ClientOptions) {
     csrfInflight = pending;
     return pending;
   }
-  async function requestRaw(method: string, path: string, query?: Record<string, unknown>, body?: unknown, reqOpts?: RequestOptions, bodyContentType?: string): Promise<Response> {
-    let url = base + path;
+  async function requestRaw(method: string, path: string, query?: Record<string, unknown>, body?: unknown, reqOpts?: RequestOptions, bodyContentType?: string, credentialsOverride?: RequestCredentials): Promise<Response> {
+    const normMethod = method.toUpperCase();
+    const isAbsPath = /^https?:\/\//i.test(path);
+    let url = isAbsPath ? path : `${base}${path.startsWith("/") ? path : `/${path}`}`;
     if (query) {
       const usp = new URLSearchParams();
       for (const [k, v] of Object.entries(query)) {
@@ -2289,10 +2349,11 @@ export function createClient(options: ClientOptions) {
         }
       }
       const qs = usp.toString();
-      if (qs.length > 0) url += "?" + qs;
+      if (qs.length > 0) url += (url.includes("?") ? "&" : "?") + qs;
     }
     const isNonReplayableStream = typeof ReadableStream !== "undefined" && body instanceof ReadableStream;
     const effectiveTimeoutMs = reqOpts?.timeoutMs ?? options.timeoutMs;
+    const effectiveCredentials = credentialsOverride ?? options.credentials;
     for (let attempt = 0; ; attempt++) {
       const headers = mergeHeadersCaseInsensitive(options.headers, reqOpts?.headers);
       if (options.getAuthToken && !hasHeaderCaseInsensitive(headers, authHeaderName)) {
@@ -2304,7 +2365,7 @@ export function createClient(options: ClientOptions) {
           setHeaderCaseInsensitive(headers, authHeaderName, headerVal);
         }
       }
-      if ((method === "POST" || method === "PUT" || method === "PATCH" || method === "DELETE") && !hasHeaderCaseInsensitive(headers, csrfHeaderName)) {
+      if ((normMethod === "POST" || normMethod === "PUT" || normMethod === "PATCH" || normMethod === "DELETE") && !hasHeaderCaseInsensitive(headers, csrfHeaderName)) {
         let csrfToken: string | null | undefined = undefined;
         if (options.getCsrfToken) {
           csrfToken = await options.getCsrfToken();
@@ -2335,14 +2396,15 @@ export function createClient(options: ClientOptions) {
         } else if (
           (typeof Blob !== "undefined" && body instanceof Blob) ||
           body instanceof ArrayBuffer ||
-          ArrayBuffer.isView(body)
+          ArrayBuffer.isView(body) ||
+          isNonReplayableStream
         ) {
           if (bodyContentType && !hasHeaderCaseInsensitive(headers, "content-type")) {
             setHeaderCaseInsensitive(headers, "content-type", bodyContentType);
           }
           payload = body as BodyInit;
-        } else if (bodyContentType === "text/plain; charset=utf-8" && typeof body === "string") {
-          if (!hasHeaderCaseInsensitive(headers, "content-type")) {
+        } else if (typeof body === "string" && (bodyContentType !== undefined || hasHeaderCaseInsensitive(headers, "content-type"))) {
+          if (bodyContentType && !hasHeaderCaseInsensitive(headers, "content-type")) {
             setHeaderCaseInsensitive(headers, "content-type", bodyContentType);
           }
           payload = body;
@@ -2351,7 +2413,7 @@ export function createClient(options: ClientOptions) {
           payload = JSON.stringify(body);
         }
       }
-      const reqCtx: RequestContext = { method, path, url, headers };
+      const reqCtx: RequestContext = { method: normMethod, path, url, headers };
       if (reqOpts?.meta !== undefined) {
         reqCtx.meta = { ...reqOpts.meta };
       }
@@ -2394,12 +2456,15 @@ export function createClient(options: ClientOptions) {
         };
         if (payload !== undefined) {
           fetchInit.body = payload;
+          if (isNonReplayableStream) {
+            (fetchInit as RequestInit & { duplex?: string }).duplex = "half";
+          }
         }
         if (reqCtx.signal !== undefined) {
           fetchInit.signal = reqCtx.signal;
         }
-        if (options.credentials !== undefined) {
-          fetchInit.credentials = options.credentials;
+        if (effectiveCredentials !== undefined) {
+          fetchInit.credentials = effectiveCredentials;
         }
         let resp: Response;
         try {
@@ -2436,6 +2501,12 @@ export function createClient(options: ClientOptions) {
         if (!keepSignalForBody && cleanupSignal) cleanupSignal();
       }
     }
+  }
+  function raw(method: string, path: string, init?: RawRequestInit): Promise<Response> {
+    const reqOpts: RequestOptions | undefined = init
+      ? { signal: init.signal, headers: init.headers, meta: init.meta, timeoutMs: init.timeoutMs }
+      : undefined;
+    return requestRaw(method, path, init?.query, init?.body, reqOpts, init?.contentType, init?.credentials);
   }
   const ops = {
     async getHealthz(requestOptions?: RequestOptions): Promise<unknown> {
@@ -2891,13 +2962,11 @@ export function createClient(options: ClientOptions) {
       const resp = await requestRaw("POST", "/api/v1/system/files/storages", undefined, input.body, requestOptions);
       return readJsonOrThrow<StorageInstanceResp>(resp);
     },
-    async systemFileSetDefaultStorage(input: { params: { storageId: string } }, requestOptions?: RequestOptions): Promise<unknown> {
-      const resp = await requestRaw("PUT", "/api/v1/system/files/storages/{storage_id}/default".replace("{storage_id}", encodeURIComponent(String(input.params.storageId))), undefined, undefined, requestOptions);
-      return readJsonOrThrow<unknown>(resp);
+    async systemFileSetDefaultStorage(input: { params: { storageId: string } }, requestOptions?: RequestOptions): Promise<void> {
+      await requestRaw("PUT", "/api/v1/system/files/storages/{storage_id}/default".replace("{storage_id}", encodeURIComponent(String(input.params.storageId))), undefined, undefined, requestOptions);
     },
-    async systemFileDeleteStorage(input: { params: { storageId: string } }, requestOptions?: RequestOptions): Promise<unknown> {
-      const resp = await requestRaw("DELETE", "/api/v1/system/files/storages/{storage_id}".replace("{storage_id}", encodeURIComponent(String(input.params.storageId))), undefined, undefined, requestOptions);
-      return readJsonOrThrow<unknown>(resp);
+    async systemFileDeleteStorage(input: { params: { storageId: string } }, requestOptions?: RequestOptions): Promise<void> {
+      await requestRaw("DELETE", "/api/v1/system/files/storages/{storage_id}".replace("{storage_id}", encodeURIComponent(String(input.params.storageId))), undefined, undefined, requestOptions);
     },
     async systemFileUpload(requestOptions?: RequestOptions): Promise<unknown> {
       const resp = await requestRaw("POST", "/api/v1/system/files/upload", undefined, undefined, requestOptions);
@@ -2923,9 +2992,8 @@ export function createClient(options: ClientOptions) {
       const resp = await requestRaw("GET", "/api/v1/system/files/{id}".replace("{id}", encodeURIComponent(String(input.params.id))), undefined, undefined, requestOptions);
       return readJsonOrThrow<FileInfoResp>(resp);
     },
-    async systemFileDelete(input: { params: { id: string } }, requestOptions?: RequestOptions): Promise<unknown> {
-      const resp = await requestRaw("DELETE", "/api/v1/system/files/{id}".replace("{id}", encodeURIComponent(String(input.params.id))), undefined, undefined, requestOptions);
-      return readJsonOrThrow<unknown>(resp);
+    async systemFileDelete(input: { params: { id: string } }, requestOptions?: RequestOptions): Promise<void> {
+      await requestRaw("DELETE", "/api/v1/system/files/{id}".replace("{id}", encodeURIComponent(String(input.params.id))), undefined, undefined, requestOptions);
     },
     async serviceCenterServiceList(requestOptions?: RequestOptions): Promise<Array<ProxyServiceOption>> {
       const resp = await requestRaw("GET", "/api/v1/service-center/services/list", undefined, undefined, requestOptions);
@@ -3877,18 +3945,18 @@ export function createClient(options: ClientOptions) {
         return toApiError(err);
       }
     },
-    async systemFileSetDefaultStorage(input: { params: { storageId: string } }, requestOptions?: RequestOptions): Promise<ApiResult<unknown>> {
+    async systemFileSetDefaultStorage(input: { params: { storageId: string } }, requestOptions?: RequestOptions): Promise<ApiResult<void>> {
       try {
         const resp = await requestRaw("PUT", "/api/v1/system/files/storages/{storage_id}/default".replace("{storage_id}", encodeURIComponent(String(input.params.storageId))), undefined, undefined, requestOptions);
-        return { ok: true, status: resp.status, data: await readJsonOrThrow<unknown>(resp) };
+        return { ok: true, status: resp.status, data: undefined };
       } catch (err) {
         return toApiError(err);
       }
     },
-    async systemFileDeleteStorage(input: { params: { storageId: string } }, requestOptions?: RequestOptions): Promise<ApiResult<unknown>> {
+    async systemFileDeleteStorage(input: { params: { storageId: string } }, requestOptions?: RequestOptions): Promise<ApiResult<void>> {
       try {
         const resp = await requestRaw("DELETE", "/api/v1/system/files/storages/{storage_id}".replace("{storage_id}", encodeURIComponent(String(input.params.storageId))), undefined, undefined, requestOptions);
-        return { ok: true, status: resp.status, data: await readJsonOrThrow<unknown>(resp) };
+        return { ok: true, status: resp.status, data: undefined };
       } catch (err) {
         return toApiError(err);
       }
@@ -3941,10 +4009,10 @@ export function createClient(options: ClientOptions) {
         return toApiError(err);
       }
     },
-    async systemFileDelete(input: { params: { id: string } }, requestOptions?: RequestOptions): Promise<ApiResult<unknown>> {
+    async systemFileDelete(input: { params: { id: string } }, requestOptions?: RequestOptions): Promise<ApiResult<void>> {
       try {
         const resp = await requestRaw("DELETE", "/api/v1/system/files/{id}".replace("{id}", encodeURIComponent(String(input.params.id))), undefined, undefined, requestOptions);
-        return { ok: true, status: resp.status, data: await readJsonOrThrow<unknown>(resp) };
+        return { ok: true, status: resp.status, data: undefined };
       } catch (err) {
         return toApiError(err);
       }
@@ -4534,6 +4602,7 @@ export function createClient(options: ClientOptions) {
   };
   return {
     setCachedCsrfToken,
+    raw,
     ...ops,
     tags,
     systemInfo: tags.systemInfo,

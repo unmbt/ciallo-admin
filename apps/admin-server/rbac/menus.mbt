@@ -4,7 +4,7 @@
 ///|
 fn decode_menu_item(
   row : @orm_schema.SqlRow,
-) -> @common.MenuItem raise @codec.DataError {
+) -> MenuItem raise @codec.DataError {
   {
     id: row.decode_by_name("id"),
     parent_id: row.decode_by_name("parent_id"),
@@ -28,11 +28,11 @@ fn decode_menu_item(
 ///|
 async fn load_all_menus(
   db : @orm_query.Db,
-) -> Array[@common.MenuItem] raise @codec.DataError {
+) -> Array[MenuItem] raise @codec.DataError {
   let rows : Array[@orm_schema.SqlRow] = @orm_query.raw_query(
     db, "SELECT id, parent_id, menu_type, menu_name, route_path, permission_code, icon, sort_order, status, visible, keep_alive, is_external, external_url, remark, created_at, updated_at FROM sys_menu WHERE deleted = 0 ORDER BY sort_order ASC, id ASC",
   )
-  let out : Array[@common.MenuItem] = []
+  let out : Array[MenuItem] = []
   for r in rows {
     out.push(decode_menu_item(r))
   }
@@ -43,7 +43,7 @@ async fn load_all_menus(
 async fn load_menu_by_id(
   db : @orm_query.Db,
   menu_id : Int64,
-) -> @common.MenuItem? raise @codec.DataError {
+) -> MenuItem? raise @codec.DataError {
   let rows : Array[@orm_schema.SqlRow] = @orm_query.raw_query(
     db,
     "SELECT id, parent_id, menu_type, menu_name, route_path, permission_code, icon, sort_order, status, visible, keep_alive, is_external, external_url, remark, created_at, updated_at FROM sys_menu WHERE id = :id AND deleted = 0 LIMIT 1",
@@ -83,7 +83,7 @@ async fn validate_menu_parent(
     _ => ()
   }
   let all = load_all_menus(db)
-  let by_id : Map[Int64, @common.MenuItem] = Map([])
+  let by_id : Map[Int64, MenuItem] = Map([])
   for m in all {
     by_id[m.id] = m
   }
@@ -113,7 +113,7 @@ async fn validate_menu_parent(
 
 ///|
 fn menu_matches_filter(
-  m : @common.MenuItem,
+  m : MenuItem,
   kw_lower : String?,
   status : Int32?,
 ) -> Bool {
@@ -141,11 +141,11 @@ fn menu_matches_filter(
 
 ///|
 fn build_menu_tree(
-  menus : Array[@common.MenuItem],
+  menus : Array[MenuItem],
   parent_id : Int64,
   included : Map[Int64, Bool]?,
-) -> Array[@common.MenuTreeItem] {
-  let out : Array[@common.MenuTreeItem] = []
+) -> Array[MenuTreeItem] {
+  let out : Array[MenuTreeItem] = []
   for m in menus {
     if m.parent_id != parent_id {
       continue
@@ -177,10 +177,10 @@ fn build_menu_tree(
 
 ///|
 fn build_menu_select_tree(
-  menus : Array[@common.MenuItem],
+  menus : Array[MenuItem],
   parent_id : Int64,
-) -> Array[@common.MenuSelectNode] {
-  let out : Array[@common.MenuSelectNode] = []
+) -> Array[MenuSelectNode] {
+  let out : Array[MenuSelectNode] = []
   for m in menus {
     if m.parent_id != parent_id || m.menu_type == "BUTTON" {
       continue
@@ -206,7 +206,7 @@ fn mount_menu_routes(
     api.get_typed(
       "/system/menus/tree",
       ctx => {
-        let q : @common.MenuFilterQuery = ctx.query_as()
+        let q : MenuFilterQuery = ctx.query_as()
         let menus = load_all_menus(auth_ctx.db)
         let kw_lower : String? = match q.keyword {
           Some(k) if !k.trim().is_empty() =>
@@ -217,7 +217,7 @@ fn mount_menu_routes(
         if !has_filter {
           return build_menu_tree(menus, 0L, None)
         }
-        let by_id : Map[Int64, @common.MenuItem] = Map([])
+        let by_id : Map[Int64, MenuItem] = Map([])
         for m in menus {
           by_id[m.id] = m
         }
@@ -241,10 +241,9 @@ fn mount_menu_routes(
       options=@ciallo.RouteOptions::RouteOptions(
         operation_id="system_menu_tree",
         summary="Get full menu and button permission tree",
-        tags=["system-menu"],
         bearer_auth=true,
         before_handle=[@security.require_permission("system:menu:query")],
-      ).with_query((None : @common.MenuFilterQuery?)),
+      ).with_query((None : MenuFilterQuery?)),
     ),
   )
 
@@ -259,7 +258,6 @@ fn mount_menu_routes(
       options=@ciallo.RouteOptions::RouteOptions(
         operation_id="system_menu_select_tree",
         summary="Get directory/menu tree for parent selection",
-        tags=["system-menu"],
         bearer_auth=true,
         before_handle=[@security.require_permission("system:menu:query")],
       ),
@@ -280,7 +278,6 @@ fn mount_menu_routes(
       options=@ciallo.RouteOptions::RouteOptions(
         operation_id="system_menu_get",
         summary="Get menu or permission point detail",
-        tags=["system-menu"],
         bearer_auth=true,
         before_handle=[@security.require_permission("system:menu:query")],
       ),
@@ -292,7 +289,7 @@ fn mount_menu_routes(
     api.post_typed(
       "/system/menus",
       status=201,
-      (ctx, req : @common.CreateMenuReq) => {
+      (ctx, req : CreateMenuReq) => {
         let mtype = validate_menu_type(req.menu_type)
         let parent_id = req.parent_id.unwrap_or(0L)
         validate_menu_parent(auth_ctx.db, None, parent_id)
@@ -334,7 +331,11 @@ fn mount_menu_routes(
                     @orm_schema.SqlValue::Int32(req.status.unwrap_or(1)),
                     @orm_schema.SqlValue::Int32(
                       req.visible.unwrap_or(
-                        if mtype == "BUTTON" { 0 } else { 1 },
+                        if mtype == "BUTTON" {
+                          0
+                        } else {
+                          1
+                        },
                       ),
                     ),
                     @orm_schema.SqlValue::Int32(req.keep_alive.unwrap_or(0)),
@@ -357,7 +358,6 @@ fn mount_menu_routes(
       options=@ciallo.RouteOptions::RouteOptions(
         operation_id="system_menu_create",
         summary="Create a directory, menu, or button permission point",
-        tags=["system-menu"],
         bearer_auth=true,
         before_handle=[@security.require_permission("system:menu:create")],
       ),
@@ -368,7 +368,7 @@ fn mount_menu_routes(
   ignore(
     api.put_typed(
       "/system/menus/:id",
-      (ctx, req : @common.UpdateMenuReq) => {
+      (ctx, req : UpdateMenuReq) => {
         let mid = @common.parse_id_param(ctx.param("id").unwrap_or(""))
         let existing = match load_menu_by_id(auth_ctx.db, mid) {
           Some(m) => m
@@ -397,10 +397,7 @@ fn mount_menu_routes(
               @orm_ast.UpdateAst::UpdateAst(
                 table="sys_menu",
                 assignments=[
-                  (
-                    "parent_id",
-                    p_val(@orm_schema.SqlValue::Int64(next_parent)),
-                  ),
+                  ("parent_id", p_val(@orm_schema.SqlValue::Int64(next_parent))),
                   ("menu_type", p_val(@orm_schema.SqlValue::Text(mtype))),
                   (
                     "menu_name",
@@ -470,7 +467,6 @@ fn mount_menu_routes(
       options=@ciallo.RouteOptions::RouteOptions(
         operation_id="system_menu_update",
         summary="Update a directory, menu, or button permission point",
-        tags=["system-menu"],
         bearer_auth=true,
         before_handle=[@security.require_permission("system:menu:update")],
       ),
@@ -479,17 +475,20 @@ fn mount_menu_routes(
 
   // DELETE /system/menus/:id
   ignore(
-    api.delete(
+    api.delete_no_content(
       "/system/menus/:id",
       ctx => {
         let mid = @common.parse_id_param(ctx.param("id").unwrap_or(""))
         if load_menu_by_id(auth_ctx.db, mid) is None {
           raise @common.err_not_found("menu not found")
         }
-        let children : Array[@orm_schema.SqlRow] = @orm_query.raw_query(
-          auth_ctx.db,
-          "SELECT id FROM sys_menu WHERE parent_id = :mid AND deleted = 0 LIMIT 1",
-          params=[("mid", @orm_schema.SqlValue::Int64(mid))],
+        let children : Array[@orm_schema.SqlRow] = auth_ctx.db.find_all(
+          @orm_ast.SelectAst::SelectAst(
+            from_table="sys_menu",
+            soft_delete_col="deleted",
+            where_clause=@orm_ast.col("parent_id").eq(mid),
+            limit=1,
+          ),
         )
         if !children.is_empty() {
           raise @common.err_reference_exists(
@@ -524,14 +523,10 @@ fn mount_menu_routes(
           )
           ignore(@auth.bump_rbac_revision(tx))
         })
-        @http.Response::empty(status=204)
       },
       options=@ciallo.RouteOptions::RouteOptions(
         operation_id="system_menu_delete",
-        status=204,
         summary="Soft-delete a menu node (blocked if children exist)",
-        tags=["system-menu"],
-        response_kind=@openapi.ResponseKind::Empty,
         bearer_auth=true,
         before_handle=[@security.require_permission("system:menu:delete")],
       ),

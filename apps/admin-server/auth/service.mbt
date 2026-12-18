@@ -31,12 +31,12 @@ pub fn AuthContext::AuthContext(
 
 ///|
 pub(all) struct UserAuthzSnapshot {
-  profile : @common.UserProfileResp
+  profile : UserProfileResp
   roles : Array[String]
   permissions : Array[String]
   is_super_admin : Bool
   revision : Int64
-  nav_menus : Array[@common.NavMenuItem]
+  nav_menus : Array[NavMenuItem]
 }
 
 ///|
@@ -61,13 +61,9 @@ priv suberror InactiveAccountError {
 }
 
 ///|
-pub fn hash_password(
-  password : String,
-  ids : @common.IdFactory,
-) -> String raise @ciallo.HttpError {
-  let salt = @utf8.encode(ids.next_uuid())
+pub fn hash_password(password : String) -> String raise @ciallo.HttpError {
   let hasher = @security.Argon2idHasher::Argon2idHasher()
-  hasher.hash_password(password, salt=salt[:]) catch {
+  hasher.hash_password_auto(password) catch {
     _ => raise @ciallo.HttpError::internal("failed to hash password")
   }
 }
@@ -176,7 +172,7 @@ pub async fn[E : @driver.SqlExecutor] bump_rbac_revision(
 ///|
 fn decode_user_profile(
   row : @orm_schema.SqlRow,
-) -> @common.UserProfileResp raise @codec.DataError {
+) -> UserProfileResp raise @codec.DataError {
   let is_admin_int : Int32 = row.decode_by_name("is_admin")
   {
     id: row.decode_by_name("id"),
@@ -219,8 +215,8 @@ fn decode_menu_row(row : @orm_schema.SqlRow) -> MenuRow raise @codec.DataError {
 fn build_nav_menu_tree(
   menus : Array[MenuRow],
   parent_id : Int64,
-) -> Array[@common.NavMenuItem] {
-  let out : Array[@common.NavMenuItem] = []
+) -> Array[NavMenuItem] {
+  let out : Array[NavMenuItem] = []
   for m in menus {
     if m.parent_id != parent_id {
       continue
@@ -287,10 +283,16 @@ pub async fn load_user_authz(
   }
 
   let menu_rows_raw : Array[@orm_schema.SqlRow] = if profile.is_admin {
-    @orm_query.raw_query(
-      db, "SELECT id, parent_id, menu_type, menu_name, route_path, permission_code, icon, sort_order, status, visible, keep_alive, is_external, external_url FROM sys_menu WHERE deleted = 0 AND status = 1 ORDER BY sort_order ASC, id ASC",
+    db.find_all(
+      @orm_ast.SelectAst::SelectAst(
+        from_table="sys_menu",
+        soft_delete_col="deleted",
+        where_clause=@orm_ast.col("status").eq(1),
+        order_by=[@orm_ast.col("sort_order").asc(), @orm_ast.col("id").asc()],
+      ),
     )
   } else {
+    // RAW SQL WHITELIST: 3-table INNER JOIN + DISTINCT permission menu query
     @orm_query.raw_query(
       db,
       "SELECT DISTINCT m.id, m.parent_id, m.menu_type, m.menu_name, m.route_path, m.permission_code, m.icon, m.sort_order, m.status, m.visible, m.keep_alive, m.is_external, m.external_url FROM sys_menu m INNER JOIN sys_role_menu rm ON rm.menu_id = m.id INNER JOIN sys_role r ON r.id = rm.role_id INNER JOIN sys_user_role ur ON ur.role_id = r.id WHERE ur.user_id = :uid AND m.deleted = 0 AND m.status = 1 AND r.deleted = 0 AND r.status = 1 ORDER BY m.sort_order ASC, m.id ASC",

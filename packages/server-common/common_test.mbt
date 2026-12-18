@@ -40,65 +40,6 @@ test "camelCase schema & JSON round-trip for snake_case DTOs and generic PageRes
 }
 
 ///|
-test "domain DTO camelCase round-trip including self-referential NavMenuItem and RoleTreeItem" {
-  let child : @common.NavMenuItem = {
-    id: 510L,
-    parent_id: 500L,
-    key: "/system/user",
-    label: "Users",
-    icon: Some("i-tabler-id"),
-    route_path: Some("/system/user"),
-    sort_order: 1,
-    menu_type: "MENU",
-    visible: 1,
-    keep_alive: 0,
-    is_external: 0,
-    external_url: None,
-    children: [],
-  }
-  let root : @common.NavMenuItem = {
-    id: 500L,
-    parent_id: 0L,
-    key: "/system-group",
-    label: "System",
-    icon: Some("i-tabler-settings"),
-    route_path: Some("/system-group"),
-    sort_order: 2,
-    menu_type: "DIR",
-    visible: 1,
-    keep_alive: 0,
-    is_external: 0,
-    external_url: None,
-    children: [child],
-  }
-  let j = root.to_json()
-  let s = j.stringify()
-  assert_true(s.contains("\"parentId\":\"0\""))
-  assert_true(s.contains("\"routePath\":\"/system/user\""))
-  assert_true(s.contains("\"keepAlive\":0"))
-  let back : @common.NavMenuItem = @json.from_json(j)
-  assert_eq(back, root)
-
-  let role_tree : @common.RoleTreeItem = {
-    id: 1L,
-    parent_id: 0L,
-    role_code: "ROLE_SUPER_ADMIN",
-    role_name: "Super Admin",
-    sort_order: 1,
-    status: 1,
-    data_scope: 1,
-    user_count: 1L,
-    remark: None,
-    children: [],
-  }
-  let rj = role_tree.to_json()
-  assert_true(rj.stringify().contains("\"roleCode\":\"ROLE_SUPER_ADMIN\""))
-  assert_true(rj.stringify().contains("\"userCount\":\"1\""))
-  let rback : @common.RoleTreeItem = @json.from_json(rj)
-  assert_eq(rback, role_tree)
-}
-
-///|
 test "pagination, like escaping, Snowflake IdFactory, and RFC 9457 error helpers" {
   let p1 = @common.normalize_page(None, None)
   assert_eq(p1, { page_num: 1, page_size: 20, offset: 0, })
@@ -112,9 +53,9 @@ test "pagination, like escaping, Snowflake IdFactory, and RFC 9457 error helpers
   let p3 = @common.normalize_page(Some(3), Some(15))
   assert_eq(p3, { page_num: 3, page_size: 15, offset: 30, })
 
-  assert_eq(@common.escape_like_literal("a%b_c\\d"), "a\\%b\\_c\\\\d")
-  assert_eq(@common.like_contains(Some("  ")), None)
-  assert_eq(@common.like_contains(Some(" dev_1 ")), Some("%dev\\_1%"))
+  assert_eq(@orm_ast.escape_like_literal("a%b_c\\d"), "a\\%b\\_c\\\\d")
+  assert_eq(@orm_ast.like_contains(Some("  ")), None)
+  assert_eq(@orm_ast.like_contains(Some(" dev_1 ")), Some("%dev\\_1%"))
 
   assert_eq(@common.parse_id_param("12345"), 12345L)
   let mut bad_id_status : Int32 = 0
@@ -168,7 +109,7 @@ async test "enterprise_hooks enforce AuditHook, BlockAttackHook, and SoftDeleteH
     hooks=@common.enterprise_hooks(),
     default_ctx=@orm_query.QueryContext::QueryContext(
       actor_id="super-admin",
-      now_micros=1_700_000_555_000L,
+      now_ms=1_700_000_555L,
     ),
   )
   mock.push_exec_result(@driver.ExecResult::ExecResult(rows_affected=1L))
@@ -382,8 +323,8 @@ async test "SQLite full 31-table migration, idempotent seeds, enterprise CRUD, l
 }
 
 ///|
-test "parse_redis_url supports Redis 3.0 RESP2 URLs with or without auth/db" {
-  let c1 = @common.parse_redis_url("redis://127.0.0.1:6379")
+test "RedisConfig::from_url supports Redis 3.0 RESP2 URLs with or without auth/db" {
+  let c1 = @redis_client.RedisConfig::from_url("redis://127.0.0.1:6379")
   assert_eq(c1.host, "127.0.0.1")
   assert_eq(c1.port, 6379)
   assert_eq(c1.password, None)
@@ -391,7 +332,9 @@ test "parse_redis_url supports Redis 3.0 RESP2 URLs with or without auth/db" {
   assert_eq(c1.protocol_version, 2)
   assert_false(c1.tls)
 
-  let c2 = @common.parse_redis_url("rediss://:s3cr3t@redis.internal:6380/2")
+  let c2 = @redis_client.RedisConfig::from_url(
+    "rediss://:s3cr3t@redis.internal:6380/2",
+  )
   assert_eq(c2.host, "redis.internal")
   assert_eq(c2.port, 6380)
   assert_eq(c2.username, None)

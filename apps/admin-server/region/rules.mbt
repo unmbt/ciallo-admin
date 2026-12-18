@@ -410,7 +410,7 @@ async fn rebuild_all_region_closures(
 async fn enrich_region_items(
   db : @orm_query.Db,
   rows : Array[RegionRow],
-) -> Array[@common.RegionItem] raise @codec.DataError {
+) -> Array[RegionItem] raise @codec.DataError {
   if rows.is_empty() {
     return []
   }
@@ -447,7 +447,7 @@ async fn enrich_region_items(
     }
     true
   }
-  let out : Array[@common.RegionItem] = []
+  let out : Array[RegionItem] = []
   for row in rows {
     out.push({
       id: row.id,

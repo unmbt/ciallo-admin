@@ -4,7 +4,8 @@ import { useRoute } from 'vue-router'
 import { showSuccessToast } from 'vant'
 import { formatDateTime, parseTotalCount } from '@web/common'
 import { api } from '../api/client'
-import { useAuthStore } from '../stores/auth'
+import CommonPopup from '../components/CommonPopup.vue'
+import { useAuthStore } from '../store/auth'
 import type {
   DictItemResp,
   DictTypeItem,
@@ -475,12 +476,9 @@ onMounted(() => {
     </van-tabs>
 
     <!-- User Detail Popup -->
-    <van-popup
+    <CommonPopup
       v-model:show="userPopupOpen"
-      position="bottom"
-      round
-      closeable
-      :style="{ maxHeight: '75vh' }"
+      max-height="75vh"
     >
       <div class="p-4">
         <h3 class="text-base font-semibold m-0 mb-3">
@@ -513,15 +511,12 @@ onMounted(() => {
           </van-cell-group>
         </template>
       </div>
-    </van-popup>
+    </CommonPopup>
 
     <!-- Dict Items Popup -->
-    <van-popup
+    <CommonPopup
       v-model:show="dictPopupOpen"
-      position="bottom"
-      round
-      closeable
-      :style="{ maxHeight: '75vh' }"
+      max-height="75vh"
     >
       <div class="p-4">
         <h3 class="text-base font-semibold m-0 mb-1">
@@ -547,6 +542,6 @@ onMounted(() => {
           </van-cell>
         </van-cell-group>
       </div>
-    </van-popup>
+    </CommonPopup>
   </div>
 </template>

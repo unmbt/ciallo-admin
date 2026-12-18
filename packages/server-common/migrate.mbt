@@ -364,10 +364,8 @@ pub async fn migrate_and_seed(
     handle.driver,
     migrations_for(dialect),
   )
-  let seed_id_gen = @id.UuidV7Generator::UuidV7Generator(now_ms=() => now_ms)
-  let salt = seed_id_gen.next().as_bytes()
   let hasher = @security.Argon2idHasher::Argon2idHasher()
-  let admin_hash = hasher.hash_password(admin_init_password, salt=salt[:])
+  let admin_hash = hasher.hash_password_auto(admin_init_password)
   let applied_seeds = @migrate.run_seeds(
     handle.driver,
     initial_seeds(dialect, admin_password_hash=admin_hash, now_ms~),

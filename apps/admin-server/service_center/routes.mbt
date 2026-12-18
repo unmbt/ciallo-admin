@@ -13,11 +13,16 @@ pub fn mount_service_center_routes(
     []
   }
   ignore(
-    api.guard_group(bearer_auth=sc_ctx.require_auth, before_handle=guards, g => {
-      mount_service_crud_routes(g, sc_ctx)
-      mount_endpoint_crud_routes(g, sc_ctx)
-      mount_structure_crud_routes(g, sc_ctx)
-    }),
+    api.guard_group(
+      bearer_auth=sc_ctx.require_auth,
+      before_handle=guards,
+      tags=["service-center"],
+      g => {
+        mount_service_crud_routes(g, sc_ctx)
+        mount_endpoint_crud_routes(g, sc_ctx)
+        mount_structure_crud_routes(g, sc_ctx)
+      },
+    ),
   )
   mount_proxy_dispatch_routes(api, sc_ctx)
 }

@@ -21,7 +21,7 @@ async fn fetch_role_user_counts(
 fn decode_role_item(
   row : @orm_schema.SqlRow,
   counts : Map[Int64, Int64],
-) -> @common.RoleItem raise @codec.DataError {
+) -> RoleItem raise @codec.DataError {
   let id : Int64 = row.decode_by_name("id")
   {
     id,
@@ -41,12 +41,12 @@ fn decode_role_item(
 ///|
 async fn load_all_roles(
   db : @orm_query.Db,
-) -> Array[@common.RoleItem] raise @codec.DataError {
+) -> Array[RoleItem] raise @codec.DataError {
   let counts = fetch_role_user_counts(db)
   let rows : Array[@orm_schema.SqlRow] = @orm_query.raw_query(
     db, "SELECT id, parent_id, role_code, role_name, sort_order, status, data_scope, remark, created_at, updated_at FROM sys_role WHERE deleted = 0 ORDER BY sort_order ASC, id ASC",
   )
-  let out : Array[@common.RoleItem] = []
+  let out : Array[RoleItem] = []
   for r in rows {
     out.push(decode_role_item(r, counts))
   }
@@ -57,7 +57,7 @@ async fn load_all_roles(
 async fn load_role_by_id(
   db : @orm_query.Db,
   role_id : Int64,
-) -> @common.RoleItem? raise @codec.DataError {
+) -> RoleItem? raise @codec.DataError {
   let rows : Array[@orm_schema.SqlRow] = @orm_query.raw_query(
     db,
     "SELECT id, parent_id, role_code, role_name, sort_order, status, data_scope, remark, created_at, updated_at FROM sys_role WHERE id = :id AND deleted = 0 LIMIT 1",
@@ -72,7 +72,7 @@ async fn load_role_by_id(
 
 ///|
 fn role_matches_filter(
-  r : @common.RoleItem,
+  r : RoleItem,
   kw_lower : String?,
   status : Int32?,
 ) -> Bool {
@@ -89,11 +89,11 @@ fn role_matches_filter(
 
 ///|
 fn build_role_tree(
-  roles : Array[@common.RoleItem],
+  roles : Array[RoleItem],
   parent_id : Int64,
   included : Map[Int64, Bool]?,
-) -> Array[@common.RoleTreeItem] {
-  let out : Array[@common.RoleTreeItem] = []
+) -> Array[RoleTreeItem] {
+  let out : Array[RoleTreeItem] = []
   for r in roles {
     if r.parent_id != parent_id {
       continue
@@ -138,7 +138,7 @@ async fn validate_role_parent(
     _ => ()
   }
   let all = load_all_roles(db)
-  let by_id : Map[Int64, @common.RoleItem] = Map([])
+  let by_id : Map[Int64, RoleItem] = Map([])
   for r in all {
     by_id[r.id] = r
   }
@@ -176,7 +176,7 @@ fn mount_role_routes(
     api.get_typed(
       "/system/roles/tree",
       ctx => {
-        let q : @common.RoleFilterQuery = ctx.query_as()
+        let q : RoleFilterQuery = ctx.query_as()
         let roles = load_all_roles(auth_ctx.db)
         let kw_lower : String? = match q.keyword {
           Some(k) if !k.trim().is_empty() =>
@@ -187,7 +187,7 @@ fn mount_role_routes(
         if !has_filter {
           return build_role_tree(roles, 0L, None)
         }
-        let by_id : Map[Int64, @common.RoleItem] = Map([])
+        let by_id : Map[Int64, RoleItem] = Map([])
         for r in roles {
           by_id[r.id] = r
         }
@@ -211,10 +211,9 @@ fn mount_role_routes(
       options=@ciallo.RouteOptions::RouteOptions(
         operation_id="system_role_tree",
         summary="Get display-only role hierarchy tree with ancestor-preserving filter",
-        tags=["system-role"],
         bearer_auth=true,
         before_handle=[@security.require_permission("system:role:query")],
-      ).with_query((None : @common.RoleFilterQuery?)),
+      ).with_query((None : RoleFilterQuery?)),
     ),
   )
 
@@ -226,7 +225,6 @@ fn mount_role_routes(
       options=@ciallo.RouteOptions::RouteOptions(
         operation_id="system_role_list",
         summary="List all non-deleted roles",
-        tags=["system-role"],
         bearer_auth=true,
         before_handle=[@security.require_permission("system:role:query")],
       ),
@@ -238,10 +236,10 @@ fn mount_role_routes(
     api.get_typed(
       "/system/roles",
       ctx => {
-        let q : @common.RolePageQuery = ctx.query_as()
+        let q : RolePageQuery = ctx.query_as()
         let pg = @common.normalize_page(q.page_num, q.page_size)
         let mut where_clause : @orm_ast.Expr? = None
-        match @common.like_contains(q.keyword) {
+        match @orm_ast.like_contains(q.keyword) {
           Some(pat) => {
             let cond = @orm_ast.Expr::Or([
               @orm_ast.Expr::Binary(
@@ -290,7 +288,7 @@ fn mount_role_routes(
           page_size=pg.page_size,
         )
         let counts = fetch_role_user_counts(auth_ctx.db)
-        let records : Array[@common.RoleItem] = []
+        let records : Array[RoleItem] = []
         for row in page.items {
           records.push(decode_role_item(row, counts))
         }
@@ -304,10 +302,9 @@ fn mount_role_routes(
       options=@ciallo.RouteOptions::RouteOptions(
         operation_id="system_role_page",
         summary="List roles with pagination",
-        tags=["system-role"],
         bearer_auth=true,
         before_handle=[@security.require_permission("system:role:query")],
-      ).with_query((None : @common.RolePageQuery?)),
+      ).with_query((None : RolePageQuery?)),
     ),
   )
 
@@ -325,7 +322,6 @@ fn mount_role_routes(
       options=@ciallo.RouteOptions::RouteOptions(
         operation_id="system_role_get",
         summary="Get role detail",
-        tags=["system-role"],
         bearer_auth=true,
         before_handle=[@security.require_permission("system:role:query")],
       ),
@@ -337,7 +333,7 @@ fn mount_role_routes(
     api.post_typed(
       "/system/roles",
       status=201,
-      (ctx, req : @common.CreateRoleReq) => {
+      (ctx, req : CreateRoleReq) => {
         let parent_id = req.parent_id.unwrap_or(0L)
         validate_role_parent(auth_ctx.db, None, parent_id)
         let new_id = auth_ctx.ids.next_id() catch {
@@ -387,7 +383,6 @@ fn mount_role_routes(
       options=@ciallo.RouteOptions::RouteOptions(
         operation_id="system_role_create",
         summary="Create a new role",
-        tags=["system-role"],
         bearer_auth=true,
         before_handle=[@security.require_permission("system:role:create")],
       ),
@@ -398,7 +393,7 @@ fn mount_role_routes(
   ignore(
     api.put_typed(
       "/system/roles/:id",
-      (ctx, req : @common.UpdateRoleReq) => {
+      (ctx, req : UpdateRoleReq) => {
         let rid = @common.parse_id_param(ctx.param("id").unwrap_or(""))
         let existing = match load_role_by_id(auth_ctx.db, rid) {
           Some(r) => r
@@ -471,7 +466,6 @@ fn mount_role_routes(
       options=@ciallo.RouteOptions::RouteOptions(
         operation_id="system_role_update",
         summary="Update role details and display hierarchy parent",
-        tags=["system-role"],
         bearer_auth=true,
         before_handle=[@security.require_permission("system:role:update")],
       ),
@@ -480,7 +474,7 @@ fn mount_role_routes(
 
   // DELETE /system/roles/:id (rejects if child roles exist)
   ignore(
-    api.delete(
+    api.delete_no_content(
       "/system/roles/:id",
       ctx => {
         let rid = @common.parse_id_param(ctx.param("id").unwrap_or(""))
@@ -493,10 +487,13 @@ fn mount_role_routes(
             "cannot delete built-in super admin role",
           )
         }
-        let children : Array[@orm_schema.SqlRow] = @orm_query.raw_query(
-          auth_ctx.db,
-          "SELECT id FROM sys_role WHERE parent_id = :rid AND deleted = 0 LIMIT 1",
-          params=[("rid", @orm_schema.SqlValue::Int64(rid))],
+        let children : Array[@orm_schema.SqlRow] = auth_ctx.db.find_all(
+          @orm_ast.SelectAst::SelectAst(
+            from_table="sys_role",
+            soft_delete_col="deleted",
+            where_clause=@orm_ast.col("parent_id").eq(rid),
+            limit=1,
+          ),
         )
         if !children.is_empty() {
           raise @common.err_reference_exists(
@@ -538,14 +535,10 @@ fn mount_role_routes(
           )
           ignore(@auth.bump_rbac_revision(tx))
         })
-        @http.Response::empty(status=204)
       },
       options=@ciallo.RouteOptions::RouteOptions(
         operation_id="system_role_delete",
-        status=204,
         summary="Soft-delete a role (blocked if child roles exist)",
-        tags=["system-role"],
-        response_kind=@openapi.ResponseKind::Empty,
         bearer_auth=true,
         before_handle=[@security.require_permission("system:role:delete")],
       ),
@@ -575,7 +568,6 @@ fn mount_role_routes(
       options=@ciallo.RouteOptions::RouteOptions(
         operation_id="system_role_menu_ids",
         summary="Get assigned menu and permission node IDs for a role",
-        tags=["system-role"],
         bearer_auth=true,
         before_handle=[@security.require_permission("system:role:assignMenus")],
       ),
@@ -584,11 +576,10 @@ fn mount_role_routes(
 
   // PUT /system/roles/:id/menus
   ignore(
-    api.put(
+    api.put_no_content(
       "/system/roles/:id/menus",
-      ctx => {
+      (ctx, req : AssignMenusReq) => {
         let rid = @common.parse_id_param(ctx.param("id").unwrap_or(""))
-        let req : @common.AssignMenusReq = ctx.json_as()
         if load_role_by_id(auth_ctx.db, rid) is None {
           raise @common.err_not_found("role not found")
         }
@@ -657,15 +648,10 @@ fn mount_role_routes(
           )
           ignore(@auth.bump_rbac_revision(tx))
         })
-        @http.Response::empty(status=204)
       },
       options=@ciallo.RouteOptions::RouteOptions(
         operation_id="system_role_assign_menus",
-        status=204,
         summary="Replace menu and button permissions granted to a role",
-        tags=["system-role"],
-        body_schema=@schema.Schema::schema_ref((None : @common.AssignMenusReq?)),
-        response_kind=@openapi.ResponseKind::Empty,
         bearer_auth=true,
         before_handle=[@security.require_permission("system:role:assignMenus")],
       ),
@@ -674,11 +660,10 @@ fn mount_role_routes(
 
   // POST /system/roles/:id/users
   ignore(
-    api.post(
+    api.post_no_content(
       "/system/roles/:id/users",
-      ctx => {
+      (ctx, req : BatchUserIdsReq) => {
         let rid = @common.parse_id_param(ctx.param("id").unwrap_or(""))
-        let req : @common.BatchUserIdsReq = ctx.json_as()
         if load_role_by_id(auth_ctx.db, rid) is None {
           raise @common.err_not_found("role not found")
         }
@@ -740,17 +725,10 @@ fn mount_role_routes(
           )
           ignore(@auth.bump_rbac_revision(tx))
         })
-        @http.Response::empty(status=204)
       },
       options=@ciallo.RouteOptions::RouteOptions(
         operation_id="system_role_add_users",
-        status=204,
         summary="Batch add users to a role",
-        tags=["system-role"],
-        body_schema=@schema.Schema::schema_ref(
-          (None : @common.BatchUserIdsReq?),
-        ),
-        response_kind=@openapi.ResponseKind::Empty,
         bearer_auth=true,
         before_handle=[@security.require_permission("system:role:assignUsers")],
       ),
@@ -759,7 +737,7 @@ fn mount_role_routes(
 
   // DELETE /system/roles/:id/users/:user_id
   ignore(
-    api.delete(
+    api.delete_no_content(
       "/system/roles/:id/users/:user_id",
       ctx => {
         let rid = @common.parse_id_param(ctx.param("id").unwrap_or(""))
@@ -780,14 +758,10 @@ fn mount_role_routes(
           )
           ignore(@auth.bump_rbac_revision(tx))
         })
-        @http.Response::empty(status=204)
       },
       options=@ciallo.RouteOptions::RouteOptions(
         operation_id="system_role_remove_user",
-        status=204,
         summary="Remove a user from a role",
-        tags=["system-role"],
-        response_kind=@openapi.ResponseKind::Empty,
         bearer_auth=true,
         before_handle=[@security.require_permission("system:role:assignUsers")],
       ),
