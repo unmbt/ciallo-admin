@@ -147,7 +147,6 @@ declare module 'vue' {
     readonly NIcon: UnwrapRef<typeof import('naive-ui')['NIcon']>
     readonly NPopconfirm: UnwrapRef<typeof import('naive-ui')['NPopconfirm']>
     readonly NSpace: UnwrapRef<typeof import('naive-ui')['NSpace']>
-    readonly NSwitch: UnwrapRef<typeof import('naive-ui')['NSwitch']>
     readonly NTag: UnwrapRef<typeof import('naive-ui')['NTag']>
     readonly NTooltip: UnwrapRef<typeof import('naive-ui')['NTooltip']>
     readonly NaiveBridgeHost: UnwrapRef<typeof import('../components/naive-bridge-host/index')['NaiveBridgeHost']>

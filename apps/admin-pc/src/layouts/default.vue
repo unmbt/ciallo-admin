@@ -444,12 +444,12 @@ function handleTabClose(key: string): void {
   <div class="h-screen w-screen flex overflow-hidden bg-layout">
     <!-- Left Sidebar (ported from demo-starter default.vue) -->
     <aside
-      class="z-20 h-full flex shrink-0 flex-col select-none border-r border-line bg-container transition-all duration-300"
+      class="z-20 h-full flex shrink-0 flex-col select-none border-r border-line bg-container transition-[width] duration-300 ease-[cubic-bezier(0.4,0,0.2,1)]"
       :style="{ width: appStore.siderCollapsed ? '64px' : '248px' }"
     >
       <!-- Logo Header -->
       <div
-        class="h-16 flex cursor-pointer items-center overflow-hidden border-b border-divider px-4"
+        class="h-16 flex shrink-0 cursor-pointer items-center overflow-hidden border-b border-divider px-4"
         @click="router.push('/home')"
       >
         <div
@@ -458,8 +458,9 @@ function handleTabClose(key: string): void {
           CA
         </div>
         <div
-          v-show="!appStore.siderCollapsed"
-          class="ml-3 flex flex-col justify-center min-w-0"
+          class="ml-3 w-[166px] flex shrink-0 flex-col justify-center transition-[opacity,transform] duration-300 ease-[cubic-bezier(0.4,0,0.2,1)]"
+          :class="appStore.siderCollapsed ? 'pointer-events-none translate-x-3 opacity-0' : 'translate-x-0 opacity-100'"
+          :aria-hidden="appStore.siderCollapsed"
         >
           <span class="truncate text-[15px] text-text-1 font-bold leading-tight tracking-tight">
             {{ t('common.appName') }}
@@ -485,25 +486,30 @@ function handleTabClose(key: string): void {
       </div>
 
       <!-- Sider Footer Collapse Trigger -->
-      <div class="h-12 flex items-center justify-center border-t border-divider px-2">
+      <div class="h-12 flex shrink-0 items-center justify-center overflow-hidden border-t border-divider px-2">
         <NButton
           quaternary
           block
-          class="text-text-3 hover:text-primary"
+          class="overflow-hidden text-text-3 !px-0 hover:text-primary"
+          :aria-label="appStore.siderCollapsed ? t('layout.expandSider') : t('layout.collapseSider')"
           @click="appStore.toggleSider()"
         >
-          <template #icon>
-            <div
-              :class="
-                appStore.siderCollapsed
-                  ? 'i-line-md-chevron-right'
-                  : 'i-line-md-chevron-left'
-              "
-              class="text-base"
-            />
-          </template>
-          <span v-show="!appStore.siderCollapsed" class="ml-1 text-sm">
-            {{ t('layout.collapseSider') }}
+          <div
+            :class="
+              appStore.siderCollapsed
+                ? 'i-line-md-chevron-right'
+                : 'i-line-md-chevron-left'
+            "
+            class="shrink-0 text-base"
+          />
+          <span
+            class="inline-grid transition-[grid-template-columns,margin,opacity,transform] duration-300 ease-[cubic-bezier(0.4,0,0.2,1)]"
+            :class="appStore.siderCollapsed ? 'pointer-events-none ml-0 grid-cols-[0fr] translate-x-3 opacity-0' : 'ml-1.5 grid-cols-[1fr] translate-x-0 opacity-100'"
+            :aria-hidden="appStore.siderCollapsed"
+          >
+            <span class="min-w-0 overflow-hidden whitespace-nowrap text-sm">
+              {{ t('layout.collapseSider') }}
+            </span>
           </span>
         </NButton>
       </div>
