@@ -241,6 +241,94 @@ pub fn db_append_only(db : @orm_query.Db, actor_id? : String) -> @orm_query.Db {
 }
 
 ///|
+/// Combines an optional predicate with `next` using SQL `AND`.
+pub fn and_expr(prev : @orm_ast.Expr?, next : @orm_ast.Expr) -> @orm_ast.Expr {
+  match prev {
+    None => next
+    Some(p) => p.and_(next)
+  }
+}
+
+///|
+/// Builds a permission `before_handle` guard array when `require_auth` is enabled.
+pub fn perm_guards(
+  perm : String,
+  require_auth : Bool,
+) -> Array[async (@ciallo_core.Context) -> @http.Response?] {
+  if require_auth {
+    [@security.require_permission(perm)]
+  } else {
+    []
+  }
+}
+
+///|
+/// Returns the standard cross-dialect `ON CONFLICT DO NOTHING` / `INSERT IGNORE` clause.
+pub fn on_conflict_ignore() -> @orm_ast.OnConflict {
+  @orm_ast.OnConflict::OnConflict(
+    target_columns=[],
+    action=@orm_ast.ConflictAction::DoNothing,
+  )
+}
+
+///|
+/// Executes a batched dialect-compiled `INSERT` with `OnConflict::DoNothing` directly via
+/// `@dialect.compile_insert` (avoiding `AuditHook` injecting `created_at`/`updated_at` onto
+/// join, control, or append-only tables that do not carry audit columns).
+#callsite(autofill(loc))
+pub async fn[E : @driver.SqlExecutor] insert_ignore_exec(
+  exec : E,
+  table~ : String,
+  columns~ : Array[String],
+  rows~ : Array[Array[@orm_schema.SqlValue]],
+  loc~ : SourceLoc,
+) -> Int64 raise @codec.DataError {
+  if rows.is_empty() || columns.is_empty() {
+    return 0L
+  }
+  let max_rows = if columns.length() >= 100 {
+    1
+  } else {
+    let cap = 500 / columns.length()
+    if cap < 1 {
+      1
+    } else if cap > 200 {
+      200
+    } else {
+      cap
+    }
+  }
+  let dialect = exec.dialect()
+  let oc = on_conflict_ignore()
+  let mut total = 0L
+  let mut i = 0
+  while i < rows.length() {
+    let end = if i + max_rows < rows.length() {
+      i + max_rows
+    } else {
+      rows.length()
+    }
+    let chunk : Array[Array[@orm_schema.SqlValue]] = Array(capacity=end - i)
+    for j in i..<end {
+      chunk.push(rows[j])
+    }
+    let compiled = @dialect.compile_insert(
+      dialect,
+      @orm_ast.InsertAst::InsertAst(
+        table~,
+        columns~,
+        values=chunk,
+        on_conflict=oc,
+      ),
+    )
+    let res = exec.exec_mutate(compiled.sql, compiled.params, loc)
+    total = total + res.rows_affected
+    i = end
+  }
+  total
+}
+
+///|
 /// Database-backed distributed lease lock (`sys_job_lease`), usable as a zero-Redis fallback
 /// across both MySQL 5.7/8.0 and SQLite.
 pub async fn db_lease_try_acquire(
@@ -251,18 +339,23 @@ pub async fn db_lease_try_acquire(
   now_ms~ : Int64,
 ) -> Bool raise @codec.DataError {
   let until_ms = now_ms + ttl_ms
-  let ins_sql = match driver.dialect() {
-    @dialect.DialectKind::MySql =>
-      "INSERT IGNORE INTO `sys_job_lease` (`lock_key`, `lease_owner`, `lease_until_ms`, `updated_at`) VALUES (?, ?, ?, ?)"
-    _ =>
-      "INSERT OR IGNORE INTO sys_job_lease (lock_key, lease_owner, lease_until_ms, updated_at) VALUES (?, ?, ?, ?)"
-  }
-  let ins_res = driver.execute(ins_sql, [
-    @orm_schema.SqlValue::Text(lock_key),
-    @orm_schema.SqlValue::Text(owner),
-    @orm_schema.SqlValue::Int64(until_ms),
-    @orm_schema.SqlValue::Int64(now_ms),
-  ])
+  let compiled_ins = @dialect.compile_insert(
+    driver.dialect(),
+    @orm_ast.InsertAst::InsertAst(
+      table="sys_job_lease",
+      columns=["lock_key", "lease_owner", "lease_until_ms", "updated_at"],
+      values=[
+        [
+          @orm_schema.SqlValue::Text(lock_key),
+          @orm_schema.SqlValue::Text(owner),
+          @orm_schema.SqlValue::Int64(until_ms),
+          @orm_schema.SqlValue::Int64(now_ms),
+        ],
+      ],
+      on_conflict=on_conflict_ignore(),
+    ),
+  )
+  let ins_res = driver.execute(compiled_ins.sql, compiled_ins.params)
   if ins_res.rows_affected > 0L {
     return true
   }

@@ -73,29 +73,52 @@ pub fn JobServerConfig::JobServerConfig(
 }
 
 ///|
-fn merged_string(
-  obj : Map[String, Json],
-  key : String,
-  fallback : String,
-) -> String {
-  match obj.get(key) {
-    Some(String(s)) => {
-      let t = s.trim().to_owned()
-      if t.is_empty() {
-        fallback
-      } else {
-        t
-      }
-    }
-    Some(Number(n, ..)) => n.to_int().to_string()
-    _ => fallback
-  }
+#derive(FromJson)
+priv struct RawJobConfig {
+  app_env : String?
+  allow_insecure_dev : Bool?
+  job_host : String?
+  job_port : Int32?
+  worker_id : Int32?
+  db_url : String?
+  redis_url : String?
+  job_internal_token : @config.Secret[String]?
+  job_node_id : String?
+  job_sync_interval_ms : Int32?
+  job_max_concurrent : Int32?
+  job_shutdown_drain_ms : Int32?
+  job_lock_ttl_ms : Int64?
 }
 
 ///|
-fn merged_opt_string(obj : Map[String, Json], key : String) -> String? {
-  match obj.get(key) {
-    Some(String(s)) => {
+impl @ciallo.Schema for RawJobConfig with fn schema_node(_proxy) -> @ciallo.SchemaNode {
+  let opt = (name : String, node : @ciallo.SchemaNode) => {
+    @ciallo.ObjectField::ObjectField(name, node, required=false)
+  }
+  let str = @ciallo.SchemaNode::string()
+  let int_ = @ciallo.SchemaNode::integer()
+  let bool_ = @ciallo.SchemaNode::boolean()
+  @ciallo.SchemaNode::object([
+    opt("app_env", str),
+    opt("allow_insecure_dev", bool_),
+    opt("job_host", str),
+    opt("job_port", int_),
+    opt("worker_id", int_),
+    opt("db_url", str),
+    opt("redis_url", str),
+    opt("job_internal_token", str),
+    opt("job_node_id", str),
+    opt("job_sync_interval_ms", int_),
+    opt("job_max_concurrent", int_),
+    opt("job_shutdown_drain_ms", int_),
+    opt("job_lock_ttl_ms", int_),
+  ])
+}
+
+///|
+fn trim_job_opt(v : String?) -> String? {
+  match v {
+    Some(s) => {
       let t = s.trim().to_owned()
       if t.is_empty() {
         None
@@ -103,52 +126,7 @@ fn merged_opt_string(obj : Map[String, Json], key : String) -> String? {
         Some(t)
       }
     }
-    _ => None
-  }
-}
-
-///|
-fn merged_int32(
-  obj : Map[String, Json],
-  key : String,
-  fallback : Int32,
-) -> Int32 {
-  match obj.get(key) {
-    Some(Number(n, ..)) => n.to_int()
-    Some(String(s)) => @string.parse_int(s.trim()) catch { _ => fallback }
-    _ => fallback
-  }
-}
-
-///|
-fn merged_int64(
-  obj : Map[String, Json],
-  key : String,
-  fallback : Int64,
-) -> Int64 {
-  match obj.get(key) {
-    Some(Number(n, ..)) => n.to_int64()
-    Some(String(s)) => @string.parse_int64(s.trim()) catch { _ => fallback }
-    _ => fallback
-  }
-}
-
-///|
-fn merged_bool(obj : Map[String, Json], key : String, fallback : Bool) -> Bool {
-  match obj.get(key) {
-    Some(True) => true
-    Some(False) => false
-    Some(String(s)) => {
-      let low = s.trim().to_owned().to_lower()
-      if low == "true" || low == "1" || low == "yes" {
-        true
-      } else if low == "false" || low == "0" || low == "no" {
-        false
-      } else {
-        fallback
-      }
-    }
-    _ => fallback
+    None => None
   }
 }
 
@@ -178,7 +156,7 @@ pub fn validate_job_config(
 
 ///|
 /// Loads `JobServerConfig` by layering optional `.env` file contents below process `env_vars`
-/// using `@config.ConfigLoader::with_dotenv` + `with_env_vars`.
+/// using `@config.ConfigLoader::load_as`.
 pub fn load_job_config(
   env_vars : Map[String, String],
   dotenv_content? : String,
@@ -188,41 +166,25 @@ pub fn load_job_config(
     Some(raw) if !raw.trim().is_empty() => loader = loader.with_dotenv(raw)
     _ => ()
   }
-  loader = loader.with_env_vars(env_vars)
-  let raw_json = loader.merged_raw()
-  let obj : Map[String, Json] = match raw_json {
-    Object(m) => m
-    _ => Map([])
+  let raw : RawJobConfig = loader.with_env_vars(env_vars).load_as()
+  let internal_token = match raw.job_internal_token {
+    Some(s) =>
+      @config.Secret::Secret(trim_job_opt(Some(s.expose())).unwrap_or(""))
+    None => @config.Secret::Secret("")
   }
-  // ConfigLoader lowercases env/dotenv keys (e.g. JOB_PORT -> job_port)
-  let app_env = merged_string(obj, "app_env", "development")
-  let allow_insecure_dev = merged_bool(obj, "allow_insecure_dev", false)
-  let host = merged_string(obj, "job_host", "127.0.0.1")
-  let port = merged_int32(obj, "job_port", 8082)
-  let worker_id = merged_int32(obj, "worker_id", 2)
-  let db_url = merged_string(obj, "db_url", ":memory:")
-  let redis_url = merged_opt_string(obj, "redis_url")
-  let internal_token = @config.Secret::Secret(
-    merged_string(obj, "job_internal_token", ""),
-  )
-  let node_id = merged_string(obj, "job_node_id", "job-node-1")
-  let sync_interval_ms = merged_int32(obj, "job_sync_interval_ms", 15000)
-  let max_concurrent_jobs = merged_int32(obj, "job_max_concurrent", 16)
-  let shutdown_drain_ms = merged_int32(obj, "job_shutdown_drain_ms", 15000)
-  let default_lock_ttl_ms = merged_int64(obj, "job_lock_ttl_ms", 60_000L)
   JobServerConfig::JobServerConfig(
-    app_env~,
-    allow_insecure_dev~,
-    host~,
-    port~,
-    worker_id~,
-    db_url~,
-    redis_url?,
+    app_env?=trim_job_opt(raw.app_env),
+    allow_insecure_dev?=raw.allow_insecure_dev,
+    host?=trim_job_opt(raw.job_host),
+    port?=raw.job_port,
+    worker_id?=raw.worker_id,
+    db_url?=trim_job_opt(raw.db_url),
+    redis_url?=trim_job_opt(raw.redis_url),
     internal_token~,
-    node_id~,
-    sync_interval_ms~,
-    max_concurrent_jobs~,
-    shutdown_drain_ms~,
-    default_lock_ttl_ms~,
+    node_id?=trim_job_opt(raw.job_node_id),
+    sync_interval_ms?=raw.job_sync_interval_ms,
+    max_concurrent_jobs?=raw.job_max_concurrent,
+    shutdown_drain_ms?=raw.job_shutdown_drain_ms,
+    default_lock_ttl_ms?=raw.job_lock_ttl_ms,
   )
 }

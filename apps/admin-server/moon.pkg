@@ -1,6 +1,6 @@
 import {
+  "moonbitlang/core/async",
   "moonbitlang/core/encoding/utf8",
-  "moonbitlang/core/string",
   "unmbt/ciallo",
   "unmbt/ciallo/runtime",
   "unmbt/ciallo-actuator" @actuator,
@@ -8,8 +8,7 @@ import {
   "unmbt/ciallo-config" @config,
   "unmbt/ciallo-orm/plugin" @orm_plugin,
   "unmbt/ciallo-orm/query" @orm_query,
-  "unmbt/ciallo-orm/schema" @orm_schema,
-  "unmbt/ciallo-redis/client" @redis_client,
+  "unmbt/ciallo-redis-plugin" @redis_plugin,
   "unmbt/ciallo-resilience" @resilience,
   "unmbt/ciallo-security" @security,
   "unmbt/ciallo-admin-common" @common,
@@ -24,7 +23,6 @@ import {
 }
 
 import {
-  "moonbitlang/core/async",
   "moonbitlang/core/encoding/utf8",
   "moonbitlang/core/env",
   "moonbitlang/core/json",

@@ -15,32 +15,6 @@ pub async fn DatabaseHandle::close(self : DatabaseHandle) -> Unit {
 }
 
 ///|
-priv struct DatabaseLifecycle {
-  handle : DatabaseHandle
-}
-
-///|
-impl @runtime.Lifecycle for DatabaseLifecycle with fn lifecycle_name(_self) -> String {
-  "ciallo-admin-db"
-}
-
-///|
-impl @runtime.Lifecycle for DatabaseLifecycle with fn on_start(_self) -> Unit {
-  ()
-}
-
-///|
-impl @runtime.Lifecycle for DatabaseLifecycle with fn on_stop(self) -> Unit {
-  self.handle.close()
-}
-
-///|
-/// Wraps `DatabaseHandle` as a `@runtime.Lifecycle` so graceful server shutdown closes DB pools cleanly.
-pub fn DatabaseHandle::lifecycle(self : DatabaseHandle) -> &@runtime.Lifecycle {
-  DatabaseLifecycle::{ handle: self, } as &@runtime.Lifecycle
-}
-
-///|
 /// Standard enterprise ORM hook chain:
 /// - `BlockAttackHook` (FIRST): blocks full-table `UPDATE`/`DELETE` without a non-tautological `WHERE`
 ///   before any downstream hook injects predicates

@@ -83,18 +83,6 @@ fn resolve_actor_id(ctx : @ciallo.Context) -> String {
 }
 
 ///|
-fn perm_guards(
-  perm : String,
-  require_auth : Bool,
-) -> Array[async (@ciallo.Context) -> @http.Response?] {
-  if require_auth {
-    [@security.require_permission(perm)]
-  } else {
-    []
-  }
-}
-
-///|
 fn has_session_permission(
   sess : @security.TokenSessionRecord,
   perm : String,
@@ -423,12 +411,14 @@ pub async fn bump_config_revision(
   sc_ctx : ServiceCenterContext,
 ) -> Int64 raise @codec.DataError {
   let res = @orm_query.raw_exec(
-    sc_ctx.db, "UPDATE sc_config_revision SET revision = revision + 1 WHERE id = 1",
+    sc_ctx.db,
+    "UPDATE sc_config_revision SET revision = revision + 1 WHERE id = 1",
   )
   let next = if res.rows_affected == 0L {
     ignore(
       @orm_query.raw_exec(
-        sc_ctx.db, "INSERT INTO sc_config_revision (id, schema_version, revision) VALUES (1, 1, 1)",
+        sc_ctx.db,
+        "INSERT INTO sc_config_revision (id, schema_version, revision) VALUES (1, 1, 1)",
       ),
     )
     1L

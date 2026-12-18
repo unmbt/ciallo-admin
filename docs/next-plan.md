@@ -2,7 +2,7 @@
 
 > **对照基线**：企业级参照工程 `demo`（Java 21 / Spring Boot 3.5 / Vue 3）与上游 `../ciallo` v0.5（Round 3 已有能力 + Round 4 规划）  
 > **保留的既有优势**：继续坚持原生 REST + RFC 9457 `ProblemDetails`（不包装 `{ code, message, data }` 外壳）、`ciallo-gen eden --target ts --with-runtime` 零手写前端接口类型、Native + Node.js/Bun 双目标运行，以及 ESLint 中已加强的 `vue/no-restricted-html-elements` 与内联 `zh-CN`/`en-US` 文案禁令。  
-> **当前状态**：`In Progress`（Wave 1 已完成，Wave 2–4 待推进；Wave 3 承接 `ciallo` v0.5 Round 4；Wave 4 推进切片深度重构与前端齐平）
+> **当前状态**：`In Progress`（Wave 1、Wave 2 已完成，Wave 3–4 待推进；Wave 3 承接 `ciallo` v0.5 Round 4；Wave 4 推进切片深度重构与前端齐平）
 
 ---
 
@@ -99,7 +99,7 @@
 
 ### Wave 2（P1，立即可做）：复用 `ciallo` 既有能力与补齐工程基建
 
-#### - [ ] `CA-06` [P1] 切换到 `ciallo` 既有能力
+#### - [x] `CA-06` [P1] 切换到 `ciallo` 既有能力
 - **定位**：`apps/{admin-server,job-server}`、`packages/server-common`
 - **改造内容**：
   1. 接入 `@orm_plugin.OrmBundle`（`db_key`、`on_close`、`actor_id_extractor`），移除自定义 `admin_db_key`、`DatabaseLifecycle` 与各处手写 `db_with_actor`。
@@ -108,7 +108,7 @@
   4. 将 6 个文件中 **14 处**手写 `INSERT IGNORE` / `INSERT OR IGNORE` 方言分支迁移为 `InsertAst(on_conflict=...)` / `Db::insert_many` / `Db::upsert`。
 - **验收标准**：`guard_group` 覆盖全部受保护切片；`INSERT IGNORE` 手写分支归零（`migrate.mbt` 除外或一并迁出）；全量服务端测试通过。
 
-#### - [ ] `CA-07` [P1] 消除内部重复代码与统一切片约定
+#### - [x] `CA-07` [P1] 消除内部重复代码与统一切片约定
 - **定位**：`packages/server-common/`、`apps/{admin-server,job-server}/`
 - **改造内容**：
   1. 将 `and_expr`（4 处）、`extract_client_ip`（2 处，改为封装 `remote_addr_key`）、`DbHealthCheck`/`JobDbHealthCheck`、`cfg_*`/`merged_*` 临时统一收口到 `packages/server-common`（并在 Wave 3 进一步替换为 `ciallo` R4 原生 API）。
@@ -116,7 +116,7 @@
   3. 抽出 `admin-server` / `job-server` 公共的启动组装函数，精简 4 份 `cmd/{native,node}/main.mbt` 样板。
 - **验收标准**：上述重复函数在 `apps/` 下均只剩单一来源；`pnpm lint:server && pnpm test:server` 通过。
 
-#### - [ ] `CA-08` [P1] 补齐 Monorepo 工程门禁与 CI
+#### - [x] `CA-08` [P1] 补齐 Monorepo 工程门禁与 CI
 - **定位**：根目录、`package.json`、`turbo.json`、`.github/workflows/ci.yml`、`packages/{api-client,web-common}`
 - **改造内容**：
   1. 对齐 `demo` 引入：`simple-git-hooks`（`commit-msg` + `pre-commit`）、`lint-staged`（ESLint + MoonBit `moon fmt`）、`@commitlint/{cli,config-conventional}`、`mise.toml` 与 `package.json` `devEngines`。
@@ -127,7 +127,7 @@
   6. 统一 `packages/api-client` 与 `packages/web-common` 的单测运行器到 `vitest`（或直接用 Node 22 原生 TS），移除重复的 `tests/ts-loader.mjs`。
 - **验收标准**：本地 `pre-commit`、`commitlint` 与 CI 全流程跑通。
 
-#### - [ ] `CA-09` [P1] 补齐 SDD 文档体系与更新过期蓝图
+#### - [x] `CA-09` [P1] 补齐 SDD 文档体系与更新过期蓝图
 - **定位**：`docs/`、`apps/admin-pc/docs/`、`apps/admin-h5/docs/`、`AGENTS.md`
 - **改造内容**：
   1. 参照 `demo` 补齐 `docs/后端规范.md`（适配 MoonBit + `ciallo` 垂直切片、事务、裸 SQL 白名单、双守卫约定）与 `docs/数据库表设计规范.md`。

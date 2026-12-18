@@ -123,7 +123,10 @@ async fn setup_region_test_app(
     .on_error(@orm_plugin.data_error_mapper)
     .use_bundle(@security.TokenSessionBundle::TokenSessionBundle(manager=mgr))
   let api = @ciallo.App::App(clock~)
-  @region.mount_region_routes(api, db=handle.db, id_factory~, clock~)
+  @region.mount_region_routes(
+    api,
+    @region.RegionContext::RegionContext(db=handle.db, id_factory~, clock~),
+  )
   (app.mount("/api/v1", api), handle, token)
 }
 

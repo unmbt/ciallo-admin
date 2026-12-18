@@ -27,7 +27,10 @@ async fn setup_dict_test_app(
     .on_error(@orm_plugin.data_error_mapper)
     .use_bundle(@security.TokenSessionBundle::TokenSessionBundle(manager=mgr))
   let api = @ciallo.App::App(clock~)
-  @dict.mount_dict_routes(api, db=handle.db, id_factory~, clock~)
+  @dict.mount_dict_routes(
+    api,
+    @dict.DictContext::DictContext(db=handle.db, id_factory~, clock~),
+  )
   (app.mount("/api/v1", api), handle, token)
 }
 

@@ -64,10 +64,12 @@ async test "Log Center SQLite E2E: op_log_around_hook, login logs, action batch+
   let api = @ciallo.App::App(clock~)
   @log_center.mount_log_routes(
     api,
-    db=handle.db,
-    id_factory~,
-    clock~,
-    require_auth=true,
+    @log_center.LogContext::LogContext(
+      db=handle.db,
+      id_factory~,
+      clock~,
+      require_auth=true,
+    ),
   )
   // Sample mutating routes to verify op_log_around_hook capture & error capture
   ignore(

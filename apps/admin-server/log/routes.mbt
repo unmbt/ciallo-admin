@@ -5,29 +5,6 @@
 /// - Action / behavior logs (`sys_action_log`): batch ingest + beacon ingest + page + detail
 
 ///|
-fn perm_guards(
-  perm : String,
-  require_auth : Bool,
-) -> Array[async (@ciallo.Context) -> @http.Response?] {
-  if require_auth {
-    [@security.require_permission(perm)]
-  } else {
-    []
-  }
-}
-
-///|
-fn auth_guards(
-  require_auth : Bool,
-) -> Array[async (@ciallo.Context) -> @http.Response?] {
-  if require_auth {
-    [@security.require_authenticated()]
-  } else {
-    []
-  }
-}
-
-///|
 fn row_to_op_log_summary(
   row : @orm_schema.SqlRow,
 ) -> @common.OpLogSummary raise @codec.DataError {
@@ -178,64 +155,68 @@ async fn ingest_action_events(
   let (op_id_opt, op_name, op_nick) = extract_actor_info(ctx)
   let operator_id = op_id_opt.unwrap_or(0L)
   let received_at = clock.now_ms()
-  let client_ip = extract_client_ip(ctx)
+  let client_ip = ctx.client_ip()
   let client_app : String? = match req.client_app {
     Some(a) if !a.trim().is_empty() => Some(a.trim().to_owned())
     _ => ctx.header("x-client-app")
   }
   let trace_id = ctx.trace_id()
   let append_db = @common.db_append_only(db)
-  let ins_prefix = match db.dialect() {
-    @dialect.DialectKind::MySql => "INSERT IGNORE INTO"
-    _ => "INSERT OR IGNORE INTO"
-  }
-  let sql = "\{ins_prefix} sys_action_log (id, application_name, operator_id, operator_name, operator_nickname, event_id, occurred_at, received_at, event_type, action_code, action_name, target_id, page_path, page_name, result, detail_json, failure_reason, client_ip, client_app, trace_id, operation_id) VALUES (:id, :app_name, :op_id, :op_name, :op_nick, :ev_id, :occ_at, :rec_at, :ev_type, :act_code, :act_name, :target_id, :page_path, :page_name, :result, :detail, :fail_reason, :ip, :client_app, :trace_id, :op_uid)"
-
-  let mut accepted = 0
-  let mut deduplicated = 0
-  for ev in req.events {
+  let cols : Array[String] = [
+    "id", "application_name", "operator_id", "operator_name", "operator_nickname",
+    "event_id", "occurred_at", "received_at", "event_type", "action_code", "action_name",
+    "target_id", "page_path", "page_name", "result", "detail_json", "failure_reason",
+    "client_ip", "client_app", "trace_id", "operation_id",
+  ]
+  let rows : Array[Array[@orm_schema.SqlValue]] = Array(
+    capacity=req.events.length(),
+  )
+  for idx, ev in req.events {
     let row_id = id_factory.next_id() catch {
-      _ => received_at * 1000L + accepted.to_int64() + 1L
+      _ => received_at * 1000L + idx.to_int64() + 1L
     }
     let masked_detail : String? = match ev.detail_json {
       Some(d) if !d.trim().is_empty() =>
         Some(sanitize_json_text(d, max_len=4096))
       _ => None
     }
-    let res = @orm_query.raw_exec(append_db, sql, params=[
-      ("id", @orm_schema.SqlValue::Int64(row_id)),
-      ("app_name", @orm_schema.SqlValue::Text(application_name)),
-      ("op_id", @orm_schema.SqlValue::Int64(operator_id)),
-      ("op_name", opt_text(op_name, 64)),
-      ("op_nick", opt_text(op_nick, 64)),
-      ("ev_id", @orm_schema.SqlValue::Text(ev.event_id.trim().to_owned())),
-      ("occ_at", @orm_schema.SqlValue::Int64(ev.occurred_at)),
-      ("rec_at", @orm_schema.SqlValue::Int64(received_at)),
-      ("ev_type", @orm_schema.SqlValue::Text(ev.event_type.trim().to_owned())),
-      ("act_code", @orm_schema.SqlValue::Text(ev.action_code.trim().to_owned())),
-      ("act_name", @orm_schema.SqlValue::Text(ev.action_name.trim().to_owned())),
-      ("target_id", opt_text(ev.target_id, 128)),
-      ("page_path", opt_text(ev.page_path, 512)),
-      ("page_name", opt_text(ev.page_name, 128)),
-      ("result", @orm_schema.SqlValue::Text(ev.result.trim().to_owned())),
-      ("detail", opt_text(masked_detail, 4096)),
-      ("fail_reason", opt_text(ev.failure_reason, 64)),
-      ("ip", opt_text(client_ip, 64)),
-      ("client_app", opt_text(client_app, 32)),
-      ("trace_id", opt_text(Some(trace_id), 128)),
-      ("op_uid", opt_text(ev.operation_id, 64)),
-    ]) catch {
-      err =>
-        raise @ciallo.HttpError::internal(
-          "failed to persist action event: \{err.summary()}",
-        )
-    }
-    if res.rows_affected > 0L {
-      accepted = accepted + 1
-    } else {
-      deduplicated = deduplicated + 1
-    }
+    rows.push([
+      @orm_schema.SqlValue::Int64(row_id),
+      @orm_schema.SqlValue::Text(application_name),
+      @orm_schema.SqlValue::Int64(operator_id),
+      opt_text(op_name, 64),
+      opt_text(op_nick, 64),
+      @orm_schema.SqlValue::Text(ev.event_id.trim().to_owned()),
+      @orm_schema.SqlValue::Int64(ev.occurred_at),
+      @orm_schema.SqlValue::Int64(received_at),
+      @orm_schema.SqlValue::Text(ev.event_type.trim().to_owned()),
+      @orm_schema.SqlValue::Text(ev.action_code.trim().to_owned()),
+      @orm_schema.SqlValue::Text(ev.action_name.trim().to_owned()),
+      opt_text(ev.target_id, 128),
+      opt_text(ev.page_path, 512),
+      opt_text(ev.page_name, 128),
+      @orm_schema.SqlValue::Text(ev.result.trim().to_owned()),
+      opt_text(masked_detail, 4096),
+      opt_text(ev.failure_reason, 64),
+      opt_text(client_ip, 64),
+      opt_text(client_app, 32),
+      opt_text(Some(trace_id), 128),
+      opt_text(ev.operation_id, 64),
+    ])
   }
+  let inserted = @common.insert_ignore_exec(
+    append_db,
+    table="sys_action_log",
+    columns=cols,
+    rows~,
+  ) catch {
+    err =>
+      raise @ciallo.HttpError::internal(
+        "failed to persist action event: \{err.summary()}",
+      )
+  }
+  let accepted = inserted.to_int()
+  let deduplicated = req.events.length() - accepted
   { accepted, deduplicated, }
 }
 
@@ -245,455 +226,501 @@ async fn ingest_action_events(
 /// - `GET /system/logs/logins` & `GET /system/logs/logins/:id`
 /// - `POST /system/logs/actions/events` & `POST /system/logs/actions/beacon`
 /// - `GET /system/logs/actions` & `GET /system/logs/actions/:id`
-pub fn mount_log_routes(
-  api : @ciallo.App,
+
+///|
+pub(all) struct LogContext {
+  db : @orm_query.Db
+  id_factory : @common.IdFactory
+  clock : &@ciallo.Clock
+  application_name : String
+  require_auth : Bool
+}
+
+///|
+pub fn LogContext::LogContext(
   db~ : @orm_query.Db,
   id_factory~ : @common.IdFactory,
   clock~ : &@ciallo.Clock = @ciallo.SystemClock::SystemClock(),
   application_name~ : String = "admin-server",
   require_auth~ : Bool = true,
+) -> LogContext {
+  { db, id_factory, clock, application_name, require_auth, }
+}
+
+///|
+pub fn mount_log_routes(
+  api : @ciallo.App,
+  log_ctx : LogContext,
 ) -> Unit raise @ciallo.AppBuildError {
-  // 1. GET /system/logs/operations
+  let db = log_ctx.db
+  let id_factory = log_ctx.id_factory
+  let clock = log_ctx.clock
+  let application_name = log_ctx.application_name
+  let require_auth = log_ctx.require_auth
+  let guards : Array[async (@ciallo.Context) -> @http.Response?] = if require_auth {
+    [@security.require_authenticated()]
+  } else {
+    []
+  }
   ignore(
-    api.get_typed(
-      "/system/logs/operations",
-      ctx => {
-        let q : @common.OpLogPageQuery = ctx.query_as()
-        let pg = @common.normalize_page(q.page_num, q.page_size)
-        let clauses : Array[String] = []
-        let params : Array[(String, @orm_schema.SqlValue)] = []
-        match q.operator_id {
-          Some(uid) => {
-            clauses.push("operator_id = :op_id")
-            params.push(("op_id", @orm_schema.SqlValue::Int64(uid)))
-          }
-          None => ()
-        }
-        match @common.like_contains(q.operator_name) {
-          Some(pat) => {
-            clauses.push("operator_name LIKE :op_name ESCAPE '\\'")
-            params.push(("op_name", @orm_schema.SqlValue::Text(pat)))
-          }
-          None => ()
-        }
-        match q.module_name {
-          Some(m) if !m.trim().is_empty() => {
-            clauses.push("module = :mod_name")
-            params.push(
-              ("mod_name", @orm_schema.SqlValue::Text(m.trim().to_owned())),
+    api.guard_group(bearer_auth=require_auth, before_handle=guards, api => {
+      // 1. GET /system/logs/operations
+      ignore(
+        api.get_typed(
+          "/system/logs/operations",
+          ctx => {
+            let q : @common.OpLogPageQuery = ctx.query_as()
+            let pg = @common.normalize_page(q.page_num, q.page_size)
+            let clauses : Array[String] = []
+            let params : Array[(String, @orm_schema.SqlValue)] = []
+            match q.operator_id {
+              Some(uid) => {
+                clauses.push("operator_id = :op_id")
+                params.push(("op_id", @orm_schema.SqlValue::Int64(uid)))
+              }
+              None => ()
+            }
+            match @common.like_contains(q.operator_name) {
+              Some(pat) => {
+                clauses.push("operator_name LIKE :op_name ESCAPE '\\'")
+                params.push(("op_name", @orm_schema.SqlValue::Text(pat)))
+              }
+              None => ()
+            }
+            match q.module_name {
+              Some(m) if !m.trim().is_empty() => {
+                clauses.push("module = :mod_name")
+                params.push(
+                  ("mod_name", @orm_schema.SqlValue::Text(m.trim().to_owned())),
+                )
+              }
+              _ => ()
+            }
+            match q.op_type {
+              Some(t) if !t.trim().is_empty() => {
+                clauses.push("op_type = :op_type")
+                params.push(
+                  ("op_type", @orm_schema.SqlValue::Text(t.trim().to_owned())),
+                )
+              }
+              _ => ()
+            }
+            match q.status {
+              Some(s) if !s.trim().is_empty() => {
+                clauses.push("status = :status")
+                params.push(
+                  ("status", @orm_schema.SqlValue::Text(s.trim().to_owned())),
+                )
+              }
+              _ => ()
+            }
+            match q.target_id {
+              Some(t) if !t.trim().is_empty() => {
+                clauses.push("target_id = :target_id")
+                params.push(
+                  ("target_id", @orm_schema.SqlValue::Text(t.trim().to_owned())),
+                )
+              }
+              _ => ()
+            }
+            match q.trace_id {
+              Some(t) if !t.trim().is_empty() => {
+                clauses.push("trace_id = :trace_id")
+                params.push(
+                  ("trace_id", @orm_schema.SqlValue::Text(t.trim().to_owned())),
+                )
+              }
+              _ => ()
+            }
+            match q.start_at {
+              Some(ts) => {
+                clauses.push("operate_at >= :start_at")
+                params.push(("start_at", @orm_schema.SqlValue::Int64(ts)))
+              }
+              None => ()
+            }
+            match q.end_at {
+              Some(ts) => {
+                clauses.push("operate_at <= :end_at")
+                params.push(("end_at", @orm_schema.SqlValue::Int64(ts)))
+              }
+              None => ()
+            }
+            let where_sql = build_where_sql(clauses)
+            let append_db = @common.db_append_only(db)
+            let cnt_rows = @orm_query.raw_query(
+              append_db,
+              "SELECT COUNT(*) AS cnt FROM sys_op_log\{where_sql}",
+              params~,
             )
-          }
-          _ => ()
-        }
-        match q.op_type {
-          Some(t) if !t.trim().is_empty() => {
-            clauses.push("op_type = :op_type")
-            params.push(
-              ("op_type", @orm_schema.SqlValue::Text(t.trim().to_owned())),
+            let total = decode_count_row(cnt_rows)
+            let page_params = params.copy()
+            page_params.push(("lim", @orm_schema.SqlValue::Int32(pg.page_size)))
+            page_params.push(("off", @orm_schema.SqlValue::Int32(pg.offset)))
+            let rows = @orm_query.raw_query(
+              append_db,
+              "SELECT id, operate_at, application_name, operator_id, operator_name, operator_nickname, module, title, op_type, target_id, request_method, request_path, client_ip, trace_id, duration_ms, status, error_code, error_summary FROM sys_op_log\{where_sql} ORDER BY operate_at DESC, id DESC LIMIT :lim OFFSET :off",
+              params=page_params,
             )
-          }
-          _ => ()
-        }
-        match q.status {
-          Some(s) if !s.trim().is_empty() => {
-            clauses.push("status = :status")
-            params.push(
-              ("status", @orm_schema.SqlValue::Text(s.trim().to_owned())),
+            let records : Array[@common.OpLogSummary] = Array(
+              capacity=rows.length(),
             )
-          }
-          _ => ()
-        }
-        match q.target_id {
-          Some(t) if !t.trim().is_empty() => {
-            clauses.push("target_id = :target_id")
-            params.push(
-              ("target_id", @orm_schema.SqlValue::Text(t.trim().to_owned())),
-            )
-          }
-          _ => ()
-        }
-        match q.trace_id {
-          Some(t) if !t.trim().is_empty() => {
-            clauses.push("trace_id = :trace_id")
-            params.push(
-              ("trace_id", @orm_schema.SqlValue::Text(t.trim().to_owned())),
-            )
-          }
-          _ => ()
-        }
-        match q.start_at {
-          Some(ts) => {
-            clauses.push("operate_at >= :start_at")
-            params.push(("start_at", @orm_schema.SqlValue::Int64(ts)))
-          }
-          None => ()
-        }
-        match q.end_at {
-          Some(ts) => {
-            clauses.push("operate_at <= :end_at")
-            params.push(("end_at", @orm_schema.SqlValue::Int64(ts)))
-          }
-          None => ()
-        }
-        let where_sql = build_where_sql(clauses)
-        let append_db = @common.db_append_only(db)
-        let cnt_rows = @orm_query.raw_query(
-          append_db,
-          "SELECT COUNT(*) AS cnt FROM sys_op_log\{where_sql}",
-          params~,
-        )
-        let total = decode_count_row(cnt_rows)
-        let page_params = params.copy()
-        page_params.push(("lim", @orm_schema.SqlValue::Int32(pg.page_size)))
-        page_params.push(("off", @orm_schema.SqlValue::Int32(pg.offset)))
-        let rows = @orm_query.raw_query(
-          append_db,
-          "SELECT id, operate_at, application_name, operator_id, operator_name, operator_nickname, module, title, op_type, target_id, request_method, request_path, client_ip, trace_id, duration_ms, status, error_code, error_summary FROM sys_op_log\{where_sql} ORDER BY operate_at DESC, id DESC LIMIT :lim OFFSET :off",
-          params=page_params,
-        )
-        let records : Array[@common.OpLogSummary] = Array(
-          capacity=rows.length(),
-        )
-        for row in rows {
-          records.push(row_to_op_log_summary(row))
-        }
-        @common.PageResult::{
-          page_num: pg.page_num,
-          page_size: pg.page_size,
-          total_count: total,
-          records,
-        }
-      },
-      options=@ciallo.RouteOptions::RouteOptions(
-        operation_id="system_log_op_page",
-        summary="Page operation audit logs",
-        tags=["system-log"],
-        bearer_auth=require_auth,
-        before_handle=perm_guards("system:operateLog:query", require_auth),
-      ).with_query((None : @common.OpLogPageQuery?)),
-    ),
-  )
+            for row in rows {
+              records.push(row_to_op_log_summary(row))
+            }
+            @common.PageResult::{
+              page_num: pg.page_num,
+              page_size: pg.page_size,
+              total_count: total,
+              records,
+            }
+          },
+          options=@ciallo.RouteOptions::RouteOptions(
+            operation_id="system_log_op_page",
+            summary="Page operation audit logs",
+            tags=["system-log"],
+            bearer_auth=require_auth,
+            before_handle=@common.perm_guards(
+              "system:operateLog:query", require_auth,
+            ),
+          ).with_query((None : @common.OpLogPageQuery?)),
+        ),
+      )
 
-  // 2. GET /system/logs/operations/:id
-  ignore(
-    api.get_typed(
-      "/system/logs/operations/:id",
-      ctx => {
-        let id = @common.parse_id_param(ctx.require_param("id"), field="id")
-        let append_db = @common.db_append_only(db)
-        let rows = @orm_query.raw_query(
-          append_db,
-          "SELECT id, operate_at, application_name, operator_id, operator_name, operator_nickname, module, title, op_type, target_id, request_method, request_path, client_ip, trace_id, duration_ms, status, error_code, error_summary, request_params, user_agent, operation_id, page_path, ui_action_code FROM sys_op_log WHERE id = :id LIMIT 1",
-          params=[("id", @orm_schema.SqlValue::Int64(id))],
-        )
-        if rows.is_empty() {
-          raise @common.err_not_found("operation log not found")
-        }
-        row_to_op_log_detail(rows[0])
-      },
-      options=@ciallo.RouteOptions::RouteOptions(
-        operation_id="system_log_op_get",
-        summary="Get operation audit log detail including masked request params",
-        tags=["system-log"],
-        bearer_auth=require_auth,
-        before_handle=perm_guards("system:operateLog:query", require_auth),
-      ),
-    ),
-  )
-
-  // 3. GET /system/logs/logins
-  ignore(
-    api.get_typed(
-      "/system/logs/logins",
-      ctx => {
-        let q : @common.LoginLogPageQuery = ctx.query_as()
-        let pg = @common.normalize_page(q.page_num, q.page_size)
-        let clauses : Array[String] = []
-        let params : Array[(String, @orm_schema.SqlValue)] = []
-        match q.operator_id {
-          Some(uid) => {
-            clauses.push("operator_id = :op_id")
-            params.push(("op_id", @orm_schema.SqlValue::Int64(uid)))
-          }
-          None => ()
-        }
-        match @common.like_contains(q.attempted_username) {
-          Some(pat) => {
-            clauses.push("attempted_username LIKE :uname ESCAPE '\\'")
-            params.push(("uname", @orm_schema.SqlValue::Text(pat)))
-          }
-          None => ()
-        }
-        match q.status {
-          Some(s) if !s.trim().is_empty() => {
-            clauses.push("status = :status")
-            params.push(
-              ("status", @orm_schema.SqlValue::Text(s.trim().to_owned())),
+      // 2. GET /system/logs/operations/:id
+      ignore(
+        api.get_typed(
+          "/system/logs/operations/:id",
+          ctx => {
+            let id = @common.parse_id_param(ctx.require_param("id"), field="id")
+            let append_db = @common.db_append_only(db)
+            let rows = @orm_query.raw_query(
+              append_db,
+              "SELECT id, operate_at, application_name, operator_id, operator_name, operator_nickname, module, title, op_type, target_id, request_method, request_path, client_ip, trace_id, duration_ms, status, error_code, error_summary, request_params, user_agent, operation_id, page_path, ui_action_code FROM sys_op_log WHERE id = :id LIMIT 1",
+              params=[("id", @orm_schema.SqlValue::Int64(id))],
             )
-          }
-          _ => ()
-        }
-        match q.trace_id {
-          Some(t) if !t.trim().is_empty() => {
-            clauses.push("trace_id = :trace_id")
-            params.push(
-              ("trace_id", @orm_schema.SqlValue::Text(t.trim().to_owned())),
-            )
-          }
-          _ => ()
-        }
-        match q.start_at {
-          Some(ts) => {
-            clauses.push("login_at >= :start_at")
-            params.push(("start_at", @orm_schema.SqlValue::Int64(ts)))
-          }
-          None => ()
-        }
-        match q.end_at {
-          Some(ts) => {
-            clauses.push("login_at <= :end_at")
-            params.push(("end_at", @orm_schema.SqlValue::Int64(ts)))
-          }
-          None => ()
-        }
-        let where_sql = build_where_sql(clauses)
-        let append_db = @common.db_append_only(db)
-        let cnt_rows = @orm_query.raw_query(
-          append_db,
-          "SELECT COUNT(*) AS cnt FROM sys_login_log\{where_sql}",
-          params~,
-        )
-        let total = decode_count_row(cnt_rows)
-        let page_params = params.copy()
-        page_params.push(("lim", @orm_schema.SqlValue::Int32(pg.page_size)))
-        page_params.push(("off", @orm_schema.SqlValue::Int32(pg.offset)))
-        let rows = @orm_query.raw_query(
-          append_db,
-          "SELECT id, login_at, application_name, operator_id, operator_name, operator_nickname, attempted_username, login_method, status, failure_reason, error_code, duration_ms, client_ip, client_app, user_agent, trace_id FROM sys_login_log\{where_sql} ORDER BY login_at DESC, id DESC LIMIT :lim OFFSET :off",
-          params=page_params,
-        )
-        let records : Array[@common.LoginLogItem] = Array(
-          capacity=rows.length(),
-        )
-        for row in rows {
-          records.push(row_to_login_log_item(row))
-        }
-        @common.PageResult::{
-          page_num: pg.page_num,
-          page_size: pg.page_size,
-          total_count: total,
-          records,
-        }
-      },
-      options=@ciallo.RouteOptions::RouteOptions(
-        operation_id="system_log_login_page",
-        summary="Page login audit logs",
-        tags=["system-log"],
-        bearer_auth=require_auth,
-        before_handle=perm_guards("system:loginLog:query", require_auth),
-      ).with_query((None : @common.LoginLogPageQuery?)),
-    ),
-  )
+            if rows.is_empty() {
+              raise @common.err_not_found("operation log not found")
+            }
+            row_to_op_log_detail(rows[0])
+          },
+          options=@ciallo.RouteOptions::RouteOptions(
+            operation_id="system_log_op_get",
+            summary="Get operation audit log detail including masked request params",
+            tags=["system-log"],
+            bearer_auth=require_auth,
+            before_handle=@common.perm_guards(
+              "system:operateLog:query", require_auth,
+            ),
+          ),
+        ),
+      )
 
-  // 4. GET /system/logs/logins/:id
-  ignore(
-    api.get_typed(
-      "/system/logs/logins/:id",
-      ctx => {
-        let id = @common.parse_id_param(ctx.require_param("id"), field="id")
-        let append_db = @common.db_append_only(db)
-        let rows = @orm_query.raw_query(
-          append_db,
-          "SELECT id, login_at, application_name, operator_id, operator_name, operator_nickname, attempted_username, login_method, status, failure_reason, error_code, duration_ms, client_ip, client_app, user_agent, trace_id FROM sys_login_log WHERE id = :id LIMIT 1",
-          params=[("id", @orm_schema.SqlValue::Int64(id))],
-        )
-        if rows.is_empty() {
-          raise @common.err_not_found("login log not found")
-        }
-        row_to_login_log_item(rows[0])
-      },
-      options=@ciallo.RouteOptions::RouteOptions(
-        operation_id="system_log_login_get",
-        summary="Get login audit log detail",
-        tags=["system-log"],
-        bearer_auth=require_auth,
-        before_handle=perm_guards("system:loginLog:query", require_auth),
-      ),
-    ),
-  )
-
-  // 5. POST /system/logs/actions/events (typed JSON batch ingest)
-  ignore(
-    api.post_typed(
-      "/system/logs/actions/events",
-      status=202,
-      (ctx, req : @common.ActionEventBatchReq) => {
-        ingest_action_events(db, id_factory, clock, application_name, ctx, req)
-      },
-      options=@ciallo.RouteOptions::RouteOptions(
-        operation_id="system_log_action_events",
-        summary="Ingest batch of 1..50 client behavior/action events with idempotent deduplication",
-        tags=["system-log"],
-        bearer_auth=require_auth,
-        before_handle=auth_guards(require_auth),
-      ),
-    ),
-  )
-
-  // 6. POST /system/logs/actions/beacon (accepts application/json or text/plain sendBeacon payloads)
-  ignore(
-    api.post(
-      "/system/logs/actions/beacon",
-      ctx => {
-        let raw_text = ctx.text()
-        let parsed_json = @json.parse(raw_text) catch {
-          _ =>
-            raise @common.err_bad_request(
-              "invalid JSON payload for action beacon",
-              code="ACTION_BEACON_INVALID_JSON",
+      // 3. GET /system/logs/logins
+      ignore(
+        api.get_typed(
+          "/system/logs/logins",
+          ctx => {
+            let q : @common.LoginLogPageQuery = ctx.query_as()
+            let pg = @common.normalize_page(q.page_num, q.page_size)
+            let clauses : Array[String] = []
+            let params : Array[(String, @orm_schema.SqlValue)] = []
+            match q.operator_id {
+              Some(uid) => {
+                clauses.push("operator_id = :op_id")
+                params.push(("op_id", @orm_schema.SqlValue::Int64(uid)))
+              }
+              None => ()
+            }
+            match @common.like_contains(q.attempted_username) {
+              Some(pat) => {
+                clauses.push("attempted_username LIKE :uname ESCAPE '\\'")
+                params.push(("uname", @orm_schema.SqlValue::Text(pat)))
+              }
+              None => ()
+            }
+            match q.status {
+              Some(s) if !s.trim().is_empty() => {
+                clauses.push("status = :status")
+                params.push(
+                  ("status", @orm_schema.SqlValue::Text(s.trim().to_owned())),
+                )
+              }
+              _ => ()
+            }
+            match q.trace_id {
+              Some(t) if !t.trim().is_empty() => {
+                clauses.push("trace_id = :trace_id")
+                params.push(
+                  ("trace_id", @orm_schema.SqlValue::Text(t.trim().to_owned())),
+                )
+              }
+              _ => ()
+            }
+            match q.start_at {
+              Some(ts) => {
+                clauses.push("login_at >= :start_at")
+                params.push(("start_at", @orm_schema.SqlValue::Int64(ts)))
+              }
+              None => ()
+            }
+            match q.end_at {
+              Some(ts) => {
+                clauses.push("login_at <= :end_at")
+                params.push(("end_at", @orm_schema.SqlValue::Int64(ts)))
+              }
+              None => ()
+            }
+            let where_sql = build_where_sql(clauses)
+            let append_db = @common.db_append_only(db)
+            let cnt_rows = @orm_query.raw_query(
+              append_db,
+              "SELECT COUNT(*) AS cnt FROM sys_login_log\{where_sql}",
+              params~,
             )
-        }
-        let req : @common.ActionEventBatchReq = @json.from_json(parsed_json) catch {
-          _ =>
-            raise @common.err_unprocessable(
-              "invalid ActionEventBatchReq payload",
-              code="ACTION_BEACON_SCHEMA_ERROR",
+            let total = decode_count_row(cnt_rows)
+            let page_params = params.copy()
+            page_params.push(("lim", @orm_schema.SqlValue::Int32(pg.page_size)))
+            page_params.push(("off", @orm_schema.SqlValue::Int32(pg.offset)))
+            let rows = @orm_query.raw_query(
+              append_db,
+              "SELECT id, login_at, application_name, operator_id, operator_name, operator_nickname, attempted_username, login_method, status, failure_reason, error_code, duration_ms, client_ip, client_app, user_agent, trace_id FROM sys_login_log\{where_sql} ORDER BY login_at DESC, id DESC LIMIT :lim OFFSET :off",
+              params=page_params,
             )
-        }
-        let ack = ingest_action_events(
-          db, id_factory, clock, application_name, ctx, req,
-        )
-        @http.Response::json(ack.to_json(), status=202)
-      },
-      options=@ciallo.RouteOptions::RouteOptions(
-        operation_id="system_log_action_beacon",
-        status=202,
-        summary="Ingest client action events via fetch keepalive or navigator.sendBeacon",
-        tags=["system-log"],
-        bearer_auth=require_auth,
-        before_handle=auth_guards(require_auth),
-      ),
-    ),
-  )
+            let records : Array[@common.LoginLogItem] = Array(
+              capacity=rows.length(),
+            )
+            for row in rows {
+              records.push(row_to_login_log_item(row))
+            }
+            @common.PageResult::{
+              page_num: pg.page_num,
+              page_size: pg.page_size,
+              total_count: total,
+              records,
+            }
+          },
+          options=@ciallo.RouteOptions::RouteOptions(
+            operation_id="system_log_login_page",
+            summary="Page login audit logs",
+            tags=["system-log"],
+            bearer_auth=require_auth,
+            before_handle=@common.perm_guards(
+              "system:loginLog:query", require_auth,
+            ),
+          ).with_query((None : @common.LoginLogPageQuery?)),
+        ),
+      )
 
-  // 7. GET /system/logs/actions
-  ignore(
-    api.get_typed(
-      "/system/logs/actions",
-      ctx => {
-        let q : @common.ActionLogPageQuery = ctx.query_as()
-        let pg = @common.normalize_page(q.page_num, q.page_size)
-        let clauses : Array[String] = []
-        let params : Array[(String, @orm_schema.SqlValue)] = []
-        match q.operator_id {
-          Some(uid) => {
-            clauses.push("operator_id = :op_id")
-            params.push(("op_id", @orm_schema.SqlValue::Int64(uid)))
-          }
-          None => ()
-        }
-        match q.event_type {
-          Some(et) if !et.trim().is_empty() => {
-            clauses.push("event_type = :ev_type")
-            params.push(
-              ("ev_type", @orm_schema.SqlValue::Text(et.trim().to_owned())),
+      // 4. GET /system/logs/logins/:id
+      ignore(
+        api.get_typed(
+          "/system/logs/logins/:id",
+          ctx => {
+            let id = @common.parse_id_param(ctx.require_param("id"), field="id")
+            let append_db = @common.db_append_only(db)
+            let rows = @orm_query.raw_query(
+              append_db,
+              "SELECT id, login_at, application_name, operator_id, operator_name, operator_nickname, attempted_username, login_method, status, failure_reason, error_code, duration_ms, client_ip, client_app, user_agent, trace_id FROM sys_login_log WHERE id = :id LIMIT 1",
+              params=[("id", @orm_schema.SqlValue::Int64(id))],
             )
-          }
-          _ => ()
-        }
-        match @common.like_contains(q.action_code) {
-          Some(pat) => {
-            clauses.push("action_code LIKE :act_code ESCAPE '\\'")
-            params.push(("act_code", @orm_schema.SqlValue::Text(pat)))
-          }
-          None => ()
-        }
-        match q.trace_id {
-          Some(t) if !t.trim().is_empty() => {
-            clauses.push("trace_id = :trace_id")
-            params.push(
-              ("trace_id", @orm_schema.SqlValue::Text(t.trim().to_owned())),
-            )
-          }
-          _ => ()
-        }
-        match q.start_at {
-          Some(ts) => {
-            clauses.push("received_at >= :start_at")
-            params.push(("start_at", @orm_schema.SqlValue::Int64(ts)))
-          }
-          None => ()
-        }
-        match q.end_at {
-          Some(ts) => {
-            clauses.push("received_at <= :end_at")
-            params.push(("end_at", @orm_schema.SqlValue::Int64(ts)))
-          }
-          None => ()
-        }
-        let where_sql = build_where_sql(clauses)
-        let append_db = @common.db_append_only(db)
-        let cnt_rows = @orm_query.raw_query(
-          append_db,
-          "SELECT COUNT(*) AS cnt FROM sys_action_log\{where_sql}",
-          params~,
-        )
-        let total = decode_count_row(cnt_rows)
-        let page_params = params.copy()
-        page_params.push(("lim", @orm_schema.SqlValue::Int32(pg.page_size)))
-        page_params.push(("off", @orm_schema.SqlValue::Int32(pg.offset)))
-        let rows = @orm_query.raw_query(
-          append_db,
-          "SELECT id, operator_id, operator_name, event_id, occurred_at, received_at, event_type, action_code, action_name, target_id, page_path, result, client_app, trace_id FROM sys_action_log\{where_sql} ORDER BY received_at DESC, id DESC LIMIT :lim OFFSET :off",
-          params=page_params,
-        )
-        let records : Array[@common.ActionLogSummary] = Array(
-          capacity=rows.length(),
-        )
-        for row in rows {
-          records.push(row_to_action_log_summary(row))
-        }
-        @common.PageResult::{
-          page_num: pg.page_num,
-          page_size: pg.page_size,
-          total_count: total,
-          records,
-        }
-      },
-      options=@ciallo.RouteOptions::RouteOptions(
-        operation_id="system_log_action_page",
-        summary="Page user action/behavior logs",
-        tags=["system-log"],
-        bearer_auth=require_auth,
-        before_handle=perm_guards("system:behaviorLog:query", require_auth),
-      ).with_query((None : @common.ActionLogPageQuery?)),
-    ),
-  )
+            if rows.is_empty() {
+              raise @common.err_not_found("login log not found")
+            }
+            row_to_login_log_item(rows[0])
+          },
+          options=@ciallo.RouteOptions::RouteOptions(
+            operation_id="system_log_login_get",
+            summary="Get login audit log detail",
+            tags=["system-log"],
+            bearer_auth=require_auth,
+            before_handle=@common.perm_guards(
+              "system:loginLog:query", require_auth,
+            ),
+          ),
+        ),
+      )
 
-  // 8. GET /system/logs/actions/:id
-  ignore(
-    api.get_typed(
-      "/system/logs/actions/:id",
-      ctx => {
-        let id = @common.parse_id_param(ctx.require_param("id"), field="id")
-        let append_db = @common.db_append_only(db)
-        let rows = @orm_query.raw_query(
-          append_db,
-          "SELECT id, operator_id, operator_name, event_id, occurred_at, received_at, event_type, action_code, action_name, target_id, page_path, result, client_app, trace_id, page_name, detail_json, failure_reason, client_ip, operation_id FROM sys_action_log WHERE id = :id LIMIT 1",
-          params=[("id", @orm_schema.SqlValue::Int64(id))],
-        )
-        if rows.is_empty() {
-          raise @common.err_not_found("action log not found")
-        }
-        row_to_action_log_detail(rows[0])
-      },
-      options=@ciallo.RouteOptions::RouteOptions(
-        operation_id="system_log_action_get",
-        summary="Get user action/behavior log detail",
-        tags=["system-log"],
-        bearer_auth=require_auth,
-        before_handle=perm_guards("system:behaviorLog:query", require_auth),
-      ),
-    ),
+      // 5. POST /system/logs/actions/events (typed JSON batch ingest)
+      ignore(
+        api.post_typed(
+          "/system/logs/actions/events",
+          status=202,
+          (ctx, req : @common.ActionEventBatchReq) => {
+            ingest_action_events(
+              db, id_factory, clock, application_name, ctx, req,
+            )
+          },
+          options=@ciallo.RouteOptions::RouteOptions(
+            operation_id="system_log_action_events",
+            summary="Ingest batch of 1..50 client behavior/action events with idempotent deduplication",
+            tags=["system-log"],
+            bearer_auth=require_auth,
+            before_handle=[],
+          ),
+        ),
+      )
+
+      // 6. POST /system/logs/actions/beacon (accepts application/json or text/plain sendBeacon payloads)
+      ignore(
+        api.post(
+          "/system/logs/actions/beacon",
+          ctx => {
+            let raw_text = ctx.text()
+            let parsed_json = @json.parse(raw_text) catch {
+              _ =>
+                raise @common.err_bad_request(
+                  "invalid JSON payload for action beacon",
+                  code="ACTION_BEACON_INVALID_JSON",
+                )
+            }
+            let req : @common.ActionEventBatchReq = @json.from_json(parsed_json) catch {
+              _ =>
+                raise @common.err_unprocessable(
+                  "invalid ActionEventBatchReq payload",
+                  code="ACTION_BEACON_SCHEMA_ERROR",
+                )
+            }
+            let ack = ingest_action_events(
+              db, id_factory, clock, application_name, ctx, req,
+            )
+            @http.Response::json(ack.to_json(), status=202)
+          },
+          options=@ciallo.RouteOptions::RouteOptions(
+            operation_id="system_log_action_beacon",
+            status=202,
+            summary="Ingest client action events via fetch keepalive or navigator.sendBeacon",
+            tags=["system-log"],
+            bearer_auth=require_auth,
+            before_handle=[],
+          ),
+        ),
+      )
+
+      // 7. GET /system/logs/actions
+      ignore(
+        api.get_typed(
+          "/system/logs/actions",
+          ctx => {
+            let q : @common.ActionLogPageQuery = ctx.query_as()
+            let pg = @common.normalize_page(q.page_num, q.page_size)
+            let clauses : Array[String] = []
+            let params : Array[(String, @orm_schema.SqlValue)] = []
+            match q.operator_id {
+              Some(uid) => {
+                clauses.push("operator_id = :op_id")
+                params.push(("op_id", @orm_schema.SqlValue::Int64(uid)))
+              }
+              None => ()
+            }
+            match q.event_type {
+              Some(et) if !et.trim().is_empty() => {
+                clauses.push("event_type = :ev_type")
+                params.push(
+                  ("ev_type", @orm_schema.SqlValue::Text(et.trim().to_owned())),
+                )
+              }
+              _ => ()
+            }
+            match @common.like_contains(q.action_code) {
+              Some(pat) => {
+                clauses.push("action_code LIKE :act_code ESCAPE '\\'")
+                params.push(("act_code", @orm_schema.SqlValue::Text(pat)))
+              }
+              None => ()
+            }
+            match q.trace_id {
+              Some(t) if !t.trim().is_empty() => {
+                clauses.push("trace_id = :trace_id")
+                params.push(
+                  ("trace_id", @orm_schema.SqlValue::Text(t.trim().to_owned())),
+                )
+              }
+              _ => ()
+            }
+            match q.start_at {
+              Some(ts) => {
+                clauses.push("received_at >= :start_at")
+                params.push(("start_at", @orm_schema.SqlValue::Int64(ts)))
+              }
+              None => ()
+            }
+            match q.end_at {
+              Some(ts) => {
+                clauses.push("received_at <= :end_at")
+                params.push(("end_at", @orm_schema.SqlValue::Int64(ts)))
+              }
+              None => ()
+            }
+            let where_sql = build_where_sql(clauses)
+            let append_db = @common.db_append_only(db)
+            let cnt_rows = @orm_query.raw_query(
+              append_db,
+              "SELECT COUNT(*) AS cnt FROM sys_action_log\{where_sql}",
+              params~,
+            )
+            let total = decode_count_row(cnt_rows)
+            let page_params = params.copy()
+            page_params.push(("lim", @orm_schema.SqlValue::Int32(pg.page_size)))
+            page_params.push(("off", @orm_schema.SqlValue::Int32(pg.offset)))
+            let rows = @orm_query.raw_query(
+              append_db,
+              "SELECT id, operator_id, operator_name, event_id, occurred_at, received_at, event_type, action_code, action_name, target_id, page_path, result, client_app, trace_id FROM sys_action_log\{where_sql} ORDER BY received_at DESC, id DESC LIMIT :lim OFFSET :off",
+              params=page_params,
+            )
+            let records : Array[@common.ActionLogSummary] = Array(
+              capacity=rows.length(),
+            )
+            for row in rows {
+              records.push(row_to_action_log_summary(row))
+            }
+            @common.PageResult::{
+              page_num: pg.page_num,
+              page_size: pg.page_size,
+              total_count: total,
+              records,
+            }
+          },
+          options=@ciallo.RouteOptions::RouteOptions(
+            operation_id="system_log_action_page",
+            summary="Page user action/behavior logs",
+            tags=["system-log"],
+            bearer_auth=require_auth,
+            before_handle=@common.perm_guards(
+              "system:behaviorLog:query", require_auth,
+            ),
+          ).with_query((None : @common.ActionLogPageQuery?)),
+        ),
+      )
+
+      // 8. GET /system/logs/actions/:id
+      ignore(
+        api.get_typed(
+          "/system/logs/actions/:id",
+          ctx => {
+            let id = @common.parse_id_param(ctx.require_param("id"), field="id")
+            let append_db = @common.db_append_only(db)
+            let rows = @orm_query.raw_query(
+              append_db,
+              "SELECT id, operator_id, operator_name, event_id, occurred_at, received_at, event_type, action_code, action_name, target_id, page_path, result, client_app, trace_id, page_name, detail_json, failure_reason, client_ip, operation_id FROM sys_action_log WHERE id = :id LIMIT 1",
+              params=[("id", @orm_schema.SqlValue::Int64(id))],
+            )
+            if rows.is_empty() {
+              raise @common.err_not_found("action log not found")
+            }
+            row_to_action_log_detail(rows[0])
+          },
+          options=@ciallo.RouteOptions::RouteOptions(
+            operation_id="system_log_action_get",
+            summary="Get user action/behavior log detail",
+            tags=["system-log"],
+            bearer_auth=require_auth,
+            before_handle=@common.perm_guards(
+              "system:behaviorLog:query", require_auth,
+            ),
+          ),
+        ),
+      )
+    }),
   )
 }

@@ -17,9 +17,10 @@
   "types": "./src/index.ts",
   "scripts": {
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "node --import ./tests/ts-loader.mjs --test tests/*.test.ts"
+    "test": "vitest run"
   },
   "devDependencies": {
-    "typescript": "catalog:dev"
+    "typescript": "catalog:dev",
+    "vitest": "catalog:dev"
   }
 }

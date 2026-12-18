@@ -1,10 +1,4 @@
 ///|
-pub let admin_db_key : @ciallo.ContextKey[@orm_query.Db] = @ciallo.ContextKey::new(
-  "ciallo.admin.db",
-  missing_status=500,
-)
-
-///|
 pub fn admin_api_info() -> @ciallo.OpenApiInfo {
   @ciallo.OpenApiInfo::OpenApiInfo(
     title="Ciallo Admin Server API",
@@ -201,29 +195,69 @@ pub fn validate_admin_config(
 }
 
 ///|
-fn cfg_string(
-  obj : Map[String, Json],
-  key : String,
-  fallback : String,
-) -> String {
-  match obj.get(key) {
-    Some(String(s)) => {
-      let t = s.trim().to_owned()
-      if t.is_empty() {
-        fallback
-      } else {
-        t
-      }
-    }
-    Some(Number(n, ..)) => n.to_int().to_string()
-    _ => fallback
-  }
+#derive(FromJson)
+priv struct RawAdminConfig {
+  app_env : String?
+  host : String?
+  port : Int32?
+  worker_id : Int32?
+  db_url : String?
+  redis_url : String?
+  aead_master_key : @config.Secret[String]?
+  aead_key_id : String?
+  storage_local_root : String?
+  job_server_url : String?
+  job_server_token : @config.Secret[String]?
+  cors_allowed_origins : Array[String]?
+  cors_allow_localhost_any_port : Bool?
+  trust_proxy : Bool?
+  trusted_proxy_cidrs : Array[String]?
+  proxy_allowed_hosts : Array[String]?
+  max_concurrent_requests : Int32?
+  admin_init_password : @config.Secret[String]?
+  session_ttl_secs : Int32?
+  safe_auth_ttl_secs : Int32?
+  application_name : String?
 }
 
 ///|
-fn cfg_opt_string(obj : Map[String, Json], key : String) -> String? {
-  match obj.get(key) {
-    Some(String(s)) => {
+impl @ciallo.Schema for RawAdminConfig with fn schema_node(_proxy) -> @ciallo.SchemaNode {
+  let opt = (name : String, node : @ciallo.SchemaNode) => {
+    @ciallo.ObjectField::ObjectField(name, node, required=false)
+  }
+  let str = @ciallo.SchemaNode::string()
+  let int_ = @ciallo.SchemaNode::integer()
+  let bool_ = @ciallo.SchemaNode::boolean()
+  let str_arr = @ciallo.SchemaNode::array(str)
+  @ciallo.SchemaNode::object([
+    opt("app_env", str),
+    opt("host", str),
+    opt("port", int_),
+    opt("worker_id", int_),
+    opt("db_url", str),
+    opt("redis_url", str),
+    opt("aead_master_key", str),
+    opt("aead_key_id", str),
+    opt("storage_local_root", str),
+    opt("job_server_url", str),
+    opt("job_server_token", str),
+    opt("cors_allowed_origins", str_arr),
+    opt("cors_allow_localhost_any_port", bool_),
+    opt("trust_proxy", bool_),
+    opt("trusted_proxy_cidrs", str_arr),
+    opt("proxy_allowed_hosts", str_arr),
+    opt("max_concurrent_requests", int_),
+    opt("admin_init_password", str),
+    opt("session_ttl_secs", int_),
+    opt("safe_auth_ttl_secs", int_),
+    opt("application_name", str),
+  ])
+}
+
+///|
+fn trim_opt_non_empty(v : String?) -> String? {
+  match v {
+    Some(s) => {
       let t = s.trim().to_owned()
       if t.is_empty() {
         None
@@ -231,53 +265,13 @@ fn cfg_opt_string(obj : Map[String, Json], key : String) -> String? {
         Some(t)
       }
     }
-    _ => None
+    None => None
   }
 }
 
 ///|
-fn cfg_int32(obj : Map[String, Json], key : String, fallback : Int32) -> Int32 {
-  match obj.get(key) {
-    Some(Number(n, ..)) => n.to_int()
-    Some(String(s)) => @string.parse_int(s.trim()) catch { _ => fallback }
-    _ => fallback
-  }
-}
-
-///|
-fn cfg_bool(obj : Map[String, Json], key : String, fallback : Bool) -> Bool {
-  match obj.get(key) {
-    Some(True) => true
-    Some(False) => false
-    Some(String(s)) => {
-      let low = s.trim().to_owned().to_lower()
-      if low == "true" || low == "1" || low == "yes" {
-        true
-      } else if low == "false" || low == "0" || low == "no" {
-        false
-      } else {
-        fallback
-      }
-    }
-    _ => fallback
-  }
-}
-
-///|
-fn parse_csv_list(raw : String) -> Array[String] {
-  let out : Array[String] = []
-  for part in raw.split(",") {
-    let trimmed = part.trim().to_owned()
-    if !trimmed.is_empty() {
-      out.push(trimmed)
-    }
-  }
-  out
-}
-
-///|
-/// Loads `AdminServerConfig` using `@config.ConfigLoader` (`.env` defaults overridden
-/// by process environment variables).
+/// Loads `AdminServerConfig` using `@config.ConfigLoader::load_as` (`.env` defaults
+/// overridden by process environment variables, with automatic trim and CSV splitting).
 pub fn load_admin_config(
   env_vars : Map[String, String],
   dotenv_content? : String,
@@ -287,68 +281,38 @@ pub fn load_admin_config(
     Some(raw) if !raw.trim().is_empty() => loader = loader.with_dotenv(raw)
     _ => ()
   }
-  loader = loader.with_env_vars(env_vars)
-  let merged = match loader.merged_raw() {
-    Object(m) => m
-    _ => Map([])
+  let raw : RawAdminConfig = loader.with_env_vars(env_vars).load_as()
+  let cors_allowed_origins = match raw.cors_allowed_origins {
+    Some(arr) if !arr.is_empty() => arr
+    _ => default_cors_origins()
   }
-  let cors_allowed_origins = match
-    cfg_opt_string(merged, "cors_allowed_origins") {
-    Some(raw) => {
-      let parsed = parse_csv_list(raw)
-      if parsed.is_empty() {
-        default_cors_origins()
-      } else {
-        parsed
-      }
-    }
-    None => default_cors_origins()
+  let job_server_token = match raw.job_server_token {
+    Some(s) =>
+      trim_opt_non_empty(Some(s.expose())).map(v => @config.Secret::Secret(v))
+    None => None
   }
-  let trusted_proxy_cidrs = match
-    cfg_opt_string(merged, "trusted_proxy_cidrs") {
-    Some(raw) => parse_csv_list(raw)
-    None => []
-  }
-  let proxy_allowed_hosts = match
-    cfg_opt_string(merged, "proxy_allowed_hosts") {
-    Some(raw) => parse_csv_list(raw)
-    None => []
-  }
-  let job_server_token = cfg_opt_string(merged, "job_server_token").map(s => {
-    @config.Secret::Secret(s)
-  })
   AdminServerConfig::AdminServerConfig(
-    app_env=cfg_string(merged, "app_env", "development"),
-    host=cfg_string(merged, "host", "127.0.0.1"),
-    port=cfg_int32(merged, "port", 8080),
-    worker_id=cfg_int32(merged, "worker_id", 1),
-    db_url=cfg_string(merged, "db_url", ":memory:"),
-    redis_url?=cfg_opt_string(merged, "redis_url"),
-    aead_master_key=@config.Secret::Secret(
-      cfg_string(merged, "aead_master_key", default_dev_aead_master_key),
-    ),
-    aead_key_id=cfg_string(merged, "aead_key_id", "k1"),
-    storage_local_root=cfg_string(
-      merged, "storage_local_root", "./data/uploads",
-    ),
-    job_server_url?=cfg_opt_string(merged, "job_server_url"),
+    app_env?=trim_opt_non_empty(raw.app_env),
+    host?=trim_opt_non_empty(raw.host),
+    port?=raw.port,
+    worker_id?=raw.worker_id,
+    db_url?=trim_opt_non_empty(raw.db_url),
+    redis_url?=trim_opt_non_empty(raw.redis_url),
+    aead_master_key?=raw.aead_master_key,
+    aead_key_id?=trim_opt_non_empty(raw.aead_key_id),
+    storage_local_root?=trim_opt_non_empty(raw.storage_local_root),
+    job_server_url?=trim_opt_non_empty(raw.job_server_url),
     job_server_token?,
     cors_allowed_origins~,
-    cors_allow_localhost_any_port=cfg_bool(
-      merged, "cors_allow_localhost_any_port", true,
-    ),
-    trust_proxy=cfg_bool(merged, "trust_proxy", false),
-    trusted_proxy_cidrs~,
-    proxy_allowed_hosts~,
-    max_concurrent_requests=cfg_int32(merged, "max_concurrent_requests", 256),
-    admin_init_password=@config.Secret::Secret(
-      cfg_string(merged, "admin_init_password", default_dev_admin_password),
-    ),
-    session_ttl_secs=cfg_int32(merged, "session_ttl_secs", 7200),
-    safe_auth_ttl_secs=cfg_int32(merged, "safe_auth_ttl_secs", 300),
-    application_name=cfg_string(
-      merged, "application_name", "ciallo-admin-server",
-    ),
+    cors_allow_localhost_any_port?=raw.cors_allow_localhost_any_port,
+    trust_proxy?=raw.trust_proxy,
+    trusted_proxy_cidrs?=raw.trusted_proxy_cidrs,
+    proxy_allowed_hosts?=raw.proxy_allowed_hosts,
+    max_concurrent_requests?=raw.max_concurrent_requests,
+    admin_init_password?=raw.admin_init_password,
+    session_ttl_secs?=raw.session_ttl_secs,
+    safe_auth_ttl_secs?=raw.safe_auth_ttl_secs,
+    application_name?=trim_opt_non_empty(raw.application_name),
   )
 }
 
@@ -382,80 +346,6 @@ pub async fn init_admin_database(
   clock~ : &@ciallo.Clock = @ciallo.SystemClock::SystemClock(),
 ) -> @common.MigrateAndSeedReport {
   @common.migrate_and_seed(handle, admin_init_password~, now_ms=clock.now_ms())
-}
-
-///|
-priv struct DbHealthCheck {
-  db : @orm_query.Db
-  clock : &@runtime.Clock
-}
-
-///|
-impl @runtime.HealthCheck for DbHealthCheck with fn check_name(_self) -> String {
-  "database"
-}
-
-///|
-impl @runtime.HealthCheck for DbHealthCheck with fn check(self) -> @runtime.HealthStatus {
-  let started = self.clock.now_micros()
-  let rows : Result[Array[@orm_schema.SqlRow], Error] = Ok(
-    @orm_query.raw_query(self.db, "SELECT 1 AS ok"),
-  ) catch {
-    err => Err(err)
-  }
-  let elapsed = self.clock.now_micros() - started
-  match rows {
-    Ok(_) =>
-      @runtime.HealthStatus::{
-        name: "database",
-        ok: true,
-        detail: Some(@common.dialect_label(self.db.dialect())),
-        elapsed_micros: elapsed,
-      }
-    Err(err) =>
-      @runtime.HealthStatus::{
-        name: "database",
-        ok: false,
-        detail: Some(err.to_string()),
-        elapsed_micros: elapsed,
-      }
-  }
-}
-
-///|
-priv struct RedisHealthCheck {
-  client : @redis_client.RedisClient
-  clock : &@runtime.Clock
-}
-
-///|
-impl @runtime.HealthCheck for RedisHealthCheck with fn check_name(_self) -> String {
-  "redis"
-}
-
-///|
-impl @runtime.HealthCheck for RedisHealthCheck with fn check(self) -> @runtime.HealthStatus {
-  let started = self.clock.now_micros()
-  let ping_res : Result[String, Error] = Ok(self.client.ping()) catch {
-    err => Err(err)
-  }
-  let elapsed = self.clock.now_micros() - started
-  match ping_res {
-    Ok(pong) =>
-      @runtime.HealthStatus::{
-        name: "redis",
-        ok: true,
-        detail: Some(pong),
-        elapsed_micros: elapsed,
-      }
-    Err(err) =>
-      @runtime.HealthStatus::{
-        name: "redis",
-        ok: false,
-        detail: Some(err.to_string()),
-        elapsed_micros: elapsed,
-      }
-  }
 }
 
 ///|
@@ -614,26 +504,28 @@ pub fn build_admin_app(
     max_concurrent=config.max_concurrent_requests,
   )
 
-  let readiness_checks : Array[&@runtime.HealthCheck] = [
-    DbHealthCheck::{ db, clock, } as &@runtime.HealthCheck,
-  ]
-  match stores {
-    Some(s) =>
-      match s.redis_client {
-        Some(rc) =>
-          readiness_checks.push(
-            RedisHealthCheck::{ client: rc, clock, } as &@runtime.HealthCheck,
-          )
-        None => ()
-      }
-    None => ()
+  let db_on_close : (async () -> Unit)? = if manage_resource_lifecycles {
+    match db_handle {
+      Some(h) => Some(() => h.close())
+      None => None
+    }
+  } else {
+    None
   }
 
   let app = @ciallo.App::App(clock~)
-    .provide(admin_db_key, db)
-    .on_error(@orm_plugin.data_error_mapper)
     .on_error(@blob.blob_error_mapper)
     .use_bundle(@auth.build_token_session_bundle(db~, sessions~))
+    .use_bundle(
+      @orm_plugin.OrmBundle::OrmBundle(
+        db~,
+        name="database",
+        on_close?=db_on_close,
+        actor_id_extractor=ctx => {
+          ctx.get(@security.token_session_key).map(s => s.subject)
+        },
+      ),
+    )
     .on_around(
       scope=@ciallo.Scope::Global,
       @resilience.concurrency_limit_guard(
@@ -675,8 +567,19 @@ pub fn build_admin_app(
     ),
   )
 
-  for probe in readiness_checks {
-    ignore(app.register_health_check(probe))
+  match stores {
+    Some(s) =>
+      match s.redis_client {
+        Some(rc) =>
+          ignore(
+            app.register_health_check(
+              @redis_plugin.RedisHealthCheck::RedisHealthCheck(rc, name="redis")
+              as &@runtime.HealthCheck,
+            ),
+          )
+        None => ()
+      }
+    None => ()
   }
   ignore(@actuator.mount_actuator(app))
   ignore(
@@ -688,10 +591,6 @@ pub fn build_admin_app(
   if manage_resource_lifecycles {
     match stores {
       Some(s) => ignore(app.register_lifecycle(s.lifecycle()))
-      None => ()
-    }
-    match db_handle {
-      Some(h) => ignore(app.register_lifecycle(h.lifecycle()))
       None => ()
     }
   }
@@ -740,7 +639,7 @@ pub fn build_admin_app(
     api.get_typed(
       "/system/info",
       ctx => {
-        let conn = ctx.state(admin_db_key)
+        let conn = ctx.require(@orm_plugin.db_key)
         @common.SystemInfoResp::{
           app_name: config.application_name,
           runtime_target,
@@ -756,25 +655,31 @@ pub fn build_admin_app(
     ),
   )
 
-  // Mount all 8 vertical slices under `/api/v1`
-  @auth.mount_auth_routes(api, auth_ctx)
-  @rbac.mount_rbac_routes(api, auth_ctx)
-  @dict.mount_dict_routes(api, db~, id_factory=ids, clock~, require_auth=true)
-  @region.mount_region_routes(
-    api,
+  // Mount all 8 vertical slices under `/api/v1` with unified `(api, slice_ctx)` signatures
+  let dict_ctx = @dict.DictContext::DictContext(
     db~,
     id_factory=ids,
     clock~,
     require_auth=true,
   )
-  @log_mod.mount_log_routes(
-    api,
+  let region_ctx = @region.RegionContext::RegionContext(
+    db~,
+    id_factory=ids,
+    clock~,
+    require_auth=true,
+  )
+  let log_ctx = @log_mod.LogContext::LogContext(
     db~,
     id_factory=ids,
     clock~,
     application_name=config.application_name,
     require_auth=true,
   )
+  @auth.mount_auth_routes(api, auth_ctx)
+  @rbac.mount_rbac_routes(api, auth_ctx)
+  @dict.mount_dict_routes(api, dict_ctx)
+  @region.mount_region_routes(api, region_ctx)
+  @log_mod.mount_log_routes(api, log_ctx)
   @file.mount_file_routes(api, file_ctx)
   @service_center.mount_service_center_routes(api, sc_ctx)
   @job_admin.mount_job_admin_routes(api, job_ctx)
@@ -792,4 +697,57 @@ pub fn build_admin_app(
     ),
   )
   mounted
+}
+
+///|
+/// Bootstrapped `admin-server` instance returned by `bootstrap_admin_server`.
+pub struct BootstrappedAdminServer {
+  config : AdminServerConfig
+  app : @ciallo.App
+  dialect_name : String
+  store_mode : String
+}
+
+///|
+/// Shared startup pipeline for both `cmd/native` and `cmd/node`: loads and validates config,
+/// opens DB & runtime stores with cancel-safe `errdefer` cleanup, runs migrations/seeds, and
+/// builds the `@ciallo.App` with managed resource lifecycles.
+pub async fn bootstrap_admin_server(
+  env_vars : Map[String, String],
+  dotenv_content? : String,
+  http_client~ : &@runtime.HttpClient,
+  runtime_target~ : String,
+  node_id~ : String,
+) -> BootstrappedAdminServer {
+  let config = load_admin_config(env_vars, dotenv_content?)
+  validate_admin_config(config)
+  let handle = @common.open_database(config.db_url)
+  errdefer (@async.protect_from_cancel(() => handle.close()) catch { _ => () })
+  ignore(
+    init_admin_database(
+      handle,
+      admin_init_password=config.admin_init_password.expose(),
+    ),
+  )
+  let stores = @common.open_runtime_stores(
+    redis_url?=config.redis_url,
+    db_driver=handle.driver,
+    node_id~,
+  )
+  errdefer (@async.protect_from_cancel(() => stores.close()) catch { _ => () })
+  let app = build_admin_app(
+    db=handle.db,
+    stores~,
+    db_handle=handle,
+    http_client~,
+    config~,
+    runtime_target~,
+    manage_resource_lifecycles=true,
+  )
+  {
+    config,
+    app,
+    dialect_name: handle.dialect_name,
+    store_mode: stores.mode_name,
+  }
 }

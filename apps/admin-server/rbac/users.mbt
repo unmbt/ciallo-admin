@@ -139,34 +139,33 @@ async fn replace_user_roles_tx(
     }
   }
   ignore(
-    @orm_query.raw_exec(
-      tx,
-      "DELETE FROM sys_user_role WHERE user_id = :uid",
-      params=[("uid", @orm_schema.SqlValue::Int64(user_id))],
-    ),
+    @orm_query.raw_exec(tx, "DELETE FROM sys_user_role WHERE user_id = :uid", params=[
+      ("uid", @orm_schema.SqlValue::Int64(user_id)),
+    ]),
   )
   let now_ms = auth_ctx.clock.now_ms()
-  let ins_prefix = match tx.dialect() {
-    @dialect.DialectKind::MySql => "INSERT IGNORE INTO"
-    _ => "INSERT OR IGNORE INTO"
-  }
+  let rows : Array[Array[@orm_schema.SqlValue]] = Array(
+    capacity=unique_ids.length(),
+  )
   for rid in unique_ids {
     let bind_id = auth_ctx.ids.next_id() catch {
       _ => raise @ciallo.HttpError::internal("failed to generate id")
     }
-    ignore(
-      @orm_query.raw_exec(
-        tx,
-        "\{ins_prefix} sys_user_role (id, user_id, role_id, created_at) VALUES (:id, :uid, :rid, :ts)",
-        params=[
-          ("id", @orm_schema.SqlValue::Int64(bind_id)),
-          ("uid", @orm_schema.SqlValue::Int64(user_id)),
-          ("rid", @orm_schema.SqlValue::Int64(rid)),
-          ("ts", @orm_schema.SqlValue::Int64(now_ms)),
-        ],
-      ),
-    )
+    rows.push([
+      @orm_schema.SqlValue::Int64(bind_id),
+      @orm_schema.SqlValue::Int64(user_id),
+      @orm_schema.SqlValue::Int64(rid),
+      @orm_schema.SqlValue::Int64(now_ms),
+    ])
   }
+  ignore(
+    @common.insert_ignore_exec(
+      tx,
+      table="sys_user_role",
+      columns=["id", "user_id", "role_id", "created_at"],
+      rows~,
+    ),
+  )
   ignore(@auth.bump_rbac_revision(tx))
 }
 
@@ -179,14 +178,6 @@ async fn replace_user_roles(
   auth_ctx.db.transaction(tx => {
     replace_user_roles_tx(tx, auth_ctx, user_id, role_ids)
   })
-}
-
-///|
-fn and_expr(a : @orm_ast.Expr?, b : @orm_ast.Expr) -> @orm_ast.Expr {
-  match a {
-    Some(prev) => prev.and_(b)
-    None => b
-  }
 }
 
 ///|
@@ -237,7 +228,7 @@ fn mount_user_routes(
                 right=@orm_ast.Expr::Param(@orm_schema.SqlValue::Text(pat)),
               ),
             ])
-            where_clause = Some(and_expr(where_clause, cond))
+            where_clause = Some(@common.and_expr(where_clause, cond))
           }
           None => ()
         }
@@ -248,7 +239,7 @@ fn mount_user_routes(
               op=@orm_ast.BinaryOp::Eq,
               right=@orm_ast.Expr::Param(@orm_schema.SqlValue::Int32(st)),
             )
-            where_clause = Some(and_expr(where_clause, cond))
+            where_clause = Some(@common.and_expr(where_clause, cond))
           }
           None => ()
         }
@@ -259,7 +250,7 @@ fn mount_user_routes(
               op=@orm_ast.BinaryOp::Eq,
               right=@orm_ast.Expr::Param(@orm_schema.SqlValue::Int64(did)),
             )
-            where_clause = Some(and_expr(where_clause, cond))
+            where_clause = Some(@common.and_expr(where_clause, cond))
           }
           None => ()
         }
@@ -414,7 +405,8 @@ fn mount_user_routes(
                 "missing required permission: system:user:changeStatus",
               )
             }
-            if st == 0 && (existing.is_admin || uid == @auth.current_user_id(ctx)) {
+            if st == 0 &&
+              (existing.is_admin || uid == @auth.current_user_id(ctx)) {
               raise @common.err_bad_request(
                 "cannot disable super administrator or current user",
               )

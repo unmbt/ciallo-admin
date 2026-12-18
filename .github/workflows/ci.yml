@@ -1,0 +1,122 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  web:
+    name: Web (lint, typecheck, test, build)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout ciallo-admin
+        uses: actions/checkout@v4
+        with:
+          path: ciallo-admin
+
+      - name: Checkout sibling ciallo workspace
+        uses: actions/checkout@v4
+        with:
+          repository: unmbt/ciallo
+          path: ciallo
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 12
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: ciallo-admin/pnpm-lock.yaml
+
+      - name: Build sibling ciallo-cli
+        working-directory: ciallo/js
+        run: pnpm install --frozen-lockfile && pnpm -r build
+
+      - name: Install dependencies
+        working-directory: ciallo-admin
+        run: pnpm install --frozen-lockfile
+
+      - name: Lint web
+        working-directory: ciallo-admin
+        run: pnpm lint:web
+
+      - name: Typecheck web
+        working-directory: ciallo-admin
+        run: pnpm typecheck
+
+      - name: Test web
+        working-directory: ciallo-admin
+        run: pnpm test:web
+
+      - name: Build web
+        working-directory: ciallo-admin
+        run: pnpm build:web
+
+  server:
+    name: Server (gen, lint, test, build)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout ciallo-admin
+        uses: actions/checkout@v4
+        with:
+          path: ciallo-admin
+
+      - name: Checkout sibling ciallo workspace
+        uses: actions/checkout@v4
+        with:
+          repository: unmbt/ciallo
+          path: ciallo
+
+      - name: Setup MoonBit toolchain
+        run: |
+          curl -fsSL https://cli.moonbitlang.com/install/unix.sh | bash
+          echo "$HOME/.moon/bin" >> "$GITHUB_PATH"
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 12
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: ciallo-admin/pnpm-lock.yaml
+
+      - name: Build sibling ciallo-cli
+        working-directory: ciallo/js
+        run: pnpm install --frozen-lockfile && pnpm -r build
+
+      - name: Install dependencies
+        working-directory: ciallo-admin
+        run: pnpm install --frozen-lockfile
+
+      - name: Check codegen and server lint
+        working-directory: ciallo-admin
+        run: pnpm lint:server
+
+      - name: Test server (native)
+        working-directory: ciallo-admin
+        run: pnpm test:server
+
+      - name: Test server (js)
+        working-directory: ciallo-admin
+        run: pnpm test:server:js
+
+      - name: Test server slices
+        working-directory: ciallo-admin
+        run: pnpm test:server:slices
+
+      - name: Build server (native & js)
+        working-directory: ciallo-admin
+        run: pnpm build:server

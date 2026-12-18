@@ -185,46 +185,6 @@ pub fn build_job_runtime(
 }
 
 ///|
-priv struct JobDbHealthCheck {
-  db : @common.DatabaseHandle
-  stores : @common.RuntimeStoreHandle
-}
-
-///|
-impl @runtime.HealthCheck for JobDbHealthCheck with fn check_name(_self) -> String {
-  "job-server-db"
-}
-
-///|
-impl @runtime.HealthCheck for JobDbHealthCheck with fn check(self) -> @runtime.HealthStatus {
-  let start = @async.now()
-  let res : Result[Unit, @codec.DataError] = Ok(
-    ignore(self.db.driver.query_rows("SELECT 1", [])),
-  ) catch {
-    err => Err(err)
-  }
-  let elapsed = (@async.now() - start) * 1000L
-  match res {
-    Ok(_) =>
-      {
-        name: "job-server-db",
-        ok: true,
-        detail: Some(
-          "dialect=\{self.db.dialect_name},store=\{self.stores.mode_name}",
-        ),
-        elapsed_micros: elapsed,
-      }
-    Err(err) =>
-      {
-        name: "job-server-db",
-        ok: false,
-        detail: Some(err.summary()),
-        elapsed_micros: elapsed,
-      }
-  }
-}
-
-///|
 fn verify_internal_token(
   ctx : @ciallo_core.Context,
   expected_secret : @config.Secret[String],
@@ -262,21 +222,25 @@ pub fn build_job_app_with_runtime(
   manage_resource_lifecycles~ : Bool = true,
 ) -> @ciallo.App raise @ciallo.AppBuildError {
   let clock = runtime.clock
+  let db_on_close : (async () -> Unit)? = if manage_resource_lifecycles {
+    Some(() => runtime.db.close())
+  } else {
+    None
+  }
   let app = @ciallo.App::App(clock~)
-    .register_health_check(
-      JobDbHealthCheck::{ db: runtime.db, stores: runtime.stores, }
-      as &@runtime.HealthCheck,
+    .use_bundle(
+      @orm_plugin.OrmBundle::OrmBundle(
+        db=runtime.db.db,
+        name="job-server-db",
+        on_close?=db_on_close,
+      ),
     )
     .register_lifecycle(runtime.syncer as &@runtime.Lifecycle)
     .register_lifecycle(runtime.runner as &@runtime.Lifecycle)
   ignore(@actuator.mount_actuator(app))
 
   if manage_resource_lifecycles {
-    ignore(
-      app
-      .register_lifecycle(runtime.stores.lifecycle())
-      .register_lifecycle(runtime.db.lifecycle()),
-    )
+    ignore(app.register_lifecycle(runtime.stores.lifecycle()))
   }
 
   ignore(
@@ -500,4 +464,40 @@ pub fn build_job_app(
     ),
   )
   app
+}
+
+///|
+/// Bootstrapped `job-server` instance returned by `bootstrap_job_server`.
+pub struct BootstrappedJobServer {
+  config : JobServerConfig
+  app : @ciallo.App
+  dialect_name : String
+  store_mode : String
+}
+
+///|
+/// Shared startup pipeline for both `cmd/native` and `cmd/node`.
+pub async fn bootstrap_job_server(
+  env_vars : Map[String, String],
+  dotenv_content? : String,
+  http_client~ : &@runtime.HttpClient,
+  runtime_target~ : String,
+) -> BootstrappedJobServer {
+  let config = load_job_config(env_vars, dotenv_content?)
+  validate_job_config(config)
+  let db = @common.open_database(config.db_url)
+  errdefer (@async.protect_from_cancel(() => db.close()) catch { _ => () })
+  let stores = @common.open_runtime_stores(
+    redis_url?=config.redis_url,
+    db_driver=db.driver,
+    node_id=config.node_id,
+  )
+  errdefer (@async.protect_from_cancel(() => stores.close()) catch { _ => () })
+  let runtime = build_job_runtime(db~, stores~, config~, http_client~)
+  let app = build_job_app_with_runtime(
+    runtime,
+    runtime_target~,
+    manage_resource_lifecycles=true,
+  )
+  { config, app, dialect_name: db.dialect_name, store_mode: stores.mode_name, }
 }

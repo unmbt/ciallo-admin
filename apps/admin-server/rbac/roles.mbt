@@ -255,7 +255,7 @@ fn mount_role_routes(
                 right=@orm_ast.Expr::Param(@orm_schema.SqlValue::Text(pat)),
               ),
             ])
-            where_clause = Some(and_expr(where_clause, cond))
+            where_clause = Some(@common.and_expr(where_clause, cond))
           }
           None => ()
         }
@@ -266,7 +266,7 @@ fn mount_role_routes(
               op=@orm_ast.BinaryOp::Eq,
               right=@orm_ast.Expr::Param(@orm_schema.SqlValue::Int32(st)),
             )
-            where_clause = Some(and_expr(where_clause, cond))
+            where_clause = Some(@common.and_expr(where_clause, cond))
           }
           None => ()
         }
@@ -429,10 +429,7 @@ fn mount_role_routes(
               @orm_ast.UpdateAst::UpdateAst(
                 table="sys_role",
                 assignments=[
-                  (
-                    "parent_id",
-                    p_val(@orm_schema.SqlValue::Int64(next_parent)),
-                  ),
+                  ("parent_id", p_val(@orm_schema.SqlValue::Int64(next_parent))),
                   (
                     "role_name",
                     p_val(
@@ -636,27 +633,28 @@ fn mount_role_routes(
               params=[("rid", @orm_schema.SqlValue::Int64(rid))],
             ),
           )
-          let ins_prefix = match tx.dialect() {
-            @dialect.DialectKind::MySql => "INSERT IGNORE INTO"
-            _ => "INSERT OR IGNORE INTO"
-          }
+          let rows : Array[Array[@orm_schema.SqlValue]] = Array(
+            capacity=unique_ids.length(),
+          )
           for mid in unique_ids {
             let bind_id = auth_ctx.ids.next_id() catch {
               _ => raise @ciallo.HttpError::internal("failed to generate id")
             }
-            ignore(
-              @orm_query.raw_exec(
-                tx,
-                "\{ins_prefix} sys_role_menu (id, role_id, menu_id, created_at) VALUES (:id, :rid, :mid, :ts)",
-                params=[
-                  ("id", @orm_schema.SqlValue::Int64(bind_id)),
-                  ("rid", @orm_schema.SqlValue::Int64(rid)),
-                  ("mid", @orm_schema.SqlValue::Int64(mid)),
-                  ("ts", @orm_schema.SqlValue::Int64(now_ms)),
-                ],
-              ),
-            )
+            rows.push([
+              @orm_schema.SqlValue::Int64(bind_id),
+              @orm_schema.SqlValue::Int64(rid),
+              @orm_schema.SqlValue::Int64(mid),
+              @orm_schema.SqlValue::Int64(now_ms),
+            ])
           }
+          ignore(
+            @common.insert_ignore_exec(
+              tx,
+              table="sys_role_menu",
+              columns=["id", "role_id", "menu_id", "created_at"],
+              rows~,
+            ),
+          )
           ignore(@auth.bump_rbac_revision(tx))
         })
         @http.Response::empty(status=204)
@@ -718,27 +716,28 @@ fn mount_role_routes(
               }
             }
           }
-          let ins_prefix = match tx.dialect() {
-            @dialect.DialectKind::MySql => "INSERT IGNORE INTO"
-            _ => "INSERT OR IGNORE INTO"
-          }
+          let rows : Array[Array[@orm_schema.SqlValue]] = Array(
+            capacity=unique_uids.length(),
+          )
           for uid in unique_uids {
             let bind_id = auth_ctx.ids.next_id() catch {
               _ => raise @ciallo.HttpError::internal("failed to generate id")
             }
-            ignore(
-              @orm_query.raw_exec(
-                tx,
-                "\{ins_prefix} sys_user_role (id, user_id, role_id, created_at) VALUES (:id, :uid, :rid, :ts)",
-                params=[
-                  ("id", @orm_schema.SqlValue::Int64(bind_id)),
-                  ("uid", @orm_schema.SqlValue::Int64(uid)),
-                  ("rid", @orm_schema.SqlValue::Int64(rid)),
-                  ("ts", @orm_schema.SqlValue::Int64(now_ms)),
-                ],
-              ),
-            )
+            rows.push([
+              @orm_schema.SqlValue::Int64(bind_id),
+              @orm_schema.SqlValue::Int64(uid),
+              @orm_schema.SqlValue::Int64(rid),
+              @orm_schema.SqlValue::Int64(now_ms),
+            ])
           }
+          ignore(
+            @common.insert_ignore_exec(
+              tx,
+              table="sys_user_role",
+              columns=["id", "user_id", "role_id", "created_at"],
+              rows~,
+            ),
+          )
           ignore(@auth.bump_rbac_revision(tx))
         })
         @http.Response::empty(status=204)

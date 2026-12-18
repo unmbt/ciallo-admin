@@ -307,14 +307,6 @@ pub fn OpLogHookOptions::OpLogHookOptions(
 }
 
 ///|
-fn extract_client_ip(ctx : @ciallo.Context) -> String? {
-  match ctx.get(@ciallo.remote_addr_key) {
-    Some(v) if !v.trim().is_empty() => Some(v.trim().to_owned())
-    _ => None
-  }
-}
-
-///|
 fn extract_actor_info(ctx : @ciallo.Context) -> (Int64?, String?, String?) {
   match ctx.get(@security.token_session_key) {
     Some(sess) => {
@@ -512,7 +504,7 @@ pub fn op_log_around_hook(
       ctx,
       options.max_body_bytes,
     )
-    let client_ip = extract_client_ip(ctx)
+    let client_ip = ctx.client_ip()
     let client_app = ctx.header("x-client-app")
     let user_agent = ctx.header("user-agent")
     let page_path = ctx.header("x-page-path")

@@ -6,7 +6,6 @@ import {
   "unmbt/ciallo",
   "unmbt/ciallo/core" @ciallo_core,
   "unmbt/ciallo-data/codec",
-  "unmbt/ciallo-orm/dialect",
   "unmbt/ciallo-orm/query" @orm_query,
   "unmbt/ciallo-orm/schema" @orm_schema,
   "unmbt/ciallo-security" @security,

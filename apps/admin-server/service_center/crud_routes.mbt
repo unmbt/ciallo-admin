@@ -3,14 +3,6 @@
 /// (OpenAPI tag `service-center` -> Eden `client.serviceCenter.*`).
 
 ///|
-fn and_expr(prev : @orm_ast.Expr?, next : @orm_ast.Expr) -> @orm_ast.Expr {
-  match prev {
-    None => next
-    Some(p) => @orm_ast.Expr::And([p, next])
-  }
-}
-
-///|
 fn set_param(
   col : String,
   val : @orm_schema.SqlValue,
@@ -280,7 +272,8 @@ fn extract_upstream_host(trimmed : String) -> String raise @ciallo.HttpError {
         }
         host
       }
-      None => raise @common.err_bad_request("baseUrl has unterminated IPv6 host")
+      None =>
+        raise @common.err_bad_request("baseUrl has unterminated IPv6 host")
     }
   } else {
     let host = match authority.find(":") {
@@ -627,7 +620,7 @@ fn mount_service_crud_routes(
               _ => raise @common.err_bad_request("invalid status filter")
             }
             where_clause = Some(
-              and_expr(
+              @common.and_expr(
                 where_clause,
                 @orm_ast.Expr::Binary(
                   left=@orm_ast.Expr::Column(table="sc_service", name="status"),
@@ -643,7 +636,7 @@ fn mount_service_crud_routes(
           Some(raw_t) if !raw_t.trim().is_empty() => {
             let stype = normalize_service_type(raw_t)
             where_clause = Some(
-              and_expr(
+              @common.and_expr(
                 where_clause,
                 @orm_ast.Expr::Binary(
                   left=@orm_ast.Expr::Column(
@@ -689,7 +682,9 @@ fn mount_service_crud_routes(
         summary="List proxy service options",
         tags=["service-center"],
         bearer_auth=req_auth,
-        before_handle=perm_guards("service-center:service:query", req_auth),
+        before_handle=@common.perm_guards(
+          "service-center:service:query", req_auth,
+        ),
       ),
     ),
   )
@@ -722,14 +717,14 @@ fn mount_service_crud_routes(
                 right=@orm_ast.Expr::Param(@orm_schema.SqlValue::Text(pat)),
               ),
             ])
-            where_clause = Some(and_expr(where_clause, cond))
+            where_clause = Some(@common.and_expr(where_clause, cond))
           }
           None => ()
         }
         match q.status {
           Some(st) =>
             where_clause = Some(
-              and_expr(
+              @common.and_expr(
                 where_clause,
                 @orm_ast.Expr::Binary(
                   left=@orm_ast.Expr::Column(table="sc_service", name="status"),
@@ -744,7 +739,7 @@ fn mount_service_crud_routes(
           Some(raw_t) if !raw_t.trim().is_empty() => {
             let stype = normalize_service_type(raw_t)
             where_clause = Some(
-              and_expr(
+              @common.and_expr(
                 where_clause,
                 @orm_ast.Expr::Binary(
                   left=@orm_ast.Expr::Column(
@@ -790,7 +785,9 @@ fn mount_service_crud_routes(
         summary="Page proxy services",
         tags=["service-center"],
         bearer_auth=req_auth,
-        before_handle=perm_guards("service-center:service:query", req_auth),
+        before_handle=@common.perm_guards(
+          "service-center:service:query", req_auth,
+        ),
       ).with_query((None : @common.ProxyServicePageQuery?)),
     ),
   )
@@ -811,7 +808,9 @@ fn mount_service_crud_routes(
         summary="Get proxy service detail",
         tags=["service-center"],
         bearer_auth=req_auth,
-        before_handle=perm_guards("service-center:service:query", req_auth),
+        before_handle=@common.perm_guards(
+          "service-center:service:query", req_auth,
+        ),
       ),
     ),
   )
@@ -867,35 +866,35 @@ fn mount_service_crud_routes(
             tx.insert(
               @orm_ast.InsertAst::InsertAst(
                 table="sc_service",
-              columns=[
-                "id", "revision", "status", "deleted", "service_code", "service_name",
-                "service_type", "base_url", "description", "auth_service_id", "transform_mode",
-                "structure_id", "transformer_key", "auth_config_json", "transport_json",
-                "secrets_ciphertext",
-              ],
-              values=[
-                [
-                  @orm_schema.SqlValue::Int64(new_id),
-                  @orm_schema.SqlValue::Int64(1L),
-                  @orm_schema.SqlValue::Int32(req.status.unwrap_or(1)),
-                  @orm_schema.SqlValue::Int64(0L),
-                  @orm_schema.SqlValue::Text(code),
-                  @orm_schema.SqlValue::Text(name),
-                  @orm_schema.SqlValue::Text(stype),
-                  @orm_schema.SqlValue::Text(base_url),
-                  opt_text_val(req.description),
-                  opt_i64_val(req.auth_service_id),
-                  @orm_schema.SqlValue::Text(transform_mode),
-                  opt_i64_val(req.structure_id),
-                  opt_text_val(req.transformer_key),
-                  opt_raw_text_val(auth_config_json),
-                  @orm_schema.SqlValue::Text(transport_json),
-                  opt_raw_text_val(ct_opt),
+                columns=[
+                  "id", "revision", "status", "deleted", "service_code", "service_name",
+                  "service_type", "base_url", "description", "auth_service_id", "transform_mode",
+                  "structure_id", "transformer_key", "auth_config_json", "transport_json",
+                  "secrets_ciphertext",
                 ],
-              ],
+                values=[
+                  [
+                    @orm_schema.SqlValue::Int64(new_id),
+                    @orm_schema.SqlValue::Int64(1L),
+                    @orm_schema.SqlValue::Int32(req.status.unwrap_or(1)),
+                    @orm_schema.SqlValue::Int64(0L),
+                    @orm_schema.SqlValue::Text(code),
+                    @orm_schema.SqlValue::Text(name),
+                    @orm_schema.SqlValue::Text(stype),
+                    @orm_schema.SqlValue::Text(base_url),
+                    opt_text_val(req.description),
+                    opt_i64_val(req.auth_service_id),
+                    @orm_schema.SqlValue::Text(transform_mode),
+                    opt_i64_val(req.structure_id),
+                    opt_text_val(req.transformer_key),
+                    opt_raw_text_val(auth_config_json),
+                    @orm_schema.SqlValue::Text(transport_json),
+                    opt_raw_text_val(ct_opt),
+                  ],
+                ],
+              ),
             ),
-          ),
-        )
+          )
         })
         match load_service_row(sc_ctx.db, new_id) {
           Some(r) => row_to_service_detail(r, sc_ctx.keyring)
@@ -908,7 +907,9 @@ fn mount_service_crud_routes(
         summary="Create a proxy service",
         tags=["service-center"],
         bearer_auth=req_auth,
-        before_handle=perm_guards("service-center:service:create", req_auth),
+        before_handle=@common.perm_guards(
+          "service-center:service:create", req_auth,
+        ),
       ),
     ),
   )
@@ -967,27 +968,30 @@ fn mount_service_crud_routes(
                 set_param("revision", @orm_schema.SqlValue::Int64(cur_rev + 1L)),
                 set_param(
                   "service_name",
-                @orm_schema.SqlValue::Text(req.service_name.trim().to_owned()),
-              ),
-              set_param("base_url", @orm_schema.SqlValue::Text(base_url)),
-              set_param("description", opt_text_val(req.description)),
-              set_param("auth_service_id", opt_i64_val(req.auth_service_id)),
-              set_param(
-                "transform_mode",
-                @orm_schema.SqlValue::Text(transform_mode),
-              ),
-              set_param("structure_id", opt_i64_val(req.structure_id)),
-              set_param("transformer_key", opt_text_val(req.transformer_key)),
-              set_param("auth_config_json", opt_raw_text_val(auth_config_json)),
-              set_param(
-                "transport_json",
-                @orm_schema.SqlValue::Text(transport_json),
-              ),
-              set_param("secrets_ciphertext", opt_raw_text_val(next_ct)),
-            ],
-            where_clause=where_id_rev_active("sc_service", id, cur_rev),
-          ),
-        )
+                  @orm_schema.SqlValue::Text(req.service_name.trim().to_owned()),
+                ),
+                set_param("base_url", @orm_schema.SqlValue::Text(base_url)),
+                set_param("description", opt_text_val(req.description)),
+                set_param("auth_service_id", opt_i64_val(req.auth_service_id)),
+                set_param(
+                  "transform_mode",
+                  @orm_schema.SqlValue::Text(transform_mode),
+                ),
+                set_param("structure_id", opt_i64_val(req.structure_id)),
+                set_param("transformer_key", opt_text_val(req.transformer_key)),
+                set_param(
+                  "auth_config_json",
+                  opt_raw_text_val(auth_config_json),
+                ),
+                set_param(
+                  "transport_json",
+                  @orm_schema.SqlValue::Text(transport_json),
+                ),
+                set_param("secrets_ciphertext", opt_raw_text_val(next_ct)),
+              ],
+              where_clause=where_id_rev_active("sc_service", id, cur_rev),
+            ),
+          )
           if res.rows_affected == 0L {
             raise @common.err_version_conflict()
           }
@@ -1003,7 +1007,9 @@ fn mount_service_crud_routes(
         summary="Update a proxy service",
         tags=["service-center"],
         bearer_auth=req_auth,
-        before_handle=perm_guards("service-center:service:update", req_auth),
+        before_handle=@common.perm_guards(
+          "service-center:service:update", req_auth,
+        ),
       ),
     ),
   )
@@ -1048,7 +1054,7 @@ fn mount_service_crud_routes(
         summary="Enable or disable a proxy service",
         tags=["service-center"],
         bearer_auth=req_auth,
-        before_handle=perm_guards(
+        before_handle=@common.perm_guards(
           "service-center:service:changeStatus", req_auth,
         ),
       ),
@@ -1111,7 +1117,9 @@ fn mount_service_crud_routes(
         tags=["service-center"],
         status=204,
         bearer_auth=req_auth,
-        before_handle=perm_guards("service-center:service:delete", req_auth),
+        before_handle=@common.perm_guards(
+          "service-center:service:delete", req_auth,
+        ),
       ),
     ),
   )
@@ -1134,7 +1142,7 @@ fn mount_endpoint_crud_routes(
           Some(raw_sid) if !raw_sid.trim().is_empty() => {
             let sid = @common.parse_id_param(raw_sid[:], field="serviceId")
             where_clause = Some(
-              and_expr(
+              @common.and_expr(
                 where_clause,
                 @orm_ast.Expr::Binary(
                   left=@orm_ast.Expr::Column(
@@ -1155,7 +1163,7 @@ fn mount_endpoint_crud_routes(
               _ => raise @common.err_bad_request("invalid status filter")
             }
             where_clause = Some(
-              and_expr(
+              @common.and_expr(
                 where_clause,
                 @orm_ast.Expr::Binary(
                   left=@orm_ast.Expr::Column(table="sc_endpoint", name="status"),
@@ -1197,7 +1205,9 @@ fn mount_endpoint_crud_routes(
         summary="List proxy endpoint options",
         tags=["service-center"],
         bearer_auth=req_auth,
-        before_handle=perm_guards("service-center:interface:query", req_auth),
+        before_handle=@common.perm_guards(
+          "service-center:interface:query", req_auth,
+        ),
       ),
     ),
   )
@@ -1230,14 +1240,14 @@ fn mount_endpoint_crud_routes(
                 right=@orm_ast.Expr::Param(@orm_schema.SqlValue::Text(pat)),
               ),
             ])
-            where_clause = Some(and_expr(where_clause, cond))
+            where_clause = Some(@common.and_expr(where_clause, cond))
           }
           None => ()
         }
         match q.status {
           Some(st) =>
             where_clause = Some(
-              and_expr(
+              @common.and_expr(
                 where_clause,
                 @orm_ast.Expr::Binary(
                   left=@orm_ast.Expr::Column(table="sc_endpoint", name="status"),
@@ -1251,7 +1261,7 @@ fn mount_endpoint_crud_routes(
         match q.service_id {
           Some(sid) =>
             where_clause = Some(
-              and_expr(
+              @common.and_expr(
                 where_clause,
                 @orm_ast.Expr::Binary(
                   left=@orm_ast.Expr::Column(
@@ -1296,7 +1306,9 @@ fn mount_endpoint_crud_routes(
         summary="Page proxy endpoints",
         tags=["service-center"],
         bearer_auth=req_auth,
-        before_handle=perm_guards("service-center:interface:query", req_auth),
+        before_handle=@common.perm_guards(
+          "service-center:interface:query", req_auth,
+        ),
       ).with_query((None : @common.ProxyEndpointPageQuery?)),
     ),
   )
@@ -1375,7 +1387,9 @@ fn mount_endpoint_crud_routes(
         summary="Get proxy endpoint detail",
         tags=["service-center"],
         bearer_auth=req_auth,
-        before_handle=perm_guards("service-center:interface:query", req_auth),
+        before_handle=@common.perm_guards(
+          "service-center:interface:query", req_auth,
+        ),
       ),
     ),
   )
@@ -1420,103 +1434,103 @@ fn mount_endpoint_crud_routes(
             tx.insert(
               @orm_ast.InsertAst::InsertAst(
                 table="sc_endpoint",
-              columns=[
-                "id", "revision", "status", "deleted", "service_id", "interface_code",
-                "interface_name", "http_method", "route_path", "upstream_path", "description",
-                "request_body_type", "response_mode", "target_service_id", "structure_id",
-                "preset_params_json", "preset_headers_json", "allowed_headers_json",
-                "cache_policy_json", "transport_override_json", "allowed_applications_json",
-                "access_policies_json", "context_bindings_json", "invoke_permission",
-                "secrets_ciphertext",
-              ],
-              values=[
-                [
-                  @orm_schema.SqlValue::Int64(new_id),
-                  @orm_schema.SqlValue::Int64(1L),
-                  @orm_schema.SqlValue::Int32(req.status.unwrap_or(1)),
-                  @orm_schema.SqlValue::Int64(0L),
-                  @orm_schema.SqlValue::Int64(req.service_id),
-                  @orm_schema.SqlValue::Text(code),
-                  @orm_schema.SqlValue::Text(
-                    req.interface_name.trim().to_owned(),
-                  ),
-                  @orm_schema.SqlValue::Text(meth),
-                  @orm_schema.SqlValue::Text(route_path),
-                  @orm_schema.SqlValue::Text(upstream_path),
-                  opt_text_val(req.description),
-                  @orm_schema.SqlValue::Text(
-                    req.request_body_type
-                    .unwrap_or("NONE")
-                    .trim()
-                    .to_upper()
-                    .to_owned(),
-                  ),
-                  @orm_schema.SqlValue::Text(
-                    req.response_mode
-                    .unwrap_or("STANDARD")
-                    .trim()
-                    .to_upper()
-                    .to_owned(),
-                  ),
-                  opt_i64_val(req.target_service_id),
-                  opt_i64_val(req.structure_id),
-                  @orm_schema.SqlValue::Text(
-                    validate_json_text(
-                      req.preset_params_json.unwrap_or("{}"),
-                      "presetParamsJson",
-                    ),
-                  ),
-                  @orm_schema.SqlValue::Text(
-                    validate_json_text(
-                      req.preset_headers_json.unwrap_or("{}"),
-                      "presetHeadersJson",
-                    ),
-                  ),
-                  @orm_schema.SqlValue::Text(
-                    validate_json_text(
-                      req.allowed_headers_json.unwrap_or("[]"),
-                      "allowedHeadersJson",
-                    ),
-                  ),
-                  @orm_schema.SqlValue::Text(
-                    validate_json_text(
-                      req.cache_policy_json.unwrap_or("{}"),
-                      "cachePolicyJson",
-                    ),
-                  ),
-                  @orm_schema.SqlValue::Text(
-                    validate_json_text(
-                      req.transport_override_json.unwrap_or("{}"),
-                      "transportOverrideJson",
-                    ),
-                  ),
-                  @orm_schema.SqlValue::Text(
-                    validate_json_text(
-                      req.allowed_applications_json.unwrap_or("[]"),
-                      "allowedApplicationsJson",
-                    ),
-                  ),
-                  @orm_schema.SqlValue::Text(
-                    validate_json_text(
-                      req.access_policies_json.unwrap_or("[]"),
-                      "accessPoliciesJson",
-                    ),
-                  ),
-                  @orm_schema.SqlValue::Text(
-                    validate_json_text(
-                      req.context_bindings_json.unwrap_or("[]"),
-                      "contextBindingsJson",
-                    ),
-                  ),
-                  @orm_schema.SqlValue::Text(
-                    req.invoke_permission.trim().to_owned(),
-                  ),
-                  opt_raw_text_val(ct_opt),
+                columns=[
+                  "id", "revision", "status", "deleted", "service_id", "interface_code",
+                  "interface_name", "http_method", "route_path", "upstream_path",
+                  "description", "request_body_type", "response_mode", "target_service_id",
+                  "structure_id", "preset_params_json", "preset_headers_json", "allowed_headers_json",
+                  "cache_policy_json", "transport_override_json", "allowed_applications_json",
+                  "access_policies_json", "context_bindings_json", "invoke_permission",
+                  "secrets_ciphertext",
                 ],
-              ],
+                values=[
+                  [
+                    @orm_schema.SqlValue::Int64(new_id),
+                    @orm_schema.SqlValue::Int64(1L),
+                    @orm_schema.SqlValue::Int32(req.status.unwrap_or(1)),
+                    @orm_schema.SqlValue::Int64(0L),
+                    @orm_schema.SqlValue::Int64(req.service_id),
+                    @orm_schema.SqlValue::Text(code),
+                    @orm_schema.SqlValue::Text(
+                      req.interface_name.trim().to_owned(),
+                    ),
+                    @orm_schema.SqlValue::Text(meth),
+                    @orm_schema.SqlValue::Text(route_path),
+                    @orm_schema.SqlValue::Text(upstream_path),
+                    opt_text_val(req.description),
+                    @orm_schema.SqlValue::Text(
+                      req.request_body_type
+                      .unwrap_or("NONE")
+                      .trim()
+                      .to_upper()
+                      .to_owned(),
+                    ),
+                    @orm_schema.SqlValue::Text(
+                      req.response_mode
+                      .unwrap_or("STANDARD")
+                      .trim()
+                      .to_upper()
+                      .to_owned(),
+                    ),
+                    opt_i64_val(req.target_service_id),
+                    opt_i64_val(req.structure_id),
+                    @orm_schema.SqlValue::Text(
+                      validate_json_text(
+                        req.preset_params_json.unwrap_or("{}"),
+                        "presetParamsJson",
+                      ),
+                    ),
+                    @orm_schema.SqlValue::Text(
+                      validate_json_text(
+                        req.preset_headers_json.unwrap_or("{}"),
+                        "presetHeadersJson",
+                      ),
+                    ),
+                    @orm_schema.SqlValue::Text(
+                      validate_json_text(
+                        req.allowed_headers_json.unwrap_or("[]"),
+                        "allowedHeadersJson",
+                      ),
+                    ),
+                    @orm_schema.SqlValue::Text(
+                      validate_json_text(
+                        req.cache_policy_json.unwrap_or("{}"),
+                        "cachePolicyJson",
+                      ),
+                    ),
+                    @orm_schema.SqlValue::Text(
+                      validate_json_text(
+                        req.transport_override_json.unwrap_or("{}"),
+                        "transportOverrideJson",
+                      ),
+                    ),
+                    @orm_schema.SqlValue::Text(
+                      validate_json_text(
+                        req.allowed_applications_json.unwrap_or("[]"),
+                        "allowedApplicationsJson",
+                      ),
+                    ),
+                    @orm_schema.SqlValue::Text(
+                      validate_json_text(
+                        req.access_policies_json.unwrap_or("[]"),
+                        "accessPoliciesJson",
+                      ),
+                    ),
+                    @orm_schema.SqlValue::Text(
+                      validate_json_text(
+                        req.context_bindings_json.unwrap_or("[]"),
+                        "contextBindingsJson",
+                      ),
+                    ),
+                    @orm_schema.SqlValue::Text(
+                      req.invoke_permission.trim().to_owned(),
+                    ),
+                    opt_raw_text_val(ct_opt),
+                  ],
+                ],
+              ),
             ),
-          ),
-        )
+          )
         })
         match load_endpoint_row(sc_ctx.db, new_id) {
           Some(r) => row_to_endpoint_detail(r, sc_ctx.keyring)
@@ -1529,7 +1543,9 @@ fn mount_endpoint_crud_routes(
         summary="Create a proxy endpoint",
         tags=["service-center"],
         bearer_auth=req_auth,
-        before_handle=perm_guards("service-center:interface:create", req_auth),
+        before_handle=@common.perm_guards(
+          "service-center:interface:create", req_auth,
+        ),
       ),
     ),
   )
@@ -1596,120 +1612,127 @@ fn mount_endpoint_crud_routes(
                 set_param("revision", @orm_schema.SqlValue::Int64(cur_rev + 1L)),
                 set_param(
                   "interface_name",
-                @orm_schema.SqlValue::Text(req.interface_name.trim().to_owned()),
-              ),
-              set_param("http_method", @orm_schema.SqlValue::Text(meth)),
-              set_param("route_path", @orm_schema.SqlValue::Text(route_path)),
-              set_param(
-                "upstream_path",
-                @orm_schema.SqlValue::Text(req.upstream_path.trim().to_owned()),
-              ),
-              set_param("description", opt_text_val(req.description)),
-              set_param(
-                "request_body_type",
-                @orm_schema.SqlValue::Text(
-                  req.request_body_type
-                  .unwrap_or(old_body_type)
-                  .trim()
-                  .to_upper()
-                  .to_owned(),
-                ),
-              ),
-              set_param(
-                "response_mode",
-                @orm_schema.SqlValue::Text(
-                  req.response_mode
-                  .unwrap_or(old_resp_mode)
-                  .trim()
-                  .to_upper()
-                  .to_owned(),
-                ),
-              ),
-              set_param("target_service_id", opt_i64_val(req.target_service_id)),
-              set_param("structure_id", opt_i64_val(req.structure_id)),
-              set_param(
-                "preset_params_json",
-                @orm_schema.SqlValue::Text(
-                  validate_json_text(
-                    req.preset_params_json.unwrap_or(old_preset_params),
-                    "presetParamsJson",
+                  @orm_schema.SqlValue::Text(
+                    req.interface_name.trim().to_owned(),
                   ),
                 ),
-              ),
-              set_param(
-                "preset_headers_json",
-                @orm_schema.SqlValue::Text(
-                  validate_json_text(
-                    req.preset_headers_json.unwrap_or(old_preset_headers),
-                    "presetHeadersJson",
+                set_param("http_method", @orm_schema.SqlValue::Text(meth)),
+                set_param("route_path", @orm_schema.SqlValue::Text(route_path)),
+                set_param(
+                  "upstream_path",
+                  @orm_schema.SqlValue::Text(
+                    req.upstream_path.trim().to_owned(),
                   ),
                 ),
-              ),
-              set_param(
-                "allowed_headers_json",
-                @orm_schema.SqlValue::Text(
-                  validate_json_text(
-                    req.allowed_headers_json.unwrap_or(old_allowed_headers),
-                    "allowedHeadersJson",
+                set_param("description", opt_text_val(req.description)),
+                set_param(
+                  "request_body_type",
+                  @orm_schema.SqlValue::Text(
+                    req.request_body_type
+                    .unwrap_or(old_body_type)
+                    .trim()
+                    .to_upper()
+                    .to_owned(),
                   ),
                 ),
-              ),
-              set_param(
-                "cache_policy_json",
-                @orm_schema.SqlValue::Text(
-                  validate_json_text(
-                    req.cache_policy_json.unwrap_or(old_cache_policy),
-                    "cachePolicyJson",
+                set_param(
+                  "response_mode",
+                  @orm_schema.SqlValue::Text(
+                    req.response_mode
+                    .unwrap_or(old_resp_mode)
+                    .trim()
+                    .to_upper()
+                    .to_owned(),
                   ),
                 ),
-              ),
-              set_param(
-                "transport_override_json",
-                @orm_schema.SqlValue::Text(
-                  validate_json_text(
-                    req.transport_override_json.unwrap_or(old_transport_ov),
-                    "transportOverrideJson",
+                set_param(
+                  "target_service_id",
+                  opt_i64_val(req.target_service_id),
+                ),
+                set_param("structure_id", opt_i64_val(req.structure_id)),
+                set_param(
+                  "preset_params_json",
+                  @orm_schema.SqlValue::Text(
+                    validate_json_text(
+                      req.preset_params_json.unwrap_or(old_preset_params),
+                      "presetParamsJson",
+                    ),
                   ),
                 ),
-              ),
-              set_param(
-                "allowed_applications_json",
-                @orm_schema.SqlValue::Text(
-                  validate_json_text(
-                    req.allowed_applications_json.unwrap_or(old_allowed_apps),
-                    "allowedApplicationsJson",
+                set_param(
+                  "preset_headers_json",
+                  @orm_schema.SqlValue::Text(
+                    validate_json_text(
+                      req.preset_headers_json.unwrap_or(old_preset_headers),
+                      "presetHeadersJson",
+                    ),
                   ),
                 ),
-              ),
-              set_param(
-                "access_policies_json",
-                @orm_schema.SqlValue::Text(
-                  validate_json_text(
-                    req.access_policies_json.unwrap_or(old_access_pol),
-                    "accessPoliciesJson",
+                set_param(
+                  "allowed_headers_json",
+                  @orm_schema.SqlValue::Text(
+                    validate_json_text(
+                      req.allowed_headers_json.unwrap_or(old_allowed_headers),
+                      "allowedHeadersJson",
+                    ),
                   ),
                 ),
-              ),
-              set_param(
-                "context_bindings_json",
-                @orm_schema.SqlValue::Text(
-                  validate_json_text(
-                    req.context_bindings_json.unwrap_or(old_ctx_bind),
-                    "contextBindingsJson",
+                set_param(
+                  "cache_policy_json",
+                  @orm_schema.SqlValue::Text(
+                    validate_json_text(
+                      req.cache_policy_json.unwrap_or(old_cache_policy),
+                      "cachePolicyJson",
+                    ),
                   ),
                 ),
-              ),
-              set_param(
-                "invoke_permission",
-                @orm_schema.SqlValue::Text(
-                  req.invoke_permission.trim().to_owned(),
+                set_param(
+                  "transport_override_json",
+                  @orm_schema.SqlValue::Text(
+                    validate_json_text(
+                      req.transport_override_json.unwrap_or(old_transport_ov),
+                      "transportOverrideJson",
+                    ),
+                  ),
                 ),
-              ),
-              set_param("secrets_ciphertext", opt_raw_text_val(next_ct)),
-            ],
-            where_clause=where_id_rev_active("sc_endpoint", id, cur_rev),
-          ),
-        )
+                set_param(
+                  "allowed_applications_json",
+                  @orm_schema.SqlValue::Text(
+                    validate_json_text(
+                      req.allowed_applications_json.unwrap_or(old_allowed_apps),
+                      "allowedApplicationsJson",
+                    ),
+                  ),
+                ),
+                set_param(
+                  "access_policies_json",
+                  @orm_schema.SqlValue::Text(
+                    validate_json_text(
+                      req.access_policies_json.unwrap_or(old_access_pol),
+                      "accessPoliciesJson",
+                    ),
+                  ),
+                ),
+                set_param(
+                  "context_bindings_json",
+                  @orm_schema.SqlValue::Text(
+                    validate_json_text(
+                      req.context_bindings_json.unwrap_or(old_ctx_bind),
+                      "contextBindingsJson",
+                    ),
+                  ),
+                ),
+                set_param(
+                  "invoke_permission",
+                  @orm_schema.SqlValue::Text(
+                    req.invoke_permission.trim().to_owned(),
+                  ),
+                ),
+                set_param("secrets_ciphertext", opt_raw_text_val(next_ct)),
+              ],
+              where_clause=where_id_rev_active("sc_endpoint", id, cur_rev),
+            ),
+          )
           if res.rows_affected == 0L {
             raise @common.err_version_conflict()
           }
@@ -1725,7 +1748,9 @@ fn mount_endpoint_crud_routes(
         summary="Update a proxy endpoint",
         tags=["service-center"],
         bearer_auth=req_auth,
-        before_handle=perm_guards("service-center:interface:update", req_auth),
+        before_handle=@common.perm_guards(
+          "service-center:interface:update", req_auth,
+        ),
       ),
     ),
   )
@@ -1770,7 +1795,7 @@ fn mount_endpoint_crud_routes(
         summary="Enable or disable a proxy endpoint",
         tags=["service-center"],
         bearer_auth=req_auth,
-        before_handle=perm_guards(
+        before_handle=@common.perm_guards(
           "service-center:interface:changeStatus", req_auth,
         ),
       ),
@@ -1813,7 +1838,9 @@ fn mount_endpoint_crud_routes(
         tags=["service-center"],
         status=204,
         bearer_auth=req_auth,
-        before_handle=perm_guards("service-center:interface:delete", req_auth),
+        before_handle=@common.perm_guards(
+          "service-center:interface:delete", req_auth,
+        ),
       ),
     ),
   )
@@ -1876,7 +1903,9 @@ fn mount_structure_crud_routes(
         summary="List proxy response structure options",
         tags=["service-center"],
         bearer_auth=req_auth,
-        before_handle=perm_guards("service-center:structure:query", req_auth),
+        before_handle=@common.perm_guards(
+          "service-center:structure:query", req_auth,
+        ),
       ),
     ),
   )
@@ -1931,7 +1960,9 @@ fn mount_structure_crud_routes(
         summary="Page proxy response structures",
         tags=["service-center"],
         bearer_auth=req_auth,
-        before_handle=perm_guards("service-center:structure:query", req_auth),
+        before_handle=@common.perm_guards(
+          "service-center:structure:query", req_auth,
+        ),
       ).with_query((None : @common.PageQuery?)),
     ),
   )
@@ -1952,7 +1983,9 @@ fn mount_structure_crud_routes(
         summary="Get proxy response structure detail",
         tags=["service-center"],
         bearer_auth=req_auth,
-        before_handle=perm_guards("service-center:structure:query", req_auth),
+        before_handle=@common.perm_guards(
+          "service-center:structure:query", req_auth,
+        ),
       ),
     ),
   )
@@ -1979,39 +2012,39 @@ fn mount_structure_crud_routes(
             tx.insert(
               @orm_ast.InsertAst::InsertAst(
                 table="sc_structure",
-              columns=[
-                "id", "revision", "status", "deleted", "title", "description", "request_mapping_json",
-                "result_kind", "status_pointer", "success_values_json", "message_pointer",
-                "data_pointer", "total_pointer",
-              ],
-              values=[
-                [
-                  @orm_schema.SqlValue::Int64(new_id),
-                  @orm_schema.SqlValue::Int64(1L),
-                  @orm_schema.SqlValue::Int32(req.status.unwrap_or(1)),
-                  @orm_schema.SqlValue::Int64(0L),
-                  @orm_schema.SqlValue::Text(req.title.trim().to_owned()),
-                  opt_text_val(req.description),
-                  @orm_schema.SqlValue::Text(req_map),
-                  @orm_schema.SqlValue::Text(
-                    req.result_kind
-                    .unwrap_or("SINGLE")
-                    .trim()
-                    .to_upper()
-                    .to_owned(),
-                  ),
-                  opt_text_val(req.status_pointer),
-                  opt_raw_text_val(success_vals),
-                  opt_text_val(req.message_pointer),
-                  @orm_schema.SqlValue::Text(
-                    req.data_pointer.unwrap_or("").trim().to_owned(),
-                  ),
-                  opt_text_val(req.total_pointer),
+                columns=[
+                  "id", "revision", "status", "deleted", "title", "description",
+                  "request_mapping_json", "result_kind", "status_pointer", "success_values_json",
+                  "message_pointer", "data_pointer", "total_pointer",
                 ],
-              ],
+                values=[
+                  [
+                    @orm_schema.SqlValue::Int64(new_id),
+                    @orm_schema.SqlValue::Int64(1L),
+                    @orm_schema.SqlValue::Int32(req.status.unwrap_or(1)),
+                    @orm_schema.SqlValue::Int64(0L),
+                    @orm_schema.SqlValue::Text(req.title.trim().to_owned()),
+                    opt_text_val(req.description),
+                    @orm_schema.SqlValue::Text(req_map),
+                    @orm_schema.SqlValue::Text(
+                      req.result_kind
+                      .unwrap_or("SINGLE")
+                      .trim()
+                      .to_upper()
+                      .to_owned(),
+                    ),
+                    opt_text_val(req.status_pointer),
+                    opt_raw_text_val(success_vals),
+                    opt_text_val(req.message_pointer),
+                    @orm_schema.SqlValue::Text(
+                      req.data_pointer.unwrap_or("").trim().to_owned(),
+                    ),
+                    opt_text_val(req.total_pointer),
+                  ],
+                ],
+              ),
             ),
-          ),
-        )
+          )
         })
         match load_structure_row(sc_ctx.db, new_id) {
           Some(r) => row_to_structure_detail(r)
@@ -2026,7 +2059,9 @@ fn mount_structure_crud_routes(
         summary="Create a proxy response structure",
         tags=["service-center"],
         bearer_auth=req_auth,
-        before_handle=perm_guards("service-center:structure:create", req_auth),
+        before_handle=@common.perm_guards(
+          "service-center:structure:create", req_auth,
+        ),
       ),
     ),
   )
@@ -2065,42 +2100,42 @@ fn mount_structure_crud_routes(
                 set_param("revision", @orm_schema.SqlValue::Int64(cur_rev + 1L)),
                 set_param(
                   "title",
-                @orm_schema.SqlValue::Text(req.title.trim().to_owned()),
-              ),
-              set_param("description", opt_text_val(req.description)),
-              set_param(
-                "request_mapping_json",
-                @orm_schema.SqlValue::Text(
-                  validate_json_text(
-                    req.request_mapping_json.unwrap_or(old_req_map),
-                    "requestMappingJson",
+                  @orm_schema.SqlValue::Text(req.title.trim().to_owned()),
+                ),
+                set_param("description", opt_text_val(req.description)),
+                set_param(
+                  "request_mapping_json",
+                  @orm_schema.SqlValue::Text(
+                    validate_json_text(
+                      req.request_mapping_json.unwrap_or(old_req_map),
+                      "requestMappingJson",
+                    ),
                   ),
                 ),
-              ),
-              set_param(
-                "result_kind",
-                @orm_schema.SqlValue::Text(
-                  req.result_kind
-                  .unwrap_or(old_kind)
-                  .trim()
-                  .to_upper()
-                  .to_owned(),
+                set_param(
+                  "result_kind",
+                  @orm_schema.SqlValue::Text(
+                    req.result_kind
+                    .unwrap_or(old_kind)
+                    .trim()
+                    .to_upper()
+                    .to_owned(),
+                  ),
                 ),
-              ),
-              set_param("status_pointer", opt_text_val(req.status_pointer)),
-              set_param("success_values_json", opt_raw_text_val(success_vals)),
-              set_param("message_pointer", opt_text_val(req.message_pointer)),
-              set_param(
-                "data_pointer",
-                @orm_schema.SqlValue::Text(
-                  req.data_pointer.unwrap_or(old_data_ptr).trim().to_owned(),
+                set_param("status_pointer", opt_text_val(req.status_pointer)),
+                set_param("success_values_json", opt_raw_text_val(success_vals)),
+                set_param("message_pointer", opt_text_val(req.message_pointer)),
+                set_param(
+                  "data_pointer",
+                  @orm_schema.SqlValue::Text(
+                    req.data_pointer.unwrap_or(old_data_ptr).trim().to_owned(),
+                  ),
                 ),
-              ),
-              set_param("total_pointer", opt_text_val(req.total_pointer)),
-            ],
-            where_clause=where_id_rev_active("sc_structure", id, cur_rev),
-          ),
-        )
+                set_param("total_pointer", opt_text_val(req.total_pointer)),
+              ],
+              where_clause=where_id_rev_active("sc_structure", id, cur_rev),
+            ),
+          )
           if res.rows_affected == 0L {
             raise @common.err_version_conflict()
           }
@@ -2115,7 +2150,9 @@ fn mount_structure_crud_routes(
         summary="Update a proxy response structure",
         tags=["service-center"],
         bearer_auth=req_auth,
-        before_handle=perm_guards("service-center:structure:update", req_auth),
+        before_handle=@common.perm_guards(
+          "service-center:structure:update", req_auth,
+        ),
       ),
     ),
   )
@@ -2160,7 +2197,7 @@ fn mount_structure_crud_routes(
         summary="Enable or disable a proxy response structure",
         tags=["service-center"],
         bearer_auth=req_auth,
-        before_handle=perm_guards(
+        before_handle=@common.perm_guards(
           "service-center:structure:changeStatus", req_auth,
         ),
       ),
@@ -2218,7 +2255,9 @@ fn mount_structure_crud_routes(
         tags=["service-center"],
         status=204,
         bearer_auth=req_auth,
-        before_handle=perm_guards("service-center:structure:delete", req_auth),
+        before_handle=@common.perm_guards(
+          "service-center:structure:delete", req_auth,
+        ),
       ),
     ),
   )

@@ -159,13 +159,16 @@ pub async fn[E : @driver.SqlExecutor] bump_rbac_revision(
   }
   let res = @orm_query.raw_exec(db, upd_sql)
   if res.rows_affected == 0L {
-    let ins_sql = match db.dialect() {
-      @dialect.DialectKind::MySql =>
-        "INSERT IGNORE INTO `sys_rbac_revision` (`id`, `revision`) VALUES (1, 1)"
-      _ =>
-        "INSERT OR IGNORE INTO sys_rbac_revision (id, revision) VALUES (1, 1)"
-    }
-    ignore(@orm_query.raw_exec(db, ins_sql))
+    ignore(
+      @common.insert_ignore_exec(
+        db,
+        table="sys_rbac_revision",
+        columns=["id", "revision"],
+        rows=[
+          [@orm_schema.SqlValue::Int64(1L), @orm_schema.SqlValue::Int64(1L)],
+        ],
+      ),
+    )
   }
   load_rbac_revision(db)
 }

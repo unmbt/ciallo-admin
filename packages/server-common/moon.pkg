@@ -1,11 +1,13 @@
 import {
   "moonbitlang/core/string",
+  "unmbt/webstd/http",
   "unmbt/ciallo/core" @ciallo_core,
   "unmbt/ciallo/runtime",
   "unmbt/ciallo/schema",
   "unmbt/ciallo-data/codec",
   "unmbt/ciallo-id" @id,
   "unmbt/ciallo-migrate" @migrate,
+  "unmbt/ciallo-orm/ast" @orm_ast,
   "unmbt/ciallo-orm/dialect",
   "unmbt/ciallo-orm/driver",
   "unmbt/ciallo-orm/query" @orm_query,
@@ -23,7 +25,6 @@ import {
   "moonbitlang/core/env",
   "moonbitlang/core/json",
   "unmbt/ciallo-admin-common" @common,
-  "unmbt/ciallo-orm/ast" @orm_ast,
   "unmbt/ciallo-orm/schema" @orm_schema,
 } for "test"
 
