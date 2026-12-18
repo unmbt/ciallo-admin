@@ -2255,6 +2255,80 @@ pub impl FromJson for TriggerJobResp with fn from_json(json, path) -> TriggerJob
 }
 
 ///|
+pub impl @schema.Schema for JobSyncResp with fn schema_id(_proxy) -> String? {
+  Some("JobSyncResp")
+}
+
+///|
+pub impl @schema.Schema for JobSyncResp with fn schema_node(_proxy) -> @schema.SchemaNode {
+  @schema.SchemaNode::object(
+    [
+      @schema.ObjectField::ObjectField("ok", @schema.schema_ref_of((None : Bool?))),
+      @schema.ObjectField::ObjectField("synced", @schema.schema_ref_of((None : Int32?))),
+      @schema.ObjectField::ObjectField("added", @schema.schema_ref_of((None : Int32?))),
+      @schema.ObjectField::ObjectField("updated", @schema.schema_ref_of((None : Int32?))),
+      @schema.ObjectField::ObjectField("removed", @schema.schema_ref_of((None : Int32?))),
+    ],
+    schema_id?=@schema.Schema::schema_id((None : JobSyncResp?)),
+  )
+}
+
+///|
+pub impl @schema.Schema for JobSyncResp with fn schema_ref(_proxy) -> @schema.SchemaNode {
+  let id = @schema.Schema::schema_id((None : JobSyncResp?)).unwrap_or("JobSyncResp")
+  @schema.SchemaNode::schema_ref(id~, build=() => @schema.Schema::schema_node((None : JobSyncResp?)))
+}
+
+///|
+pub impl @schema.Schema for JobSyncResp with fn contains_dynamic_or_sensitive(_proxy) -> Bool {
+  false
+}
+
+///|
+pub impl ToJson for JobSyncResp with fn to_json(self) -> Json {
+  let __m : Map[String, Json] = Map([])
+  __m["ok"] = ToJson::to_json(self.ok)
+  __m["synced"] = ToJson::to_json(self.synced)
+  __m["added"] = ToJson::to_json(self.added)
+  __m["updated"] = ToJson::to_json(self.updated)
+  __m["removed"] = ToJson::to_json(self.removed)
+  Json::object(__m)
+}
+
+///|
+pub extend JobSyncResp with ToJson::{to_json}
+
+///|
+pub impl FromJson for JobSyncResp with fn from_json(json, path) -> JobSyncResp raise {
+  match json {
+    Object(__m) => {
+      let _f0 : Bool = match __m.get("ok") {
+        Some(raw) => FromJson::from_json(raw, path.add_key("ok"))
+        None => raise path.add_key("ok").error("missing required field 'ok'")
+      }
+      let _f1 : Int32 = match __m.get("synced") {
+        Some(raw) => FromJson::from_json(raw, path.add_key("synced"))
+        None => raise path.add_key("synced").error("missing required field 'synced'")
+      }
+      let _f2 : Int32 = match __m.get("added") {
+        Some(raw) => FromJson::from_json(raw, path.add_key("added"))
+        None => raise path.add_key("added").error("missing required field 'added'")
+      }
+      let _f3 : Int32 = match __m.get("updated") {
+        Some(raw) => FromJson::from_json(raw, path.add_key("updated"))
+        None => raise path.add_key("updated").error("missing required field 'updated'")
+      }
+      let _f4 : Int32 = match __m.get("removed") {
+        Some(raw) => FromJson::from_json(raw, path.add_key("removed"))
+        None => raise path.add_key("removed").error("missing required field 'removed'")
+      }
+      JobSyncResp::{ ok: _f0, synced: _f1, added: _f2, updated: _f3, removed: _f4 }
+    }
+    _ => raise path.error("expected JSON object for JobSyncResp")
+  }
+}
+
+///|
 pub impl @schema.Schema for CronPreviewReq with fn schema_id(_proxy) -> String? {
   Some("CronPreviewReq")
 }

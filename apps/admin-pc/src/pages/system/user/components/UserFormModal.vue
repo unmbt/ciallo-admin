@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import type { FormRules } from 'naive-ui'
-import type { UpdateUserReq, UserDetailResp } from '@ciallo-admin/api-client'
 import { isValidEmail, isValidPhoneCN, isValidUsername } from '@web/common'
 import { api } from '@/api/client'
 import { useModalForm } from '@/hooks'
 import { useAuthStore } from '@/stores/auth'
+import type { UpdateUserReq, UserDetailResp } from '@ciallo-admin/api-client'
+import type { FormRules } from 'naive-ui'
 import type { UserFormParams, UserFormResult } from './types'
 
 const props = defineProps<{ params?: UserFormParams }>()

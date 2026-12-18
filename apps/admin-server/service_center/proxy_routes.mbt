@@ -534,6 +534,12 @@ async fn dispatch_proxy_request(
   } else {
     Some(caller_q)
   }
+  ignore(
+    validate_base_url(
+      target_svc.base_url,
+      allowed_hosts=sc_ctx.allowed_upstream_hosts,
+    ),
+  )
   let upstream_url = join_upstream_url(
     target_svc.base_url,
     ep.upstream_path,

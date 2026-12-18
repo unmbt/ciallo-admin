@@ -47,12 +47,13 @@ async fn main {
     Some(raw_dotenv)
   }
   let cfg = @admin_server.load_admin_config(vars, dotenv_content?)
+  @admin_server.validate_admin_config(cfg)
   let handle = @common.open_database(cfg.db_url)
   errdefer (@async.protect_from_cancel(() => handle.close()) catch { _ => () })
   ignore(
     @admin_server.init_admin_database(
       handle,
-      admin_init_password=cfg.admin_init_password,
+      admin_init_password=cfg.admin_init_password.expose(),
     ),
   )
   let stores = @common.open_runtime_stores(
@@ -75,6 +76,8 @@ async fn main {
       app,
       host=cfg.host,
       port=cfg.port,
+      trust_proxy=cfg.trust_proxy,
+      trusted_proxy_cidrs=cfg.trusted_proxy_cidrs,
       install_signal_handlers=true,
       on_listen=bound_port => {
         println(

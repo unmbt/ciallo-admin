@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import type { FormInst, FormRules, SelectOption } from 'naive-ui'
-import type { CreateProxyStructureReq, ProxyStructureDetail, UpdateProxyStructureReq } from '@ciallo-admin/api-client'
 import { useSubmit } from '@web/common'
 import { api } from '@/api/client'
 import { showWarningMessage } from '@/api/ui-bridge'
+import type { CreateProxyStructureReq, ProxyStructureDetail, UpdateProxyStructureReq } from '@ciallo-admin/api-client'
+import type { FormInst, FormRules, SelectOption } from 'naive-ui'
 
 export interface StructureModalParams {
   /** Structure id; omitted for create mode */

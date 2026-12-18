@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import type { FormRules, SelectOption, TreeSelectOption } from 'naive-ui'
-import type { RoleTreeItem } from '@ciallo-admin/api-client'
 import { isValidCodeIdentifier } from '@web/common'
 import { api } from '@/api/client'
 import { useModalForm } from '@/hooks'
+import type { RoleTreeItem } from '@ciallo-admin/api-client'
+import type { FormRules, SelectOption, TreeSelectOption } from 'naive-ui'
 import type { RoleFormParams, RoleFormResult } from './types'
 
 const props = defineProps<{ params?: RoleFormParams }>()

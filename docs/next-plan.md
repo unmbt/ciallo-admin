@@ -2,7 +2,7 @@
 
 > **对照基线**：企业级参照工程 `demo`（Java 21 / Spring Boot 3.5 / Vue 3）与上游 `../ciallo` v0.5（Round 3 已有能力 + Round 4 规划）  
 > **保留的既有优势**：继续坚持原生 REST + RFC 9457 `ProblemDetails`（不包装 `{ code, message, data }` 外壳）、`ciallo-gen eden --target ts --with-runtime` 零手写前端接口类型、Native + Node.js/Bun 双目标运行，以及 ESLint 中已加强的 `vue/no-restricted-html-elements` 与内联 `zh-CN`/`en-US` 文案禁令。  
-> **当前状态**：`Proposed`（Wave 1–2 **不依赖** `ciallo` Round 4，可立即推进；Wave 3 承接 `ciallo` v0.5 Round 4；Wave 4 推进切片深度重构与前端齐平）
+> **当前状态**：`In Progress`（Wave 1 已完成，Wave 2–4 待推进；Wave 3 承接 `ciallo` v0.5 Round 4；Wave 4 推进切片深度重构与前端齐平）
 
 ---
 
@@ -30,7 +30,7 @@
 
 ### Wave 1（P0，立即可做）：安全、正确性与门禁止血
 
-#### - [ ] `CA-01` [P0] 补齐数据库事务与消除 N+1 查询
+#### - [x] `CA-01` [P0] 补齐数据库事务与消除 N+1 查询
 - **定位**：`apps/admin-server/rbac/{users,roles,menus}.mbt`、`file/`、`service_center/`、`job_admin/`
 - **现状问题**：全仓 `.transaction(` 仅出现在 `dict/routes.mbt`、`region/routes.mbt`、`region/import_service.mbt`（19 处）。`rbac/users.mbt` 中：
   - `replace_user_roles` 在无事务下执行 `DELETE FROM sys_user_role` + 循环 `INSERT` + `bump_rbac_revision`，中途失败会导致用户权限丢失；且角色存在性校验为循环内逐条 `SELECT`（N+1）。
@@ -41,7 +41,7 @@
   3. 同步审计 `file/`、`service_center/`、`job_admin/` 跨表写操作并补齐事务。
 - **验收标准**：新增/更新单测验证中途报错回滚后关联表与 revision 保持一致；`pnpm test:server` 与 `pnpm test:server:slices` 通过。
 
-#### - [ ] `CA-02` [P0] 封堵认证、权限、内部接口与代理安全漏洞
+#### - [x] `CA-02` [P0] 封堵认证、权限、内部接口与代理安全漏洞
 - **定位**：`apps/admin-server/rbac/users.mbt`、`apps/admin-server/cmd/{native,node}/main.mbt`、`apps/admin-server/auth/routes.mbt`、`apps/admin-server/log/audit.mbt`、`apps/admin-server/service_center/`、`apps/job-server/app.mbt`
 - **现状问题**：
   - `PUT /system/users/:id` 允许提交 `status=0` 禁用用户，未校验 `require_safe_once`，绕过了 `PUT /system/users/:id/status` 的二级验证。
@@ -57,7 +57,7 @@
   5. 为高频敏感写接口（创建用户/角色/菜单/字典/任务、触发任务、代理保存等）挂载 `@resilience.repeat_submit_guard`。
 - **验收标准**：针对上述 5 类安全场景补充自动化负向单测（未过 `SafeAuth` 返 403、空 token 拒绝、伪造 `X-Forwarded-For` 无效、内网 `base_url` 被拒、短时重复提交返 409/429）。
 
-#### - [ ] `CA-03` [P0] 配置密钥保护与生产 Fail-Fast
+#### - [x] `CA-03` [P0] 配置密钥保护与生产 Fail-Fast
 - **定位**：`apps/admin-server/app.mbt`、`apps/job-server/config.mbt`、`packages/server-common/helpers.mbt`
 - **现状问题**：`AdminServerConfig` 与 `JobServerConfig` 均 `#derive(Debug, Eq)`，但 `aead_master_key`、`admin_init_password`、`job_server_token`、`internal_token` 为明文 `String`；默认弱密钥/弱密码与 `cors_allow_localhost_any_port=true` 缺生产环境拒启校验；Snowflake `worker_id` 硬编码为 1（`admin-server`）和 2（`job-server`）。
 - **改造内容**：
@@ -66,7 +66,7 @@
   3. 新增 `WORKER_ID` 环境变量配置（校验有效范围）注入 `IdFactory`。
 - **验收标准**：单测验证 `Debug` 输出不含密钥明文、`production` 下默认配置启动报错、自定义 `WORKER_ID` 生效。
 
-#### - [ ] `CA-04` [P0] 修复运行时正确性缺陷与收敛吞错
+#### - [x] `CA-04` [P0] 修复运行时正确性缺陷与收敛吞错
 - **定位**：`apps/admin-server/app.mbt`、`packages/server-common/{migrate,helpers}.mbt`、`apps/admin-server/log/sanitize.mbt`、`apps/job-server/app.mbt`
 - **改造内容**：
   1. **修复 `/readyz` 重复探活**：`admin-server/app.mbt` 仅保留 `app.register_health_check(probe)`，不再同时传 `ActuatorOptions.extra_checks`（待 `ciallo` R4 `TASK-02` 落地后亦受去重兜底）。
@@ -78,7 +78,7 @@
   7. 核查 `UserItem` 列表查询，避免 `find_page` 隐式 `SELECT *` 把 `password_hash` 拉出数据库。
 - **验收标准**：对应单测覆盖 `/readyz` 仅执行一次、SQLite 含反斜杠种子、emoji 截断、`.env` 语法错报错、`pnpm gen:check` 通过。
 
-#### - [ ] `CA-05` [P0] 修复门禁漏网与 ESLint 回退
+#### - [x] `CA-05` [P0] 修复门禁漏网与 ESLint 回退
 - **定位**：`package.json`、`eslint.config.ts`
 - **现状问题**：
   - `lint:server` 的 `moon fmt --check` 漏了 `packages/server-common`。

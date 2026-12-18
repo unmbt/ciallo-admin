@@ -92,9 +92,9 @@ fn mount_authz_routes(
             }
             let list_sql = match kw_pat {
               Some(_) =>
-                "SELECT u.id, u.user_name, u.nick_name, u.dept_id, u.status, u.created_at, u.password_hash FROM sys_user u INNER JOIN sys_user_role ur ON ur.user_id = u.id WHERE ur.role_id = :rid AND u.deleted = 0 AND (LOWER(u.user_name) LIKE LOWER(:kw) OR LOWER(u.nick_name) LIKE LOWER(:kw)) ORDER BY u.id DESC LIMIT :lim OFFSET :off"
+                "SELECT u.id, u.user_name, u.nick_name, u.dept_id, u.status, u.created_at FROM sys_user u INNER JOIN sys_user_role ur ON ur.user_id = u.id WHERE ur.role_id = :rid AND u.deleted = 0 AND (LOWER(u.user_name) LIKE LOWER(:kw) OR LOWER(u.nick_name) LIKE LOWER(:kw)) ORDER BY u.id DESC LIMIT :lim OFFSET :off"
               None =>
-                "SELECT u.id, u.user_name, u.nick_name, u.dept_id, u.status, u.created_at, u.password_hash FROM sys_user u INNER JOIN sys_user_role ur ON ur.user_id = u.id WHERE ur.role_id = :rid AND u.deleted = 0 ORDER BY u.id DESC LIMIT :lim OFFSET :off"
+                "SELECT u.id, u.user_name, u.nick_name, u.dept_id, u.status, u.created_at FROM sys_user u INNER JOIN sys_user_role ur ON ur.user_id = u.id WHERE ur.role_id = :rid AND u.deleted = 0 ORDER BY u.id DESC LIMIT :lim OFFSET :off"
             }
             let base_params : Array[(String, @orm_schema.SqlValue)] = [
               ("rid", @orm_schema.SqlValue::Int64(rid)),
@@ -165,6 +165,7 @@ fn mount_authz_routes(
             let page : @schema.Page[@orm_schema.SqlRow] = auth_ctx.db.find_page(
               @orm_ast.SelectAst::SelectAst(
                 from_table="sys_user",
+                columns=user_item_columns(),
                 soft_delete_col="deleted",
                 where_clause?,
                 order_by=[

@@ -20,12 +20,19 @@ pub fn migrations_for(
 }
 
 ///|
-fn sql_escape_literal(raw : StringView) -> String {
+fn sql_escape_literal(
+  dialect : @dialect.DialectKind,
+  raw : StringView,
+) -> String {
+  let escape_backslash = match dialect {
+    @dialect.DialectKind::MySql => true
+    _ => false
+  }
   let sb = StringBuilder(capacity=raw.length() + 4)
   for ch in raw {
     if ch == '\'' {
       sb.write_string("''")
-    } else if ch == '\\' {
+    } else if escape_backslash && ch == '\\' {
       sb.write_string("\\\\")
     } else {
       sb.write_char(ch)
@@ -56,7 +63,7 @@ pub fn initial_seeds(
   now_ms~ : Int64 = 0L,
 ) -> Array[@migrate.SeedFile] {
   let ins = insert_ignore_prefix(dialect)
-  let pwd = sql_escape_literal(admin_password_hash)
+  let pwd = sql_escape_literal(dialect, admin_password_hash)
   let ts = now_ms.to_string()
 
   let singleton_sql = "\{ins} sys_rbac_revision (id, revision) VALUES (1, 0);\n" +
@@ -360,9 +367,7 @@ pub async fn migrate_and_seed(
   let seed_id_gen = @id.UuidV7Generator::UuidV7Generator(now_ms=() => now_ms)
   let salt = seed_id_gen.next().as_bytes()
   let hasher = @security.Argon2idHasher::Argon2idHasher()
-  let admin_hash = hasher.hash_password(admin_init_password, salt=salt[:]) catch {
-    _ => "$argon2id$locked"
-  }
+  let admin_hash = hasher.hash_password(admin_init_password, salt=salt[:])
   let applied_seeds = @migrate.run_seeds(
     handle.driver,
     initial_seeds(dialect, admin_password_hash=admin_hash, now_ms~),

@@ -1,7 +1,7 @@
-import type { DropdownOption, MenuOption } from 'naive-ui'
-import type { NavMenuItem } from '@ciallo-admin/api-client'
 import { getNavMenuKey, normalizeMenuLocation, normalizePath } from '@web/common'
 import { resolveMenuLabel } from '@/locales'
+import type { DropdownOption, MenuOption } from 'naive-ui'
+import type { NavMenuItem } from '@ciallo-admin/api-client'
 
 export interface AppMenuItem {
   id: string

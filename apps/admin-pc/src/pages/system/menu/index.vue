@@ -1,9 +1,4 @@
 <script setup lang="ts">
-import type { VNodeChild } from 'vue'
-import type { DataTableColumns, DataTableRowKey, SelectOption } from 'naive-ui'
-import type {
-  MenuTreeItem,
-} from '@ciallo-admin/api-client'
 import {
   getExpandableTreeKeys,
   useLatestRequest,
@@ -14,6 +9,11 @@ import { resolveMenuLabel } from '@/locales'
 import { useAuthStore } from '@/stores/auth'
 
 import type { DataTableInstance } from '@/components/data-table/types'
+import type {
+  MenuTreeItem,
+} from '@ciallo-admin/api-client'
+import type { DataTableColumns, DataTableRowKey, SelectOption } from 'naive-ui'
+import type { VNodeChild } from 'vue'
 
 const authStore = useAuthStore()
 const { t } = useI18n()

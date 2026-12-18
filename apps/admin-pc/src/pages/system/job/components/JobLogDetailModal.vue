@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import type { SysJobLogItem } from '@ciallo-admin/api-client'
 import { formatDateTime, formatDuration } from '@web/common'
+import type { SysJobLogItem } from '@ciallo-admin/api-client'
 
 defineProps<{ params?: { log: SysJobLogItem } }>()
 

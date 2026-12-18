@@ -360,6 +360,18 @@ pub(all) struct TriggerJobResp {
 #ciallo.schema
 #ciallo.serde(rename_all="camelCase")
 #derive(Debug, Eq)
+pub(all) struct JobSyncResp {
+  ok : Bool
+  synced : Int32
+  added : Int32
+  updated : Int32
+  removed : Int32
+}
+
+///|
+#ciallo.schema
+#ciallo.serde(rename_all="camelCase")
+#derive(Debug, Eq)
 pub(all) struct CronPreviewReq {
   /// #ciallo.string(min_len=5, max_len=64)
   cron_expr : String

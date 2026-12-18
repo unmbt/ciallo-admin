@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { useFullscreen } from '@vueuse/core'
-import type { DropdownOption, MenuOption } from 'naive-ui'
 import { getNavMenuKey, getRouteKey, normalizePath } from '@web/common'
 import { useModal } from '@/hooks'
 import { getNaiveUiBridge, requestSafeAuthVerification } from '@/api/ui-bridge'
@@ -26,6 +25,7 @@ import { useAppStore } from '@/stores/app'
 import { useAuthStore } from '@/stores/auth'
 import { useTabsStore } from '@/stores/tabs'
 import { useThemeStore } from '@/stores/theme'
+import type { DropdownOption, MenuOption } from 'naive-ui'
 
 defineOptions({
   name: 'DefaultLayout',

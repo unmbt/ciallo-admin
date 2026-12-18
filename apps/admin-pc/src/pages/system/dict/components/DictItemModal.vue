@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import type { FormRules, TreeSelectOption } from 'naive-ui'
-import type { CreateDictItemReq, UpdateDictItemReq } from '@ciallo-admin/api-client'
 import { listToTree } from '@web/common'
 import { api } from '@/api/client'
 import { useModalForm } from '@/hooks'
+import type { CreateDictItemReq, UpdateDictItemReq } from '@ciallo-admin/api-client'
+import type { FormRules, TreeSelectOption } from 'naive-ui'
 import type { DictItemModalParams, DictItemModalResult, DictItemTreeNode } from './dict-types'
 
 const props = defineProps<{ params?: DictItemModalParams }>()

@@ -6,10 +6,10 @@ import {
   ref,
 
 } from 'vue'
-import type { ComputedRef, Ref } from 'vue'
-import type { FilePreviewKind } from '../types/upload'
 import { classifyFilePreview } from '../utils/validation'
 import { useLatestRequest } from './useLatestRequest'
+import type { ComputedRef, Ref } from 'vue'
+import type { FilePreviewKind } from '../types/upload'
 
 export interface FilePreviewSource {
   filename?: string | null

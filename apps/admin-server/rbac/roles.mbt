@@ -352,30 +352,32 @@ fn mount_role_routes(
           Some(s) => @orm_schema.SqlValue::Text(s)
           None => @orm_schema.SqlValue::Null
         }
-        ignore(
-          conn.insert(
-            @orm_ast.InsertAst::InsertAst(
-              table="sys_role",
-              columns=[
-                "id", "parent_id", "role_code", "role_name", "sort_order", "status",
-                "data_scope", "remark",
-              ],
-              values=[
-                [
-                  @orm_schema.SqlValue::Int64(new_id),
-                  @orm_schema.SqlValue::Int64(parent_id),
-                  @orm_schema.SqlValue::Text(req.role_code.trim().to_owned()),
-                  @orm_schema.SqlValue::Text(req.role_name.trim().to_owned()),
-                  @orm_schema.SqlValue::Int32(req.sort_order.unwrap_or(0)),
-                  @orm_schema.SqlValue::Int32(req.status.unwrap_or(1)),
-                  @orm_schema.SqlValue::Int32(req.data_scope.unwrap_or(1)),
-                  remark_val,
+        conn.transaction(tx => {
+          ignore(
+            tx.insert(
+              @orm_ast.InsertAst::InsertAst(
+                table="sys_role",
+                columns=[
+                  "id", "parent_id", "role_code", "role_name", "sort_order", "status",
+                  "data_scope", "remark",
                 ],
-              ],
+                values=[
+                  [
+                    @orm_schema.SqlValue::Int64(new_id),
+                    @orm_schema.SqlValue::Int64(parent_id),
+                    @orm_schema.SqlValue::Text(req.role_code.trim().to_owned()),
+                    @orm_schema.SqlValue::Text(req.role_name.trim().to_owned()),
+                    @orm_schema.SqlValue::Int32(req.sort_order.unwrap_or(0)),
+                    @orm_schema.SqlValue::Int32(req.status.unwrap_or(1)),
+                    @orm_schema.SqlValue::Int32(req.data_scope.unwrap_or(1)),
+                    remark_val,
+                  ],
+                ],
+              ),
             ),
-          ),
-        )
-        ignore(@auth.bump_rbac_revision(auth_ctx.db))
+          )
+          ignore(@auth.bump_rbac_revision(tx))
+        })
         match load_role_by_id(auth_ctx.db, new_id) {
           Some(r) => r
           None =>
@@ -421,42 +423,49 @@ fn mount_role_routes(
           Some(s) => @orm_schema.SqlValue::Text(s)
           None => @orm_schema.SqlValue::Null
         }
-        ignore(
-          conn.update(
-            @orm_ast.UpdateAst::UpdateAst(
-              table="sys_role",
-              assignments=[
-                ("parent_id", p_val(@orm_schema.SqlValue::Int64(next_parent))),
-                (
-                  "role_name",
-                  p_val(
-                    @orm_schema.SqlValue::Text(req.role_name.trim().to_owned()),
+        conn.transaction(tx => {
+          ignore(
+            tx.update(
+              @orm_ast.UpdateAst::UpdateAst(
+                table="sys_role",
+                assignments=[
+                  (
+                    "parent_id",
+                    p_val(@orm_schema.SqlValue::Int64(next_parent)),
                   ),
-                ),
-                (
-                  "sort_order",
-                  p_val(
-                    @orm_schema.SqlValue::Int32(
-                      req.sort_order.unwrap_or(existing.sort_order),
+                  (
+                    "role_name",
+                    p_val(
+                      @orm_schema.SqlValue::Text(
+                        req.role_name.trim().to_owned(),
+                      ),
                     ),
                   ),
-                ),
-                ("status", p_val(@orm_schema.SqlValue::Int32(next_status))),
-                (
-                  "data_scope",
-                  p_val(
-                    @orm_schema.SqlValue::Int32(
-                      req.data_scope.unwrap_or(existing.data_scope),
+                  (
+                    "sort_order",
+                    p_val(
+                      @orm_schema.SqlValue::Int32(
+                        req.sort_order.unwrap_or(existing.sort_order),
+                      ),
                     ),
                   ),
-                ),
-                ("remark", p_val(remark_val)),
-              ],
-              where_clause=eq_id_not_deleted("sys_role", rid),
+                  ("status", p_val(@orm_schema.SqlValue::Int32(next_status))),
+                  (
+                    "data_scope",
+                    p_val(
+                      @orm_schema.SqlValue::Int32(
+                        req.data_scope.unwrap_or(existing.data_scope),
+                      ),
+                    ),
+                  ),
+                  ("remark", p_val(remark_val)),
+                ],
+                where_clause=eq_id_not_deleted("sys_role", rid),
+              ),
             ),
-          ),
-        )
-        ignore(@auth.bump_rbac_revision(auth_ctx.db))
+          )
+          ignore(@auth.bump_rbac_revision(tx))
+        })
         match load_role_by_id(auth_ctx.db, rid) {
           Some(r) => r
           None => raise @common.err_not_found("role not found")
@@ -502,34 +511,36 @@ fn mount_role_routes(
           @auth.current_actor_id(ctx),
           now_ms=auth_ctx.clock.now_ms(),
         )
-        ignore(
-          conn.delete(
-            @orm_ast.DeleteAst::DeleteAst(
-              table="sys_role",
-              soft_delete_col="deleted",
-              where_clause=@orm_ast.Expr::Binary(
-                left=@orm_ast.Expr::Column(table="sys_role", name="id"),
-                op=@orm_ast.BinaryOp::Eq,
-                right=@orm_ast.Expr::Param(@orm_schema.SqlValue::Int64(rid)),
+        conn.transaction(tx => {
+          ignore(
+            tx.delete(
+              @orm_ast.DeleteAst::DeleteAst(
+                table="sys_role",
+                soft_delete_col="deleted",
+                where_clause=@orm_ast.Expr::Binary(
+                  left=@orm_ast.Expr::Column(table="sys_role", name="id"),
+                  op=@orm_ast.BinaryOp::Eq,
+                  right=@orm_ast.Expr::Param(@orm_schema.SqlValue::Int64(rid)),
+                ),
               ),
             ),
-          ),
-        )
-        ignore(
-          @orm_query.raw_exec(
-            auth_ctx.db,
-            "DELETE FROM sys_user_role WHERE role_id = :rid",
-            params=[("rid", @orm_schema.SqlValue::Int64(rid))],
-          ),
-        )
-        ignore(
-          @orm_query.raw_exec(
-            auth_ctx.db,
-            "DELETE FROM sys_role_menu WHERE role_id = :rid",
-            params=[("rid", @orm_schema.SqlValue::Int64(rid))],
-          ),
-        )
-        ignore(@auth.bump_rbac_revision(auth_ctx.db))
+          )
+          ignore(
+            @orm_query.raw_exec(
+              tx,
+              "DELETE FROM sys_user_role WHERE role_id = :rid",
+              params=[("rid", @orm_schema.SqlValue::Int64(rid))],
+            ),
+          )
+          ignore(
+            @orm_query.raw_exec(
+              tx,
+              "DELETE FROM sys_role_menu WHERE role_id = :rid",
+              params=[("rid", @orm_schema.SqlValue::Int64(rid))],
+            ),
+          )
+          ignore(@auth.bump_rbac_revision(tx))
+        })
         @http.Response::empty(status=204)
       },
       options=@ciallo.RouteOptions::RouteOptions(
@@ -592,47 +603,62 @@ fn mount_role_routes(
           }
           if !seen.contains(mid) {
             seen[mid] = true
-            let chk : Array[@orm_schema.SqlRow] = @orm_query.raw_query(
-              auth_ctx.db,
-              "SELECT id FROM sys_menu WHERE id = :mid AND deleted = 0 LIMIT 1",
-              params=[("mid", @orm_schema.SqlValue::Int64(mid))],
-            )
-            if chk.is_empty() {
-              raise @common.err_bad_request("menu \{mid} not found")
-            }
             unique_ids.push(mid)
           }
         }
-        ignore(
-          @orm_query.raw_exec(
-            auth_ctx.db,
-            "DELETE FROM sys_role_menu WHERE role_id = :rid",
-            params=[("rid", @orm_schema.SqlValue::Int64(rid))],
-          ),
-        )
         let now_ms = auth_ctx.clock.now_ms()
-        let ins_prefix = match auth_ctx.db.dialect() {
-          @dialect.DialectKind::MySql => "INSERT IGNORE INTO"
-          _ => "INSERT OR IGNORE INTO"
-        }
-        for mid in unique_ids {
-          let bind_id = auth_ctx.ids.next_id() catch {
-            _ => raise @ciallo.HttpError::internal("failed to generate id")
+        auth_ctx.db.transaction(tx => {
+          if !unique_ids.is_empty() {
+            let (placeholders, params) = @orm_query.named_in_params(
+              unique_ids,
+              prefix="mid",
+            )
+            let found_rows : Array[@orm_schema.SqlRow] = @orm_query.raw_query(
+              tx,
+              "SELECT id FROM sys_menu WHERE deleted = 0 AND id IN (\{placeholders})",
+              params~,
+            )
+            let found : Map[Int64, Bool] = Map([])
+            for r in found_rows {
+              let id : Int64 = r.decode_by_name("id")
+              found[id] = true
+            }
+            for mid in unique_ids {
+              if !found.contains(mid) {
+                raise @common.err_bad_request("menu \{mid} not found")
+              }
+            }
           }
           ignore(
             @orm_query.raw_exec(
-              auth_ctx.db,
-              "\{ins_prefix} sys_role_menu (id, role_id, menu_id, created_at) VALUES (:id, :rid, :mid, :ts)",
-              params=[
-                ("id", @orm_schema.SqlValue::Int64(bind_id)),
-                ("rid", @orm_schema.SqlValue::Int64(rid)),
-                ("mid", @orm_schema.SqlValue::Int64(mid)),
-                ("ts", @orm_schema.SqlValue::Int64(now_ms)),
-              ],
+              tx,
+              "DELETE FROM sys_role_menu WHERE role_id = :rid",
+              params=[("rid", @orm_schema.SqlValue::Int64(rid))],
             ),
           )
-        }
-        ignore(@auth.bump_rbac_revision(auth_ctx.db))
+          let ins_prefix = match tx.dialect() {
+            @dialect.DialectKind::MySql => "INSERT IGNORE INTO"
+            _ => "INSERT OR IGNORE INTO"
+          }
+          for mid in unique_ids {
+            let bind_id = auth_ctx.ids.next_id() catch {
+              _ => raise @ciallo.HttpError::internal("failed to generate id")
+            }
+            ignore(
+              @orm_query.raw_exec(
+                tx,
+                "\{ins_prefix} sys_role_menu (id, role_id, menu_id, created_at) VALUES (:id, :rid, :mid, :ts)",
+                params=[
+                  ("id", @orm_schema.SqlValue::Int64(bind_id)),
+                  ("rid", @orm_schema.SqlValue::Int64(rid)),
+                  ("mid", @orm_schema.SqlValue::Int64(mid)),
+                  ("ts", @orm_schema.SqlValue::Int64(now_ms)),
+                ],
+              ),
+            )
+          }
+          ignore(@auth.bump_rbac_revision(tx))
+        })
         @http.Response::empty(status=204)
       },
       options=@ciallo.RouteOptions::RouteOptions(
@@ -658,35 +684,63 @@ fn mount_role_routes(
         if load_role_by_id(auth_ctx.db, rid) is None {
           raise @common.err_not_found("role not found")
         }
-        let now_ms = auth_ctx.clock.now_ms()
-        let ins_prefix = match auth_ctx.db.dialect() {
-          @dialect.DialectKind::MySql => "INSERT IGNORE INTO"
-          _ => "INSERT OR IGNORE INTO"
-        }
+        let unique_uids : Array[Int64] = []
+        let seen_uids : Map[Int64, Bool] = Map([])
         for uid in req.user_ids {
           if uid <= 0L {
             raise @common.err_bad_request("userId must be positive")
           }
-          if load_user_detail(auth_ctx.db, uid) is None {
-            raise @common.err_bad_request("user \{uid} not found")
+          if !seen_uids.contains(uid) {
+            seen_uids[uid] = true
+            unique_uids.push(uid)
           }
-          let bind_id = auth_ctx.ids.next_id() catch {
-            _ => raise @ciallo.HttpError::internal("failed to generate id")
-          }
-          ignore(
-            @orm_query.raw_exec(
-              auth_ctx.db,
-              "\{ins_prefix} sys_user_role (id, user_id, role_id, created_at) VALUES (:id, :uid, :rid, :ts)",
-              params=[
-                ("id", @orm_schema.SqlValue::Int64(bind_id)),
-                ("uid", @orm_schema.SqlValue::Int64(uid)),
-                ("rid", @orm_schema.SqlValue::Int64(rid)),
-                ("ts", @orm_schema.SqlValue::Int64(now_ms)),
-              ],
-            ),
-          )
         }
-        ignore(@auth.bump_rbac_revision(auth_ctx.db))
+        let now_ms = auth_ctx.clock.now_ms()
+        auth_ctx.db.transaction(tx => {
+          if !unique_uids.is_empty() {
+            let (placeholders, params) = @orm_query.named_in_params(
+              unique_uids,
+              prefix="uid",
+            )
+            let found_rows : Array[@orm_schema.SqlRow] = @orm_query.raw_query(
+              tx,
+              "SELECT id FROM sys_user WHERE deleted = 0 AND id IN (\{placeholders})",
+              params~,
+            )
+            let found : Map[Int64, Bool] = Map([])
+            for r in found_rows {
+              let id : Int64 = r.decode_by_name("id")
+              found[id] = true
+            }
+            for uid in unique_uids {
+              if !found.contains(uid) {
+                raise @common.err_bad_request("user \{uid} not found")
+              }
+            }
+          }
+          let ins_prefix = match tx.dialect() {
+            @dialect.DialectKind::MySql => "INSERT IGNORE INTO"
+            _ => "INSERT OR IGNORE INTO"
+          }
+          for uid in unique_uids {
+            let bind_id = auth_ctx.ids.next_id() catch {
+              _ => raise @ciallo.HttpError::internal("failed to generate id")
+            }
+            ignore(
+              @orm_query.raw_exec(
+                tx,
+                "\{ins_prefix} sys_user_role (id, user_id, role_id, created_at) VALUES (:id, :uid, :rid, :ts)",
+                params=[
+                  ("id", @orm_schema.SqlValue::Int64(bind_id)),
+                  ("uid", @orm_schema.SqlValue::Int64(uid)),
+                  ("rid", @orm_schema.SqlValue::Int64(rid)),
+                  ("ts", @orm_schema.SqlValue::Int64(now_ms)),
+                ],
+              ),
+            )
+          }
+          ignore(@auth.bump_rbac_revision(tx))
+        })
         @http.Response::empty(status=204)
       },
       options=@ciallo.RouteOptions::RouteOptions(
@@ -714,17 +768,19 @@ fn mount_role_routes(
           ctx.param("user_id").unwrap_or(""),
           field="userId",
         )
-        ignore(
-          @orm_query.raw_exec(
-            auth_ctx.db,
-            "DELETE FROM sys_user_role WHERE role_id = :rid AND user_id = :uid",
-            params=[
-              ("rid", @orm_schema.SqlValue::Int64(rid)),
-              ("uid", @orm_schema.SqlValue::Int64(uid)),
-            ],
-          ),
-        )
-        ignore(@auth.bump_rbac_revision(auth_ctx.db))
+        auth_ctx.db.transaction(tx => {
+          ignore(
+            @orm_query.raw_exec(
+              tx,
+              "DELETE FROM sys_user_role WHERE role_id = :rid AND user_id = :uid",
+              params=[
+                ("rid", @orm_schema.SqlValue::Int64(rid)),
+                ("uid", @orm_schema.SqlValue::Int64(uid)),
+              ],
+            ),
+          )
+          ignore(@auth.bump_rbac_revision(tx))
+        })
         @http.Response::empty(status=204)
       },
       options=@ciallo.RouteOptions::RouteOptions(

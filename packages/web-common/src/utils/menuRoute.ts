@@ -1,5 +1,5 @@
-import type { NavMenuLike } from '../types/common'
 import { permits } from './permission'
+import type { NavMenuLike } from '../types/common'
 
 export type RouteQueryValue
   = | string

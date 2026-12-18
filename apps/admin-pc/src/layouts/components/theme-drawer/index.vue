@@ -1,11 +1,11 @@
 <script setup lang="ts">
-import type { SelectOption } from 'naive-ui'
 import { showSuccessMessage } from '@/api/ui-bridge'
 import { SUPPORTED_LOCALES } from '@/locales'
 import type { AppLocale } from '@/locales'
 import { useThemeStore } from '@/stores/theme'
 import { THEME_COLOR_PRESETS } from '@/theme/settings'
 import type { PageAnimateMode, TabMode, ThemeScheme } from '@/theme/vars'
+import type { SelectOption } from 'naive-ui'
 
 const { t } = useI18n()
 const themeStore = useThemeStore()

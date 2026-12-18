@@ -13,8 +13,38 @@ fn row_to_user_item(
     dept_id: row.decode_by_name("dept_id"),
     status: row.decode_by_name("status"),
     created_at: row.decode_by_name("created_at"),
-    password_hash: row.decode_by_name("password_hash"),
+    password_hash: "",
   }
+}
+
+///|
+fn user_item_columns() -> Array[@orm_ast.SelectColumn] {
+  [
+    @orm_ast.SelectColumn::{
+      expr: @orm_ast.Expr::Column(table="sys_user", name="id"),
+      alias_: None,
+    },
+    @orm_ast.SelectColumn::{
+      expr: @orm_ast.Expr::Column(table="sys_user", name="user_name"),
+      alias_: None,
+    },
+    @orm_ast.SelectColumn::{
+      expr: @orm_ast.Expr::Column(table="sys_user", name="nick_name"),
+      alias_: None,
+    },
+    @orm_ast.SelectColumn::{
+      expr: @orm_ast.Expr::Column(table="sys_user", name="dept_id"),
+      alias_: None,
+    },
+    @orm_ast.SelectColumn::{
+      expr: @orm_ast.Expr::Column(table="sys_user", name="status"),
+      alias_: None,
+    },
+    @orm_ast.SelectColumn::{
+      expr: @orm_ast.Expr::Column(table="sys_user", name="created_at"),
+      alias_: None,
+    },
+  ]
 }
 
 ///|
@@ -69,12 +99,13 @@ async fn load_user_detail(
 }
 
 ///|
-async fn replace_user_roles(
+async fn replace_user_roles_tx(
+  tx : @orm_query.DbTx,
   auth_ctx : @auth.AuthContext,
   user_id : Int64,
   role_ids : Array[Int64],
 ) -> Unit raise Error {
-  // Deduplicate and verify all target roles exist & are not deleted
+  // Deduplicate and batch-verify all target roles exist & are not deleted (avoids N+1)
   let unique_ids : Array[Int64] = []
   let seen : Map[Int64, Bool] = Map([])
   for rid in role_ids {
@@ -83,26 +114,39 @@ async fn replace_user_roles(
     }
     if !seen.contains(rid) {
       seen[rid] = true
-      let check : Array[@orm_schema.SqlRow] = @orm_query.raw_query(
-        auth_ctx.db,
-        "SELECT id FROM sys_role WHERE id = :rid AND deleted = 0 LIMIT 1",
-        params=[("rid", @orm_schema.SqlValue::Int64(rid))],
-      )
-      if check.is_empty() {
+      unique_ids.push(rid)
+    }
+  }
+  if !unique_ids.is_empty() {
+    let (placeholders, params) = @orm_query.named_in_params(
+      unique_ids,
+      prefix="rid",
+    )
+    let found_rows : Array[@orm_schema.SqlRow] = @orm_query.raw_query(
+      tx,
+      "SELECT id FROM sys_role WHERE deleted = 0 AND id IN (\{placeholders})",
+      params~,
+    )
+    let found : Map[Int64, Bool] = Map([])
+    for r in found_rows {
+      let id : Int64 = r.decode_by_name("id")
+      found[id] = true
+    }
+    for rid in unique_ids {
+      if !found.contains(rid) {
         raise @common.err_bad_request("role \{rid} does not exist")
       }
-      unique_ids.push(rid)
     }
   }
   ignore(
     @orm_query.raw_exec(
-      auth_ctx.db,
+      tx,
       "DELETE FROM sys_user_role WHERE user_id = :uid",
       params=[("uid", @orm_schema.SqlValue::Int64(user_id))],
     ),
   )
   let now_ms = auth_ctx.clock.now_ms()
-  let ins_prefix = match auth_ctx.db.dialect() {
+  let ins_prefix = match tx.dialect() {
     @dialect.DialectKind::MySql => "INSERT IGNORE INTO"
     _ => "INSERT OR IGNORE INTO"
   }
@@ -112,7 +156,7 @@ async fn replace_user_roles(
     }
     ignore(
       @orm_query.raw_exec(
-        auth_ctx.db,
+        tx,
         "\{ins_prefix} sys_user_role (id, user_id, role_id, created_at) VALUES (:id, :uid, :rid, :ts)",
         params=[
           ("id", @orm_schema.SqlValue::Int64(bind_id)),
@@ -123,7 +167,18 @@ async fn replace_user_roles(
       ),
     )
   }
-  ignore(@auth.bump_rbac_revision(auth_ctx.db))
+  ignore(@auth.bump_rbac_revision(tx))
+}
+
+///|
+async fn replace_user_roles(
+  auth_ctx : @auth.AuthContext,
+  user_id : Int64,
+  role_ids : Array[Int64],
+) -> Unit raise Error {
+  auth_ctx.db.transaction(tx => {
+    replace_user_roles_tx(tx, auth_ctx, user_id, role_ids)
+  })
 }
 
 ///|
@@ -211,6 +266,7 @@ fn mount_user_routes(
         let page : @schema.Page[@orm_schema.SqlRow] = auth_ctx.db.find_page(
           @orm_ast.SelectAst::SelectAst(
             from_table="sys_user",
+            columns=user_item_columns(),
             soft_delete_col="deleted",
             where_clause?,
             order_by=[
@@ -313,6 +369,7 @@ fn mount_user_routes(
         let rows : Array[@orm_schema.SqlRow] = conn.find_all(
           @orm_ast.SelectAst::SelectAst(
             from_table="sys_user",
+            columns=user_item_columns(),
             soft_delete_col="deleted",
             where_clause=@orm_ast.Expr::Binary(
               left=@orm_ast.Expr::Column(table="sys_user", name="id"),
@@ -357,9 +414,9 @@ fn mount_user_routes(
                 "missing required permission: system:user:changeStatus",
               )
             }
-            if st == 0 && existing.is_admin {
+            if st == 0 && (existing.is_admin || uid == @auth.current_user_id(ctx)) {
               raise @common.err_bad_request(
-                "cannot disable super administrator",
+                "cannot disable super administrator or current user",
               )
             }
             if st == 0 {
@@ -378,6 +435,17 @@ fn mount_user_routes(
             }
           None => ()
         }
+        if status_changed_to_disabled {
+          let consumed = auth_ctx.sessions.consume_safe_token(
+            sess.token_id[:],
+            scope=@auth.default_safe_scope,
+          ) catch {
+            _ => false
+          }
+          if !consumed {
+            raise @common.err_safe_auth_required()
+          }
+        }
         let now_ms = auth_ctx.clock.now_ms()
         let conn = @common.db_with_actor(auth_ctx.db, actor_id, now_ms~)
         let opt_str = fn(v : String?) -> @orm_schema.SqlValue {
@@ -394,48 +462,56 @@ fn mount_user_routes(
               None => @orm_schema.SqlValue::Null
             }
         }
-        ignore(
-          conn.update(
-            @orm_ast.UpdateAst::UpdateAst(
-              table="sys_user",
-              assignments=[
-                (
-                  "nick_name",
-                  p_val(
-                    @orm_schema.SqlValue::Text(req.nick_name.trim().to_owned()),
-                  ),
-                ),
-                ("avatar", p_val(opt_str(req.avatar))),
-                ("phone", p_val(opt_str(req.phone))),
-                ("email", p_val(opt_str(req.email))),
-                (
-                  "gender",
-                  p_val(
-                    @orm_schema.SqlValue::Int32(
-                      req.gender.unwrap_or(existing.gender),
+        conn.transaction(tx => {
+          ignore(
+            tx.update(
+              @orm_ast.UpdateAst::UpdateAst(
+                table="sys_user",
+                assignments=[
+                  (
+                    "nick_name",
+                    p_val(
+                      @orm_schema.SqlValue::Text(
+                        req.nick_name.trim().to_owned(),
+                      ),
                     ),
                   ),
-                ),
-                ("status", p_val(@orm_schema.SqlValue::Int32(next_status))),
-                ("dept_id", p_val(dept_val)),
-                ("remark", p_val(opt_str(req.remark))),
-              ],
-              where_clause=eq_id_not_deleted("sys_user", uid),
+                  ("avatar", p_val(opt_str(req.avatar))),
+                  ("phone", p_val(opt_str(req.phone))),
+                  ("email", p_val(opt_str(req.email))),
+                  (
+                    "gender",
+                    p_val(
+                      @orm_schema.SqlValue::Int32(
+                        req.gender.unwrap_or(existing.gender),
+                      ),
+                    ),
+                  ),
+                  ("status", p_val(@orm_schema.SqlValue::Int32(next_status))),
+                  ("dept_id", p_val(dept_val)),
+                  ("remark", p_val(opt_str(req.remark))),
+                ],
+                where_clause=eq_id_not_deleted("sys_user", uid),
+              ),
             ),
-          ),
-        )
-        match req.role_ids {
-          Some(rids) => replace_user_roles(auth_ctx, uid, rids)
-          None => ()
-        }
+          )
+          match req.role_ids {
+            Some(rids) => replace_user_roles_tx(tx, auth_ctx, uid, rids)
+            None => ()
+          }
+        })
         if status_changed_to_disabled {
           auth_ctx.sessions.revoke_subject(uid.to_string()[:]) catch {
-            _ => ()
+            err =>
+              println(
+                "[WARN] rbac: failed to revoke sessions for disabled user \{uid}: \{Repr(err)}",
+              )
           }
         }
         let rows : Array[@orm_schema.SqlRow] = conn.find_all(
           @orm_ast.SelectAst::SelectAst(
             from_table="sys_user",
+            columns=user_item_columns(),
             soft_delete_col="deleted",
             where_clause=@orm_ast.Expr::Binary(
               left=@orm_ast.Expr::Column(table="sys_user", name="id"),
@@ -484,30 +560,37 @@ fn mount_user_routes(
           actor_uid.to_string(),
           now_ms=auth_ctx.clock.now_ms(),
         )
-        let res = conn.delete(
-          @orm_ast.DeleteAst::DeleteAst(
-            table="sys_user",
-            soft_delete_col="deleted",
-            where_clause=@orm_ast.Expr::Binary(
-              left=@orm_ast.Expr::Column(table="sys_user", name="id"),
-              op=@orm_ast.BinaryOp::Eq,
-              right=@orm_ast.Expr::Param(@orm_schema.SqlValue::Int64(uid)),
+        let deleted_rows = conn.transaction(tx => {
+          let res = tx.delete(
+            @orm_ast.DeleteAst::DeleteAst(
+              table="sys_user",
+              soft_delete_col="deleted",
+              where_clause=@orm_ast.Expr::Binary(
+                left=@orm_ast.Expr::Column(table="sys_user", name="id"),
+                op=@orm_ast.BinaryOp::Eq,
+                right=@orm_ast.Expr::Param(@orm_schema.SqlValue::Int64(uid)),
+              ),
             ),
-          ),
-        )
-        if res.rows_affected == 0L {
-          raise @common.err_not_found("user not found")
-        }
-        ignore(
-          @orm_query.raw_exec(
-            auth_ctx.db,
-            "DELETE FROM sys_user_role WHERE user_id = :uid",
-            params=[("uid", @orm_schema.SqlValue::Int64(uid))],
-          ),
-        )
-        ignore(@auth.bump_rbac_revision(auth_ctx.db))
+          )
+          if res.rows_affected == 0L {
+            raise @common.err_not_found("user not found")
+          }
+          ignore(
+            @orm_query.raw_exec(
+              tx,
+              "DELETE FROM sys_user_role WHERE user_id = :uid",
+              params=[("uid", @orm_schema.SqlValue::Int64(uid))],
+            ),
+          )
+          ignore(@auth.bump_rbac_revision(tx))
+          res.rows_affected
+        })
+        ignore(deleted_rows)
         auth_ctx.sessions.revoke_subject(uid.to_string()[:]) catch {
-          _ => ()
+          err =>
+            println(
+              "[WARN] rbac: failed to revoke sessions for deleted user \{uid}: \{Repr(err)}",
+            )
         }
         @http.Response::empty(status=204)
       },
@@ -561,7 +644,10 @@ fn mount_user_routes(
         )
         if req.status == 0 {
           auth_ctx.sessions.revoke_subject(uid.to_string()[:]) catch {
-            _ => ()
+            err =>
+              println(
+                "[WARN] rbac: failed to revoke sessions for disabled user \{uid}: \{Repr(err)}",
+              )
           }
         }
         @http.Response::empty(status=204)
@@ -613,7 +699,10 @@ fn mount_user_routes(
           ),
         )
         auth_ctx.sessions.revoke_subject(uid.to_string()[:]) catch {
-          _ => ()
+          err =>
+            println(
+              "[WARN] rbac: failed to revoke sessions for password-reset user \{uid}: \{Repr(err)}",
+            )
         }
         @http.Response::empty(status=204)
       },

@@ -1,7 +1,7 @@
 <script setup lang="ts">
+import { rawApi } from '@/api/client'
 import type { UploadCustomRequestOptions } from 'naive-ui'
 import type { FileInfoResp } from '@ciallo-admin/api-client'
-import { rawApi } from '@/api/client'
 import type { UploadFileParams, UploadFileResult } from './types'
 
 const props = defineProps<{ params?: UploadFileParams }>()

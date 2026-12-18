@@ -308,19 +308,9 @@ pub fn OpLogHookOptions::OpLogHookOptions(
 
 ///|
 fn extract_client_ip(ctx : @ciallo.Context) -> String? {
-  match ctx.header("x-forwarded-for") {
-    Some(v) if !v.trim().is_empty() => {
-      let s = v.trim().to_owned()
-      match s.find(",") {
-        Some(idx) => Some(s[:idx].trim().to_owned())
-        None => Some(s)
-      }
-    }
-    _ =>
-      match ctx.header("x-real-ip") {
-        Some(v) if !v.trim().is_empty() => Some(v.trim().to_owned())
-        _ => None
-      }
+  match ctx.get(@ciallo.remote_addr_key) {
+    Some(v) if !v.trim().is_empty() => Some(v.trim().to_owned())
+    _ => None
   }
 }
 

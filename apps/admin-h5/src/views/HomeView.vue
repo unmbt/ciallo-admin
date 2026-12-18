@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import type { SystemInfoResp } from '@ciallo-admin/api-client'
 import { formatDateTime } from '@web/common'
 import { api } from '../api/client'
 import { useAuthStore } from '../stores/auth'
+import type { SystemInfoResp } from '@ciallo-admin/api-client'
 
 interface QuickShortcut {
   id: string

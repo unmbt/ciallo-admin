@@ -1,19 +1,19 @@
 <script setup lang="ts">
-import type { DataTableInstance } from '@/components/data-table'
-import type { VNodeChild } from 'vue'
-import type { DataTableColumns, SelectOption } from 'naive-ui'
 import { readProblemDetails } from '@ciallo-admin/api-client'
-import type { SysJobItem } from '@ciallo-admin/api-client'
 import {
   formatDateTime,
   formatDuration,
   formatProblemMessage,
   usePagination,
 } from '@web/common'
+import type { DataTableInstance } from '@/components/data-table'
 import { api, rawApi } from '@/api/client'
 import { showErrorMessage, showSuccessMessage } from '@/api/ui-bridge'
 import { useLatestRequest } from '@/hooks'
 import { useAuthStore } from '@/stores/auth'
+import type { SysJobItem } from '@ciallo-admin/api-client'
+import type { DataTableColumns, SelectOption } from 'naive-ui'
+import type { VNodeChild } from 'vue'
 
 const { t } = useI18n()
 const authStore = useAuthStore()

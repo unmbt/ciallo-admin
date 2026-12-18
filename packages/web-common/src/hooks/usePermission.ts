@@ -1,6 +1,6 @@
 import { computed } from 'vue'
-import type { Ref } from 'vue'
 import { permits } from '../utils/permission'
+import type { Ref } from 'vue'
 
 export interface PermissionChecker {
   hasPermission: (code: string) => boolean

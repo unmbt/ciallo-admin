@@ -61,7 +61,7 @@ pub fn like_contains(raw : String?) -> String? {
 }
 
 ///|
-/// Parses a positive 64-bit path/query ID parameter or raises 400 Bad Request.
+/// Parses a positive 64-bit path/query ID parameter or raises 422 Unprocessable Entity.
 #callsite(autofill(loc))
 pub fn parse_id_param(
   raw : StringView,
@@ -71,7 +71,7 @@ pub fn parse_id_param(
   let parsed = @string.parse_int64(raw.trim()) catch {
     _ =>
       raise @problem.ProblemBuilder::ProblemBuilder(
-        status=400,
+        status=422,
         code="INVALID_PARAMETER",
         detail="invalid \{field}",
         loc~,
@@ -79,7 +79,7 @@ pub fn parse_id_param(
   }
   if parsed <= 0L {
     raise @problem.ProblemBuilder::ProblemBuilder(
-      status=400,
+      status=422,
       code="INVALID_PARAMETER",
       detail="\{field} must be a positive integer",
       loc~,

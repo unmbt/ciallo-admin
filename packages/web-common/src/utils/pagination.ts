@@ -1,9 +1,9 @@
+import { parseSafeInt } from './format'
 import type {
   PageQueryParams,
   PageResponseLike,
   PaginationState,
 } from '../types/common'
-import { parseSafeInt } from './format'
 
 export const DEFAULT_PAGE_NUM = 1
 export const DEFAULT_PAGE_SIZE = 20

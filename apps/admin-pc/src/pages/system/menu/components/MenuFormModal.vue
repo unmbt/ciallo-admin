@@ -1,13 +1,13 @@
 <script setup lang="ts">
-import type { FormRules, SelectOption, TreeSelectOption } from 'naive-ui'
+import { isValidHttpUrl, isValidSafeRoutePath } from '@web/common'
+import { api } from '@/api/client'
+import { useModalForm } from '@/hooks'
 import type {
   CreateMenuReq,
   MenuSelectNode,
   UpdateMenuReq,
 } from '@ciallo-admin/api-client'
-import { isValidHttpUrl, isValidSafeRoutePath } from '@web/common'
-import { api } from '@/api/client'
-import { useModalForm } from '@/hooks'
+import type { FormRules, SelectOption, TreeSelectOption } from 'naive-ui'
 import type { MenuFormParams, MenuFormResult, MenuType } from './types'
 
 const props = defineProps<{ params?: MenuFormParams }>()

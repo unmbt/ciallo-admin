@@ -43,7 +43,8 @@ test "load_job_config layers .env below process env vars" {
   assert_eq(cfg.host, "0.0.0.0")
   assert_eq(cfg.db_url, "mysql://from_dotenv:pw@127.0.0.1:3306/demo")
   assert_eq(cfg.redis_url, Some("redis://127.0.0.1:6379"))
-  assert_eq(cfg.internal_token, "secret-from-dotenv")
+  assert_eq(cfg.internal_token.expose(), "secret-from-dotenv")
+  assert_false("\{Repr(cfg)}".contains("secret-from-dotenv"))
   assert_eq(cfg.node_id, "env-node-override")
   assert_eq(cfg.max_concurrent_jobs, 8)
 }
@@ -101,7 +102,7 @@ async test "job-server SQLite E2E: DB sync, built-in handlers, audit logs, inter
   })
 
   let cfg = @job_server.JobServerConfig::JobServerConfig(
-    internal_token="top-secret-token",
+    internal_token=@config.Secret::Secret("top-secret-token"),
     node_id="job-node-a",
   )
   let runtime = @job_server.build_job_runtime(
@@ -307,4 +308,85 @@ async test "job-server App::start_lifecycles drives DbJobSyncer + CronRunner and
     app.stop_lifecycles()
   })
   assert_true(runtime.runner.is_stopped())
+}
+
+///|
+async test "CA-02/03/04: job-server fail-closed empty internal token, prod fail-fast, and malformed .env" {
+  // Malformed .env raises ConfigError
+  let mut env_failed = false
+  ignore(
+    @job_server.load_job_config(Map([]), dotenv_content="INVALID_LINE_NO_EQ"),
+  ) catch {
+    _ => env_failed = true
+  }
+  assert_true(env_failed)
+
+  // Production with empty internal_token or allow_insecure_dev fails fast
+  let mut prod_empty = false
+  @job_server.validate_job_config(
+    @job_server.JobServerConfig::JobServerConfig(app_env="production"),
+  ) catch {
+    _ => prod_empty = true
+  }
+  assert_true(prod_empty)
+
+  let mut prod_insecure = false
+  @job_server.validate_job_config(
+    @job_server.JobServerConfig::JobServerConfig(
+      app_env="production",
+      allow_insecure_dev=true,
+      internal_token=@config.Secret::Secret("strong-token"),
+    ),
+  ) catch {
+    _ => prod_insecure = true
+  }
+  assert_true(prod_insecure)
+
+  let mut bad_worker = false
+  @job_server.validate_job_config(
+    @job_server.JobServerConfig::JobServerConfig(worker_id=2000),
+  ) catch {
+    _ => bad_worker = true
+  }
+  assert_true(bad_worker)
+
+  // Empty internal_token with allow_insecure_dev=false -> 503 on internal sync
+  let db = @common.open_database(":memory:")
+  defer (@async.protect_from_cancel(() => db.close()) catch { _ => () })
+  ignore(@common.migrate_and_seed(db, now_ms=1_750_000_000_000L))
+  let stores = @common.open_runtime_stores(db_driver=db.driver, node_id="t")
+  defer (@async.protect_from_cancel(() => stores.close()) catch { _ => () })
+
+  let closed_rt = @job_server.build_job_runtime(
+    db~,
+    stores~,
+    config=@job_server.JobServerConfig::JobServerConfig(worker_id=7),
+  )
+  let closed_app = @job_server.build_job_app_with_runtime(
+    closed_rt,
+    manage_resource_lifecycles=false,
+  )
+  let closed_client = @testing.TestClient::TestClient(closed_app)
+  assert_eq(
+    closed_client.post_json("/api/v1/internal/jobs/sync", Json::object(Map([]))).status,
+    503,
+  )
+
+  // allow_insecure_dev=true allows local dev empty token
+  let dev_rt = @job_server.build_job_runtime(
+    db~,
+    stores~,
+    config=@job_server.JobServerConfig::JobServerConfig(allow_insecure_dev=true),
+  )
+  let dev_app = @job_server.build_job_app_with_runtime(
+    dev_rt,
+    manage_resource_lifecycles=false,
+  )
+  let dev_client = @testing.TestClient::TestClient(dev_app)
+  let ok_sync = dev_client.post_json(
+    "/api/v1/internal/jobs/sync",
+    Json::object(Map([])),
+  )
+  assert_eq(ok_sync.status, 200)
+  assert_true(ok_sync.body.read_all_text().contains("\"synced\""))
 }

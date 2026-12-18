@@ -1,11 +1,11 @@
 <script setup lang="ts">
-import type { DataTableColumns, SelectOption } from 'naive-ui'
 import { extractProblemMessage } from '@ciallo-admin/api-client'
-import type { RegionItem, RegionLookupItem } from '@ciallo-admin/api-client'
 import { api, rawApi } from '@/api/client'
 import { showErrorMessage, showSuccessMessage } from '@/api/ui-bridge'
 import type { DataTableInstance } from '@/components/data-table'
 import { useAuthStore } from '@/stores/auth'
+import type { RegionItem, RegionLookupItem } from '@ciallo-admin/api-client'
+import type { DataTableColumns, SelectOption } from 'naive-ui'
 import type { RegionTreeRow } from './components/region-types'
 
 const authStore = useAuthStore()

@@ -1,12 +1,12 @@
 import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
+import { permits } from '@web/common'
+import { api, tokenManager } from '../api/client'
 import type {
   CurrentUserResp,
   NavMenuItem,
   UserProfileResp,
 } from '@ciallo-admin/api-client'
-import { permits } from '@web/common'
-import { api, tokenManager } from '../api/client'
 
 export const useAuthStore = defineStore('h5-auth', () => {
   const token = ref<string>(tokenManager.getToken() ?? '')

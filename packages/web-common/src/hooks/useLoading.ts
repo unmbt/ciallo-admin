@@ -1,5 +1,5 @@
-import type { Ref } from 'vue'
 import { useBoolean } from './useBoolean'
+import type { Ref } from 'vue'
 
 export interface UseLoadingReturn {
   loading: Ref<boolean>

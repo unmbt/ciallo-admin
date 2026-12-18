@@ -5,10 +5,10 @@ import {
   onScopeDispose,
   shallowRef,
 } from 'vue'
+import { useSubmit } from './useSubmit'
 import type { ComputedRef } from 'vue'
 import type { SubmitResult } from '../types/asyncTask'
 import type { UploadQueueItem } from '../types/upload'
-import { useSubmit } from './useSubmit'
 
 export interface UseUploadQueueReturn<T> {
   items: ComputedRef<readonly UploadQueueItem<T>[]>

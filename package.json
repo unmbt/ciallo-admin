@@ -39,7 +39,7 @@
     "test:web": "pnpm --filter @ciallo-admin/api-client test && pnpm --filter @web/common test && pnpm --filter @admin/pc test",
     "lint:web": "eslint --cache .",
     "lint:web:fix": "eslint --fix --cache .",
-    "lint:server": "pnpm gen:check && moon fmt --check apps/admin-server apps/job-server && moon check packages/server-common --target native --deny-warn && moon check apps/admin-server --target native --deny-warn && moon check apps/job-server --target native --deny-warn && moon check packages/server-common --target js --deny-warn && moon check apps/admin-server --target js --deny-warn && moon check apps/job-server --target js --deny-warn",
+    "lint:server": "pnpm gen:check && moon fmt --check apps/admin-server apps/job-server && node scripts/fmt-check-common.mjs && moon check packages/server-common --target native --deny-warn && moon check apps/admin-server --target native --deny-warn && moon check apps/job-server --target native --deny-warn && moon check packages/server-common --target js --deny-warn && moon check apps/admin-server --target js --deny-warn && moon check apps/job-server --target js --deny-warn",
     "lint:server:fix": "moon fmt packages/server-common apps/admin-server apps/job-server && pnpm gen",
     "typecheck": "pnpm --filter @ciallo-admin/api-client typecheck && pnpm --filter @web/common typecheck && pnpm --filter @admin/pc typecheck && pnpm --filter @admin/h5 typecheck"
   },

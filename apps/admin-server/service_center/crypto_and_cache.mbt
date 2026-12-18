@@ -34,6 +34,7 @@ pub struct ServiceCenterContext {
   cache : @data.WeightedCache[String, CachedProxyResponse]
   last_seen_revision : Ref[Int64]
   require_auth : Bool
+  allowed_upstream_hosts : Array[String]
 }
 
 ///|
@@ -47,6 +48,7 @@ pub fn ServiceCenterContext::ServiceCenterContext(
   max_cache_entry_bytes~ : Int64 = 2_097_152L,
   default_cache_ttl_ms~ : Int64 = 60_000L,
   require_auth~ : Bool = true,
+  allowed_upstream_hosts~ : Array[String] = [],
 ) -> ServiceCenterContext {
   let cache = @data.WeightedCache::WeightedCache(
     max_weight_bytes=max_cache_weight_bytes,
@@ -64,6 +66,7 @@ pub fn ServiceCenterContext::ServiceCenterContext(
     cache,
     last_seen_revision: { val: -1L, },
     require_auth,
+    allowed_upstream_hosts,
   }
 }
 
@@ -371,25 +374,66 @@ pub async fn current_config_revision(
 }
 
 ///|
-/// Increments `sc_config_revision` and clears the local `WeightedCache`.
-pub async fn bump_config_revision(
-  sc_ctx : ServiceCenterContext,
+async fn bump_config_revision_tx(
+  tx : @orm_query.DbTx,
 ) -> Int64 raise @codec.DataError {
-  let cur = current_config_revision(sc_ctx.db)
-  let next = cur + 1L
   let res = @orm_query.raw_exec(
-    sc_ctx.db,
-    "UPDATE sc_config_revision SET revision = :next WHERE id = 1",
-    params=[("next", @orm_schema.SqlValue::Int64(next))],
+    tx, "UPDATE sc_config_revision SET revision = revision + 1 WHERE id = 1",
   )
   if res.rows_affected == 0L {
     ignore(
       @orm_query.raw_exec(
-        sc_ctx.db,
-        "INSERT INTO sc_config_revision (id, schema_version, revision) VALUES (1, 1, :next)",
-        params=[("next", @orm_schema.SqlValue::Int64(next))],
+        tx, "INSERT INTO sc_config_revision (id, schema_version, revision) VALUES (1, 1, 1)",
       ),
     )
+    return 1L
+  }
+  let rows : Array[@orm_schema.SqlRow] = @orm_query.raw_query(
+    tx, "SELECT revision FROM sc_config_revision WHERE id = 1 LIMIT 1",
+  )
+  if rows.is_empty() {
+    1L
+  } else {
+    rows[0].decode_by_name("revision")
+  }
+}
+
+///|
+async fn run_config_mutation(
+  sc_ctx : ServiceCenterContext,
+  actor : String,
+  f : async (@orm_query.DbTx) -> Unit,
+) -> Unit {
+  let conn = @common.db_with_actor(
+    sc_ctx.db,
+    actor,
+    now_ms=sc_ctx.clock.now_ms(),
+  )
+  let next = conn.transaction(tx => {
+    f(tx)
+    bump_config_revision_tx(tx)
+  })
+  sc_ctx.cache.clear()
+  sc_ctx.last_seen_revision.val = next
+}
+
+///|
+/// Increments `sc_config_revision` and clears the local `WeightedCache`.
+pub async fn bump_config_revision(
+  sc_ctx : ServiceCenterContext,
+) -> Int64 raise @codec.DataError {
+  let res = @orm_query.raw_exec(
+    sc_ctx.db, "UPDATE sc_config_revision SET revision = revision + 1 WHERE id = 1",
+  )
+  let next = if res.rows_affected == 0L {
+    ignore(
+      @orm_query.raw_exec(
+        sc_ctx.db, "INSERT INTO sc_config_revision (id, schema_version, revision) VALUES (1, 1, 1)",
+      ),
+    )
+    1L
+  } else {
+    current_config_revision(sc_ctx.db)
   }
   sc_ctx.cache.clear()
   sc_ctx.last_seen_revision.val = next

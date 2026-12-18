@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import type { FormRules, SelectOption } from 'naive-ui'
-import type { CreateRegionReq, UpdateRegionReq } from '@ciallo-admin/api-client'
 import { api } from '@/api/client'
 import { useModalForm } from '@/hooks'
+import type { FormRules, SelectOption } from 'naive-ui'
+import type { CreateRegionReq, UpdateRegionReq } from '@ciallo-admin/api-client'
 import type { RegionFormModalParams, RegionFormModalResult } from './region-types'
 
 const props = defineProps<{ params?: RegionFormModalParams }>()

@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import type { DataTableColumns, UploadCustomRequestOptions } from 'naive-ui'
-import type { RegionImportDiffRow, RegionImportErrorRow, RegionImportJobView } from '@ciallo-admin/api-client'
 import { parseTotalCount } from '@web/common'
 import { api, rawApi } from '@/api/client'
 import { showSuccessMessage } from '@/api/ui-bridge'
+import type { RegionImportDiffRow, RegionImportErrorRow, RegionImportJobView } from '@ciallo-admin/api-client'
+import type { DataTableColumns, UploadCustomRequestOptions } from 'naive-ui'
 import type { RegionImportDrawerParams } from './region-types'
 
 const props = defineProps<{ params?: RegionImportDrawerParams }>()

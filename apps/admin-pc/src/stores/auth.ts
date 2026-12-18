@@ -1,12 +1,12 @@
 import { defineStore } from 'pinia'
+import { createBehaviorQueue, usePermission } from '@web/common'
+import { api, rawApi, tokenManager } from '@/api/client'
 import type {
   ActionEventItem,
   LoginReq,
   NavMenuItem,
   UserProfileResp,
 } from '@ciallo-admin/api-client'
-import { createBehaviorQueue, usePermission } from '@web/common'
-import { api, rawApi, tokenManager } from '@/api/client'
 
 export interface TrackActionInput {
   eventType: 'PAGE_VIEW' | 'COPY' | 'PRINT' | 'EXPORT' | 'CLICK'

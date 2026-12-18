@@ -1,10 +1,4 @@
 import { computed, ref } from 'vue'
-import type { ComputedRef, Ref } from 'vue'
-import type {
-  PageQueryParams,
-  PageResponseLike,
-  PaginationState,
-} from '../types/common'
 import {
   computePagination,
   DEFAULT_PAGE_NUM,
@@ -13,6 +7,12 @@ import {
   normalizePageQuery,
   parseTotalCount,
 } from '../utils/pagination'
+import type { ComputedRef, Ref } from 'vue'
+import type {
+  PageQueryParams,
+  PageResponseLike,
+  PaginationState,
+} from '../types/common'
 
 export interface UsePaginationOptions {
   initialPageNum?: number

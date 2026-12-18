@@ -39,8 +39,8 @@ body,
   height: 100%;
   text-autospace: normal;
   font-family:
-    -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei',
-    'Source Han Sans SC', 'Noto Sans SC', sans-serif;
+    -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Source Han Sans SC',
+    'Noto Sans SC', sans-serif;
   background-color: rgb(var(--layout-bg-color));
   color: rgb(var(--base-text-color));
   -webkit-font-smoothing: antialiased;

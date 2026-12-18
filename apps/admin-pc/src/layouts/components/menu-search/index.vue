@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import type { InputInst } from 'naive-ui'
 import type { AppMenuItem } from '@/router/menu'
+import type { InputInst } from 'naive-ui'
 
 export interface SearchMenuItem {
   key: string

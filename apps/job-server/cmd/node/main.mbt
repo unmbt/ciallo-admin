@@ -47,6 +47,7 @@ async fn main {
     Some(raw_dotenv)
   }
   let cfg = @job_server.load_job_config(vars, dotenv_content?)
+  @job_server.validate_job_config(cfg)
   let db = @common.open_database(cfg.db_url)
   errdefer (@async.protect_from_cancel(() => db.close()) catch { _ => () })
   let stores = @common.open_runtime_stores(

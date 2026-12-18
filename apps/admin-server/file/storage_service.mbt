@@ -331,7 +331,13 @@ pub async fn StorageService::sync_from_db(
     }
   }
   match active_default {
-    Some(id) => self.registry.set_default(id) catch { _ => () }
+    Some(id) =>
+      self.registry.set_default(id) catch {
+        err =>
+          println(
+            "[WARN] file: failed to set default storage instance '\{id}': \{Repr(err)}",
+          )
+      }
     None => ()
   }
 }
@@ -510,75 +516,77 @@ pub async fn StorageService::upsert_instance(
     None => @orm_schema.SqlValue::Null
   }
 
-  if want_default {
-    ignore(
-      @orm_query.raw_exec(
-        self.db,
-        "UPDATE sys_storage_instance SET is_default = 0, updated_at = :ts, updated_by = :actor WHERE deleted = 0 AND is_default = 1",
-        params=[
-          ("ts", @orm_schema.SqlValue::Int64(now_ms)),
-          ("actor", @orm_schema.SqlValue::Text(actor)),
-        ],
-      ),
-    )
-  }
-
-  if existing_rows.is_empty() {
-    let new_id = self.ids.next_id() catch {
-      _ => raise @ciallo.HttpError::internal("failed to generate storage id")
-    }
-    let is_def_int : Int32 = if want_default { 1 } else { 0 }
-    ignore(
-      @orm_query.raw_exec(
-        self.db,
-        "INSERT INTO sys_storage_instance (id, storage_id, storage_name, provider, is_default, status, config_json, secrets_ciphertext, remark, deleted, created_at, updated_at, created_by, updated_by) VALUES (:id, :sid, :sname, :prov, :isdef, :st, :cfg, :ct, :rmk, 0, :ts, :ts, :actor, :actor)",
-        params=[
-          ("id", @orm_schema.SqlValue::Int64(new_id)),
-          ("sid", @orm_schema.SqlValue::Text(storage_id)),
-          ("sname", @orm_schema.SqlValue::Text(storage_name)),
-          ("prov", @orm_schema.SqlValue::Text(provider)),
-          ("isdef", @orm_schema.SqlValue::Int32(is_def_int)),
-          ("st", @orm_schema.SqlValue::Int32(status)),
-          ("cfg", @orm_schema.SqlValue::Text(clean_cfg_json)),
-          ("ct", ct_val),
-          ("rmk", remark_val),
-          ("ts", @orm_schema.SqlValue::Int64(now_ms)),
-          ("actor", @orm_schema.SqlValue::Text(actor)),
-        ],
-      ),
-    )
-  } else {
-    let existing_id : Int64 = existing_rows[0].decode_by_name("id")
-    let prev_def : Int32 = existing_rows[0].decode_by_name("is_default")
-    let next_def : Int32 = match req.is_default {
-      Some(true) => 1
-      Some(false) => 0
-      None => prev_def
-    }
-    if next_def == 1 && status != 1 {
-      raise @common.err_bad_request(
-        "cannot disable the active default storage instance",
+  self.db.transaction(tx => {
+    if want_default {
+      ignore(
+        @orm_query.raw_exec(
+          tx,
+          "UPDATE sys_storage_instance SET is_default = 0, updated_at = :ts, updated_by = :actor WHERE deleted = 0 AND is_default = 1",
+          params=[
+            ("ts", @orm_schema.SqlValue::Int64(now_ms)),
+            ("actor", @orm_schema.SqlValue::Text(actor)),
+          ],
+        ),
       )
     }
-    ignore(
-      @orm_query.raw_exec(
-        self.db,
-        "UPDATE sys_storage_instance SET storage_name = :sname, provider = :prov, is_default = :isdef, status = :st, config_json = :cfg, secrets_ciphertext = :ct, remark = :rmk, updated_at = :ts, updated_by = :actor WHERE id = :id AND deleted = 0",
-        params=[
-          ("sname", @orm_schema.SqlValue::Text(storage_name)),
-          ("prov", @orm_schema.SqlValue::Text(provider)),
-          ("isdef", @orm_schema.SqlValue::Int32(next_def)),
-          ("st", @orm_schema.SqlValue::Int32(status)),
-          ("cfg", @orm_schema.SqlValue::Text(clean_cfg_json)),
-          ("ct", ct_val),
-          ("rmk", remark_val),
-          ("ts", @orm_schema.SqlValue::Int64(now_ms)),
-          ("actor", @orm_schema.SqlValue::Text(actor)),
-          ("id", @orm_schema.SqlValue::Int64(existing_id)),
-        ],
-      ),
-    )
-  }
+
+    if existing_rows.is_empty() {
+      let new_id = self.ids.next_id() catch {
+        _ => raise @ciallo.HttpError::internal("failed to generate storage id")
+      }
+      let is_def_int : Int32 = if want_default { 1 } else { 0 }
+      ignore(
+        @orm_query.raw_exec(
+          tx,
+          "INSERT INTO sys_storage_instance (id, storage_id, storage_name, provider, is_default, status, config_json, secrets_ciphertext, remark, deleted, created_at, updated_at, created_by, updated_by) VALUES (:id, :sid, :sname, :prov, :isdef, :st, :cfg, :ct, :rmk, 0, :ts, :ts, :actor, :actor)",
+          params=[
+            ("id", @orm_schema.SqlValue::Int64(new_id)),
+            ("sid", @orm_schema.SqlValue::Text(storage_id)),
+            ("sname", @orm_schema.SqlValue::Text(storage_name)),
+            ("prov", @orm_schema.SqlValue::Text(provider)),
+            ("isdef", @orm_schema.SqlValue::Int32(is_def_int)),
+            ("st", @orm_schema.SqlValue::Int32(status)),
+            ("cfg", @orm_schema.SqlValue::Text(clean_cfg_json)),
+            ("ct", ct_val),
+            ("rmk", remark_val),
+            ("ts", @orm_schema.SqlValue::Int64(now_ms)),
+            ("actor", @orm_schema.SqlValue::Text(actor)),
+          ],
+        ),
+      )
+    } else {
+      let existing_id : Int64 = existing_rows[0].decode_by_name("id")
+      let prev_def : Int32 = existing_rows[0].decode_by_name("is_default")
+      let next_def : Int32 = match req.is_default {
+        Some(true) => 1
+        Some(false) => 0
+        None => prev_def
+      }
+      if next_def == 1 && status != 1 {
+        raise @common.err_bad_request(
+          "cannot disable the active default storage instance",
+        )
+      }
+      ignore(
+        @orm_query.raw_exec(
+          tx,
+          "UPDATE sys_storage_instance SET storage_name = :sname, provider = :prov, is_default = :isdef, status = :st, config_json = :cfg, secrets_ciphertext = :ct, remark = :rmk, updated_at = :ts, updated_by = :actor WHERE id = :id AND deleted = 0",
+          params=[
+            ("sname", @orm_schema.SqlValue::Text(storage_name)),
+            ("prov", @orm_schema.SqlValue::Text(provider)),
+            ("isdef", @orm_schema.SqlValue::Int32(next_def)),
+            ("st", @orm_schema.SqlValue::Int32(status)),
+            ("cfg", @orm_schema.SqlValue::Text(clean_cfg_json)),
+            ("ct", ct_val),
+            ("rmk", remark_val),
+            ("ts", @orm_schema.SqlValue::Int64(now_ms)),
+            ("actor", @orm_schema.SqlValue::Text(actor)),
+            ("id", @orm_schema.SqlValue::Int64(existing_id)),
+          ],
+        ),
+      )
+    }
+  })
 
   match store_opt {
     Some(store) =>
@@ -626,27 +634,29 @@ pub async fn StorageService::set_default(
     )
   }
   let now_ms = self.clock.now_ms()
-  ignore(
-    @orm_query.raw_exec(
-      self.db,
-      "UPDATE sys_storage_instance SET is_default = 0, updated_at = :ts, updated_by = :actor WHERE deleted = 0 AND is_default = 1",
-      params=[
-        ("ts", @orm_schema.SqlValue::Int64(now_ms)),
-        ("actor", @orm_schema.SqlValue::Text(actor)),
-      ],
-    ),
-  )
-  ignore(
-    @orm_query.raw_exec(
-      self.db,
-      "UPDATE sys_storage_instance SET is_default = 1, updated_at = :ts, updated_by = :actor WHERE storage_id = :sid AND deleted = 0",
-      params=[
-        ("ts", @orm_schema.SqlValue::Int64(now_ms)),
-        ("actor", @orm_schema.SqlValue::Text(actor)),
-        ("sid", @orm_schema.SqlValue::Text(storage_id)),
-      ],
-    ),
-  )
+  self.db.transaction(tx => {
+    ignore(
+      @orm_query.raw_exec(
+        tx,
+        "UPDATE sys_storage_instance SET is_default = 0, updated_at = :ts, updated_by = :actor WHERE deleted = 0 AND is_default = 1",
+        params=[
+          ("ts", @orm_schema.SqlValue::Int64(now_ms)),
+          ("actor", @orm_schema.SqlValue::Text(actor)),
+        ],
+      ),
+    )
+    ignore(
+      @orm_query.raw_exec(
+        tx,
+        "UPDATE sys_storage_instance SET is_default = 1, updated_at = :ts, updated_by = :actor WHERE storage_id = :sid AND deleted = 0",
+        params=[
+          ("ts", @orm_schema.SqlValue::Int64(now_ms)),
+          ("actor", @orm_schema.SqlValue::Text(actor)),
+          ("sid", @orm_schema.SqlValue::Text(storage_id)),
+        ],
+      ),
+    )
+  })
   self.sync_from_db()
 }
 

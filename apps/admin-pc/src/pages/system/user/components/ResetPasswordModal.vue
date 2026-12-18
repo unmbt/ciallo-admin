@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import type { FormRules } from 'naive-ui'
 import { api } from '@/api/client'
 import { useModalForm } from '@/hooks'
+import type { FormRules } from 'naive-ui'
 import type { ResetPasswordParams, ResetPasswordResult } from './types'
 
 const props = defineProps<{ params?: ResetPasswordParams }>()

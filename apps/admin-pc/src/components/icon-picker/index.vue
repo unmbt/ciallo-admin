@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import IconPickerView from './IconPickerView.vue'
 import type { CommonModalInstance } from '@/components/common-modal/types'
+import IconPickerView from './IconPickerView.vue'
 import type { IconPickerModalParams, IconPickerProps } from './types'
 
 export type { IconCategory, IconPickerModalParams, IconPickerProps, IconStyle } from './types'

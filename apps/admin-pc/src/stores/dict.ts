@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
 import { useDict } from '@web/common'
-import type { DictItemOption, DictMap } from '@web/common'
 import { api } from '@/api/client'
+import type { DictItemOption, DictMap } from '@web/common'
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)

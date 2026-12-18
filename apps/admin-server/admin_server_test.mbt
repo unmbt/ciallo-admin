@@ -45,7 +45,9 @@ test "admin-server config loads .env defaults overridden by env vars" {
   assert_eq(cfg.db_url, "mysql://demo:123456@127.0.0.1:3306/demo")
   assert_eq(cfg.redis_url, None)
   assert_eq(cfg.job_server_url, Some("http://127.0.0.1:8082"))
-  assert_eq(cfg.job_server_token, Some("job-secret"))
+  assert_eq(cfg.job_server_token.map(s => s.expose()), Some("job-secret"))
+  // Secret fields must never appear in Debug output (CA-03)
+  assert_false("\{Repr(cfg)}".contains("job-secret"))
   assert_eq(cfg.cors_allowed_origins.length(), 2)
   assert_eq(cfg.cors_allow_localhost_any_port, false)
   assert_eq(cfg.max_concurrent_requests, 128)
@@ -513,4 +515,186 @@ async test "admin-server live MySQL 5.7.26 + live Redis 3.0 full-app E2E (env-ga
       raw_db, "DELETE FROM sys_login_log WHERE attempted_username = 'admin'",
     ),
   )
+}
+
+///|
+async test "CA-01..04: admin-server security, fail-fast config, SSRF, SafeAuth, repeat_submit, and tx rollback" {
+  // 1. Malformed .env fails fast
+  let mut bad_env = false
+  ignore(
+    @admin_server.load_admin_config(Map([]), dotenv_content="NOT_A_VALID_LINE"),
+  ) catch {
+    _ => bad_env = true
+  }
+  assert_true(bad_env)
+
+  // 2. Production fail-fast & worker_id validation
+  let prod_default = @admin_server.load_admin_config(
+    Map([("APP_ENV", "production")]),
+  )
+  let mut prod_failed = false
+  @admin_server.validate_admin_config(prod_default) catch {
+    _ => prod_failed = true
+  }
+  assert_true(prod_failed)
+
+  let prod_ok = @admin_server.load_admin_config(
+    Map([
+      ("APP_ENV", "production"),
+      ("AEAD_MASTER_KEY", "prod-strong-master-key-123456"),
+      ("ADMIN_INIT_PASSWORD", "ProdPass!2026"),
+      ("CORS_ALLOW_LOCALHOST_ANY_PORT", "false"),
+      ("WORKER_ID", "42"),
+      ("TRUST_PROXY", "true"),
+      ("TRUSTED_PROXY_CIDRS", "10.0.0.0/8,127.0.0.1/32"),
+      ("PROXY_ALLOWED_HOSTS", "10.20.30.40,*.corp.example"),
+    ]),
+  )
+  @admin_server.validate_admin_config(prod_ok)
+  assert_eq(prod_ok.worker_id, 42)
+  assert_true(prod_ok.trust_proxy)
+  assert_eq(prod_ok.trusted_proxy_cidrs.length(), 2)
+  assert_eq(prod_ok.proxy_allowed_hosts.length(), 2)
+  assert_false("\{Repr(prod_ok)}".contains("prod-strong-master-key-123456"))
+  assert_false("\{Repr(prod_ok)}".contains("ProdPass!2026"))
+
+  let bad_worker = @admin_server.load_admin_config(Map([("WORKER_ID", "1024")]))
+  let mut worker_failed = false
+  @admin_server.validate_admin_config(bad_worker) catch {
+    _ => worker_failed = true
+  }
+  assert_true(worker_failed)
+
+  // 3. Spin up in-memory app for SSRF, SafeAuth, repeat_submit, and role rollback checks
+  let handle = @common.open_database(":memory:")
+  defer (@async.protect_from_cancel(() => handle.close()) catch { _ => () })
+  ignore(@admin_server.init_admin_database(handle))
+  let stores = @common.open_runtime_stores(
+    db_driver=handle.driver,
+    node_id="test-sec",
+  )
+  defer (@async.protect_from_cancel(() => stores.close()) catch { _ => () })
+  let cfg = @admin_server.load_admin_config(
+    Map([("PROXY_ALLOWED_HOSTS", "10.99.0.1")]),
+  )
+  let app = @admin_server.build_admin_app(
+    db=handle.db,
+    stores~,
+    db_handle=handle,
+    config=cfg,
+    runtime_target="test-sec",
+    manage_resource_lifecycles=false,
+  )
+  // /readyz reports database once (no duplicate registration)
+  let anon = @testing.TestClient::TestClient(app)
+  let rz = anon.get("/readyz")
+  assert_eq(rz.status, 200)
+  assert_true(rz.body.read_all_text().contains("\"database\""))
+
+  let login = anon.post_json(
+    "/api/v1/auth/login",
+    Json::object(
+      Map([
+        ("userName", Json::string("admin")),
+        ("password", Json::string("admin123")),
+      ]),
+    ),
+  )
+  let token = extract_json_string(login.body.read_all_text(), "token")
+  let authed = @testing.TestClient::TestClient(app).with_bearer(token)
+
+  // 4. Create user -> verify PUT status=0 without SafeAuth is blocked (403)
+  let u_resp = authed.post_json(
+    "/api/v1/system/users",
+    Json::object(
+      Map([
+        ("userName", Json::string("secuser")),
+        ("nickName", Json::string("Sec User")),
+        ("password", Json::string("Secret123!")),
+      ]),
+    ),
+  )
+  assert_eq(u_resp.status, 201)
+  let uid = extract_json_string(u_resp.body.read_all_text(), "userId")
+  // Assign valid role 3 first
+  let r_ok = authed.put_json(
+    "/api/v1/system/users/\{uid}/roles",
+    Json::object(Map([("roleIds", Json::array([Json::string("3")]))])),
+  )
+  assert_eq(r_ok.status, 204)
+  // Assign [3, 999999] -> fails and MUST roll back (role 3 stays assigned)
+  let r_bad = authed.put_json(
+    "/api/v1/system/users/\{uid}/roles",
+    Json::object(
+      Map([
+        ("roleIds", Json::array([Json::string("3"), Json::string("999999")])),
+      ]),
+    ),
+  )
+  assert_eq(r_bad.status, 400)
+  let u_detail = authed.get("/api/v1/system/users/\{uid}")
+  assert_eq(u_detail.status, 200)
+  assert_true(u_detail.body.read_all_text().contains("\"3\""))
+
+  // Disabling via PUT /system/users/:id requires SafeAuth
+  let disable_no_safe = authed.put_json(
+    "/api/v1/system/users/\{uid}",
+    Json::object(
+      Map([
+        ("nickName", Json::string("Sec User")),
+        ("status", Json::number(0.0)),
+      ]),
+    ),
+  )
+  assert_eq(disable_no_safe.status, 403)
+  assert_true(
+    disable_no_safe.body.read_all_text().contains("SAFE_AUTH_REQUIRED"),
+  )
+
+  // 5. Invalid path ID returns 422
+  assert_eq(authed.get("/api/v1/system/users/not-an-id").status, 422)
+
+  // 6. SSRF protection blocks loopback/private/metadata, allows allowlisted host
+  for
+    blocked_url in [
+      "http://127.0.0.1:8080", "http://169.254.169.254", "http://10.0.0.5", "http://[::1]:8080",
+      "http://localhost:9000", "http://example.com@127.0.0.1",
+    ] {
+    let resp = authed.post_json(
+      "/api/v1/service-center/services",
+      Json::object(
+        Map([
+          ("serviceCode", Json::string("ssrf_test_\{blocked_url.length()}")),
+          ("serviceName", Json::string("SSRF")),
+          ("serviceType", Json::string("BUSINESS")),
+          ("baseUrl", Json::string(blocked_url)),
+        ]),
+      ),
+    )
+    assert_eq(resp.status, 400)
+  }
+  let allowed_resp = authed.post_json(
+    "/api/v1/service-center/services",
+    Json::object(
+      Map([
+        ("serviceCode", Json::string("ssrf_allow_1")),
+        ("serviceName", Json::string("Allowed")),
+        ("serviceType", Json::string("BUSINESS")),
+        ("baseUrl", Json::string("http://10.99.0.1:8080")),
+      ]),
+    ),
+  )
+  assert_eq(allowed_resp.status, 201)
+
+  // 7. Repeat submit guard rejects immediate duplicate POST /system/roles with 409
+  let role_body = Json::object(
+    Map([
+      ("roleCode", Json::string("ROLE_DUP_TEST")),
+      ("roleName", Json::string("Dup Test")),
+    ]),
+  )
+  assert_eq(authed.post_json("/api/v1/system/roles", role_body).status, 201)
+  let dup = authed.post_json("/api/v1/system/roles", role_body)
+  assert_eq(dup.status, 409)
+  assert_true(dup.body.read_all_text().contains("REPEAT_SUBMIT"))
 }

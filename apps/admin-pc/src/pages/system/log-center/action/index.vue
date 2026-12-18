@@ -1,9 +1,9 @@
 <script setup lang="ts">
+import { formatDateTime } from '@web/common'
 import type { DataTableInstance } from '@/components/data-table'
+import { api } from '@/api/client'
 import type { DataTableColumns, SelectOption } from 'naive-ui'
 import type { ActionLogSummary } from '@ciallo-admin/api-client'
-import { formatDateTime } from '@web/common'
-import { api } from '@/api/client'
 
 const { t } = useI18n()
 

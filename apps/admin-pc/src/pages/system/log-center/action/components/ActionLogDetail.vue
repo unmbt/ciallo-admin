@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import type { ActionLogDetail, ActionLogSummary } from '@ciallo-admin/api-client'
 import { formatDateTime } from '@web/common'
 import { api } from '@/api/client'
+import type { ActionLogDetail, ActionLogSummary } from '@ciallo-admin/api-client'
 
 const props = defineProps<{ params?: { row: ActionLogSummary } }>()
 

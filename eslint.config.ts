@@ -6,7 +6,12 @@ export default antfu({
   type: 'app',
   typescript: true,
   vue: true,
-  unocss: false,
+  unocss: false, // @unocss/eslint-plugin 仅在 apps/admin-pc 安装且仓库无根 uno.config.ts，待统一移至根 devDependencies 后开启
+  formatters: {
+    css: true,
+    html: true,
+    markdown: 'prettier',
+  },
   ignores: [
     '_build/**',
     'build/**',
@@ -45,18 +50,38 @@ export default antfu({
       },
     ],
     'perfectionist/sort-imports': 'off',
+    'import-x/order': [
+      'error',
+      {
+        groups: [
+          'builtin',
+          'external',
+          'internal',
+          'parent',
+          'sibling',
+          'index',
+          'object',
+          'type',
+        ],
+        pathGroups: [
+          { pattern: '@/**', group: 'internal', position: 'after' },
+          { pattern: '~/**', group: 'internal', position: 'after' },
+          { pattern: '~icons/**', group: 'external', position: 'after' },
+        ],
+      },
+    ],
     'node/prefer-global/process': 'off',
   },
 }, sonarjs.configs.recommended, {
   rules: {
     'sonarjs/todo-tag': 'warn',
     'sonarjs/pseudo-random': 'warn',
-    'sonarjs/no-hardcoded-passwords': 'off',
-    'sonarjs/cognitive-complexity': 'off',
-    'sonarjs/no-nested-conditional': 'off',
+    'sonarjs/no-hardcoded-passwords': 'warn',
+    'sonarjs/cognitive-complexity': 'warn',
+    'sonarjs/no-nested-conditional': 'warn',
   },
 }, {
-  files: ['package.json', 'apps/*/package.json', 'packages/*/package.json'],
+  files: ['package.json'],
   rules: {
     'pnpm/json-enforce-catalog': 'off',
   },
@@ -157,6 +182,14 @@ export default antfu({
             message: 'Naive UI 组件与 composables 已自动引入，严禁显式 import；类型请使用 import type。',
             allowTypeImports: true,
           },
+          {
+            name: '@web/common/utils',
+            message: '严禁直接引用 @web/common/utils，请统一从 @web/common 或 @/utils 入口引入。',
+          },
+          {
+            name: '@web/common/hooks',
+            message: '严禁直接引用 @web/common/hooks，请统一从 @web/common 或 @/hooks 入口引入。',
+          },
         ],
         patterns: [
           {
@@ -185,6 +218,14 @@ export default antfu({
         selector: 'VElement[name=\'n-button\'] > VAttribute[directive=false][key.name=\'type\'][value.value=\'default\']',
         message: '次要/取消按钮使用默认样式即可，严禁显式书写 type="default"。',
       },
+      {
+        selector: 'VElement[name=\'DataTable\'] > VAttribute[directive=true][key.name.name=\'on\'][key.argument.name=\'search\']',
+        message: 'DataTable 托管查询生效，严禁在页面端监听 @search。',
+      },
+      {
+        selector: 'VElement[name=\'DataTable\'] > VAttribute[directive=true][key.name.name=\'bind\'][key.argument.name=/^page-size(s)?$/]',
+        message: '分页必须遵循组件默认配置，严禁在页面端显式传递 :page-size / :page-sizes。',
+      },
     ],
   },
 }, {
@@ -206,6 +247,86 @@ export default antfu({
     ],
   },
 }, {
+  // admin-h5 尚未接入 unplugin-auto-import，此处先对页面层约束 van-dialog / van-popup 与 @web/common 深层入口
+  files: ['apps/admin-h5/**/*.{ts,tsx,vue}'],
+  ignores: ['apps/**/tests/**', 'apps/**/src/types/*.d.ts'],
+  rules: {
+    'ts/no-restricted-imports': [
+      'error',
+      {
+        paths: [
+          {
+            name: '@web/common/utils',
+            message: '严禁直接引用 @web/common/utils，请统一从 @web/common 或 @/utils 入口引入。',
+          },
+          {
+            name: '@web/common/hooks',
+            message: '严禁直接引用 @web/common/hooks，请统一从 @web/common 或 @/hooks 入口引入。',
+          },
+        ],
+      },
+    ],
+  },
+}, {
+  // 对齐 demo：pages/ 下禁止裸写 van-dialog / van-popup；历史 views/ 暂设 warn，待 CA-13 补齐 CommonPopup/CommonDialog 并迁移至 pages/
+  files: ['apps/admin-h5/src/pages/**/*.{vue,tsx}'],
+  rules: {
+    'vue/no-restricted-html-elements': [
+      'error',
+      { element: 'van-dialog', message: '页面端严禁直接写 van-dialog，请使用 CommonDialog 或函数式调用。' },
+      { element: 'VanDialog', message: '页面端严禁直接写 VanDialog，请使用 CommonDialog 或函数式调用。' },
+      { element: 'van-popup', message: '页面端严禁直接写 van-popup，请使用 CommonPopup。' },
+      { element: 'VanPopup', message: '页面端严禁直接写 VanPopup，请使用 CommonPopup。' },
+    ],
+  },
+}, {
+  files: ['apps/admin-h5/src/views/**/*.{vue,tsx}'],
+  rules: {
+    'vue/no-restricted-html-elements': [
+      'warn',
+      { element: 'van-dialog', message: '待 CA-13 迁移至 pages/ 并改用 CommonDialog。' },
+      { element: 'VanDialog', message: '待 CA-13 迁移至 pages/ 并改用 CommonDialog。' },
+      { element: 'van-popup', message: '待 CA-13 迁移至 pages/ 并改用 CommonPopup。' },
+      { element: 'VanPopup', message: '待 CA-13 迁移至 pages/ 并改用 CommonPopup。' },
+    ],
+  },
+}, {
+  files: ['apps/**/*.{ts,tsx,vue}'],
+  ignores: [
+    'apps/**/tests/**',
+    'apps/**/src/types/*.d.ts',
+    'apps/**/utils/storage.ts',
+    'apps/**/store/index.ts',
+    // i18n 模块直接持久化原始语言码（非 JSON 包装）以兼容现有键格式与 locales.test.ts
+    'apps/admin-pc/src/locales/index.ts',
+  ],
+  rules: {
+    'no-restricted-globals': [
+      'error',
+      {
+        name: 'localStorage',
+        message: '禁止直接调用全局 localStorage，请使用 @web/common 的 createStorage 或 @/utils 封装。',
+      },
+      {
+        name: 'sessionStorage',
+        message: '禁止直接调用全局 sessionStorage，请使用 @web/common 的 createStorage 或 @/utils 封装。',
+      },
+    ],
+    'no-restricted-properties': [
+      'error',
+      {
+        object: 'window',
+        property: 'localStorage',
+        message: '禁止直接调用 window.localStorage，请使用 @web/common 的 createStorage 或 @/utils 封装。',
+      },
+      {
+        object: 'window',
+        property: 'sessionStorage',
+        message: '禁止直接调用 window.sessionStorage，请使用 @web/common 的 createStorage 或 @/utils 封装。',
+      },
+    ],
+  },
+}, {
   files: ['apps/**/*.{ts,tsx,vue}'],
   ignores: ['apps/**/tests/**', 'apps/**/src/types/*.d.ts'],
   rules: {
@@ -215,15 +336,22 @@ export default antfu({
     ],
   },
 }, {
-  // 严禁在页面与组件中内联 locale === 'zh-CN' / 'en-US' 文案判断，所有文案统一收归 src/locales/
+  // 合并 useStore 禁令与内联 locale 判断禁令，防止 flat config 覆盖前一条 no-restricted-syntax
   files: ['apps/admin-pc/src/{pages,components}/**/*.{ts,tsx,vue}'],
   rules: {
     'no-restricted-syntax': [
       'error',
+      { selector: 'CallExpression[callee.name=\'useStore\']', message: '禁止 useStore(\'xxx\')，请直接使用 useXxxStore()，解构响应式状态用 storeToRefs。' },
       {
         selector: 'BinaryExpression[operator=/^[=!]==?$/][right.value=/^(zh-CN|en-US)$/]',
         message: '严禁在业务页面/组件中内联判断 zh-CN / en-US 文案，请将文案收归 apps/admin-pc/src/locales/ 并使用 t(\'...\')。',
       },
     ],
+  },
+}, {
+  files: ['**/*.md/**'],
+  rules: {
+    'unocss/order': 'off',
+    'unocss/order-attributify': 'off',
   },
 })

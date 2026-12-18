@@ -4,13 +4,13 @@ import {
   createAdminRawClient,
 
 } from '@ciallo-admin/api-client'
-import type { AdminApiClientOptions, ErrorContext } from '@ciallo-admin/api-client'
 import { createAuthTokenManager } from '@web/common'
 import {
   dispatchUnauthorized,
   requestSafeAuthVerification,
   showErrorMessage,
 } from './ui-bridge'
+import type { AdminApiClientOptions, ErrorContext } from '@ciallo-admin/api-client'
 
 export const tokenManager = createAuthTokenManager({
   prefix: 'ciallo_pc_',

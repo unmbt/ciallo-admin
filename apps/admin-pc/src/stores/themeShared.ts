@@ -1,13 +1,13 @@
 import { colord, extend } from 'colord'
 import mixPlugin from 'colord/plugins/mix'
 import { defu } from 'defu'
-import type { GlobalThemeOverrides } from 'naive-ui'
 import { themeSettings } from '@/theme/settings'
 import {
 
   themeVars,
 } from '@/theme/vars'
 import type { BaseThemeToken, ColorPaletteNumber, ThemeColor, ThemeColorKey, ThemePaletteColor, ThemeSetting } from '@/theme/vars'
+import type { GlobalThemeOverrides } from 'naive-ui'
 
 extend([mixPlugin])
 

@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import type { OpLogDetail, OpLogSummary } from '@ciallo-admin/api-client'
 import { formatDateTime, formatDuration } from '@web/common'
 import { api } from '@/api/client'
+import type { OpLogDetail, OpLogSummary } from '@ciallo-admin/api-client'
 
 const props = defineProps<{ params?: { row: OpLogSummary } }>()
 

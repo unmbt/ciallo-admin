@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import type { DropdownOption, FormInst, FormRules } from 'naive-ui'
 import { extractProblemMessage } from '@ciallo-admin/api-client'
 import { createStorage, useSubmit } from '@web/common'
 import { showSuccessMessage } from '@/api/ui-bridge'
@@ -7,6 +6,7 @@ import { SUPPORTED_LOCALES } from '@/locales'
 import type { AppLocale } from '@/locales'
 import { useAuthStore } from '@/stores/auth'
 import { useThemeStore } from '@/stores/theme'
+import type { DropdownOption, FormInst, FormRules } from 'naive-ui'
 
 interface LoginRememberSchema extends Record<string, unknown> {
   rememberUsername: string

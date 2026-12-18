@@ -1,5 +1,5 @@
-import type { DataTableColumns, DataTableRowKey } from 'naive-ui'
 import type { ExcelColumnDef } from '@/utils'
+import type { DataTableColumns, DataTableRowKey } from 'naive-ui'
 import type { CommonModalInstance } from '../common-modal/types'
 import type { DetailDrawerInstance } from '../detail-drawer/types'
 

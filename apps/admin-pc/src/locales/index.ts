@@ -1,8 +1,8 @@
 import { createI18n } from 'vue-i18n'
 import { dateEnUS, dateZhCN, enUS as naiveEnUS, zhCN as naiveZhCN } from 'naive-ui'
-import type { NDateLocale, NLocale } from 'naive-ui'
 import zhCN from './zh-CN'
 import enUS from './en-US'
+import type { NDateLocale, NLocale } from 'naive-ui'
 
 export type AppLocale = 'zh-CN' | 'en-US'
 

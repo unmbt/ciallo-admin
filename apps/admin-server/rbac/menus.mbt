@@ -311,39 +311,43 @@ fn mount_menu_routes(
             _ => @orm_schema.SqlValue::Null
           }
         }
-        ignore(
-          conn.insert(
-            @orm_ast.InsertAst::InsertAst(
-              table="sys_menu",
-              columns=[
-                "id", "parent_id", "menu_type", "menu_name", "route_path", "permission_code",
-                "icon", "sort_order", "status", "visible", "keep_alive", "is_external",
-                "external_url", "remark",
-              ],
-              values=[
-                [
-                  @orm_schema.SqlValue::Int64(new_id),
-                  @orm_schema.SqlValue::Int64(parent_id),
-                  @orm_schema.SqlValue::Text(mtype),
-                  @orm_schema.SqlValue::Text(req.menu_name.trim().to_owned()),
-                  opt_str(req.route_path),
-                  opt_str(req.permission_code),
-                  opt_str(req.icon),
-                  @orm_schema.SqlValue::Int32(req.sort_order.unwrap_or(0)),
-                  @orm_schema.SqlValue::Int32(req.status.unwrap_or(1)),
-                  @orm_schema.SqlValue::Int32(
-                    req.visible.unwrap_or(if mtype == "BUTTON" { 0 } else { 1 }),
-                  ),
-                  @orm_schema.SqlValue::Int32(req.keep_alive.unwrap_or(0)),
-                  @orm_schema.SqlValue::Int32(req.is_external.unwrap_or(0)),
-                  opt_str(req.external_url),
-                  opt_str(req.remark),
+        conn.transaction(tx => {
+          ignore(
+            tx.insert(
+              @orm_ast.InsertAst::InsertAst(
+                table="sys_menu",
+                columns=[
+                  "id", "parent_id", "menu_type", "menu_name", "route_path", "permission_code",
+                  "icon", "sort_order", "status", "visible", "keep_alive", "is_external",
+                  "external_url", "remark",
                 ],
-              ],
+                values=[
+                  [
+                    @orm_schema.SqlValue::Int64(new_id),
+                    @orm_schema.SqlValue::Int64(parent_id),
+                    @orm_schema.SqlValue::Text(mtype),
+                    @orm_schema.SqlValue::Text(req.menu_name.trim().to_owned()),
+                    opt_str(req.route_path),
+                    opt_str(req.permission_code),
+                    opt_str(req.icon),
+                    @orm_schema.SqlValue::Int32(req.sort_order.unwrap_or(0)),
+                    @orm_schema.SqlValue::Int32(req.status.unwrap_or(1)),
+                    @orm_schema.SqlValue::Int32(
+                      req.visible.unwrap_or(
+                        if mtype == "BUTTON" { 0 } else { 1 },
+                      ),
+                    ),
+                    @orm_schema.SqlValue::Int32(req.keep_alive.unwrap_or(0)),
+                    @orm_schema.SqlValue::Int32(req.is_external.unwrap_or(0)),
+                    opt_str(req.external_url),
+                    opt_str(req.remark),
+                  ],
+                ],
+              ),
             ),
-          ),
-        )
-        ignore(@auth.bump_rbac_revision(auth_ctx.db))
+          )
+          ignore(@auth.bump_rbac_revision(tx))
+        })
         match load_menu_by_id(auth_ctx.db, new_id) {
           Some(m) => m
           None =>
@@ -387,70 +391,77 @@ fn mount_menu_routes(
             _ => @orm_schema.SqlValue::Null
           }
         }
-        ignore(
-          conn.update(
-            @orm_ast.UpdateAst::UpdateAst(
-              table="sys_menu",
-              assignments=[
-                ("parent_id", p_val(@orm_schema.SqlValue::Int64(next_parent))),
-                ("menu_type", p_val(@orm_schema.SqlValue::Text(mtype))),
-                (
-                  "menu_name",
-                  p_val(
-                    @orm_schema.SqlValue::Text(req.menu_name.trim().to_owned()),
+        conn.transaction(tx => {
+          ignore(
+            tx.update(
+              @orm_ast.UpdateAst::UpdateAst(
+                table="sys_menu",
+                assignments=[
+                  (
+                    "parent_id",
+                    p_val(@orm_schema.SqlValue::Int64(next_parent)),
                   ),
-                ),
-                ("route_path", p_val(opt_str(req.route_path))),
-                ("permission_code", p_val(opt_str(req.permission_code))),
-                ("icon", p_val(opt_str(req.icon))),
-                (
-                  "sort_order",
-                  p_val(
-                    @orm_schema.SqlValue::Int32(
-                      req.sort_order.unwrap_or(existing.sort_order),
+                  ("menu_type", p_val(@orm_schema.SqlValue::Text(mtype))),
+                  (
+                    "menu_name",
+                    p_val(
+                      @orm_schema.SqlValue::Text(
+                        req.menu_name.trim().to_owned(),
+                      ),
                     ),
                   ),
-                ),
-                (
-                  "status",
-                  p_val(
-                    @orm_schema.SqlValue::Int32(
-                      req.status.unwrap_or(existing.status),
+                  ("route_path", p_val(opt_str(req.route_path))),
+                  ("permission_code", p_val(opt_str(req.permission_code))),
+                  ("icon", p_val(opt_str(req.icon))),
+                  (
+                    "sort_order",
+                    p_val(
+                      @orm_schema.SqlValue::Int32(
+                        req.sort_order.unwrap_or(existing.sort_order),
+                      ),
                     ),
                   ),
-                ),
-                (
-                  "visible",
-                  p_val(
-                    @orm_schema.SqlValue::Int32(
-                      req.visible.unwrap_or(existing.visible),
+                  (
+                    "status",
+                    p_val(
+                      @orm_schema.SqlValue::Int32(
+                        req.status.unwrap_or(existing.status),
+                      ),
                     ),
                   ),
-                ),
-                (
-                  "keep_alive",
-                  p_val(
-                    @orm_schema.SqlValue::Int32(
-                      req.keep_alive.unwrap_or(existing.keep_alive),
+                  (
+                    "visible",
+                    p_val(
+                      @orm_schema.SqlValue::Int32(
+                        req.visible.unwrap_or(existing.visible),
+                      ),
                     ),
                   ),
-                ),
-                (
-                  "is_external",
-                  p_val(
-                    @orm_schema.SqlValue::Int32(
-                      req.is_external.unwrap_or(existing.is_external),
+                  (
+                    "keep_alive",
+                    p_val(
+                      @orm_schema.SqlValue::Int32(
+                        req.keep_alive.unwrap_or(existing.keep_alive),
+                      ),
                     ),
                   ),
-                ),
-                ("external_url", p_val(opt_str(req.external_url))),
-                ("remark", p_val(opt_str(req.remark))),
-              ],
-              where_clause=eq_id_not_deleted("sys_menu", mid),
+                  (
+                    "is_external",
+                    p_val(
+                      @orm_schema.SqlValue::Int32(
+                        req.is_external.unwrap_or(existing.is_external),
+                      ),
+                    ),
+                  ),
+                  ("external_url", p_val(opt_str(req.external_url))),
+                  ("remark", p_val(opt_str(req.remark))),
+                ],
+                where_clause=eq_id_not_deleted("sys_menu", mid),
+              ),
             ),
-          ),
-        )
-        ignore(@auth.bump_rbac_revision(auth_ctx.db))
+          )
+          ignore(@auth.bump_rbac_revision(tx))
+        })
         match load_menu_by_id(auth_ctx.db, mid) {
           Some(m) => m
           None => raise @common.err_not_found("menu not found")
@@ -490,27 +501,29 @@ fn mount_menu_routes(
           @auth.current_actor_id(ctx),
           now_ms=auth_ctx.clock.now_ms(),
         )
-        ignore(
-          conn.delete(
-            @orm_ast.DeleteAst::DeleteAst(
-              table="sys_menu",
-              soft_delete_col="deleted",
-              where_clause=@orm_ast.Expr::Binary(
-                left=@orm_ast.Expr::Column(table="sys_menu", name="id"),
-                op=@orm_ast.BinaryOp::Eq,
-                right=@orm_ast.Expr::Param(@orm_schema.SqlValue::Int64(mid)),
+        conn.transaction(tx => {
+          ignore(
+            tx.delete(
+              @orm_ast.DeleteAst::DeleteAst(
+                table="sys_menu",
+                soft_delete_col="deleted",
+                where_clause=@orm_ast.Expr::Binary(
+                  left=@orm_ast.Expr::Column(table="sys_menu", name="id"),
+                  op=@orm_ast.BinaryOp::Eq,
+                  right=@orm_ast.Expr::Param(@orm_schema.SqlValue::Int64(mid)),
+                ),
               ),
             ),
-          ),
-        )
-        ignore(
-          @orm_query.raw_exec(
-            auth_ctx.db,
-            "DELETE FROM sys_role_menu WHERE menu_id = :mid",
-            params=[("mid", @orm_schema.SqlValue::Int64(mid))],
-          ),
-        )
-        ignore(@auth.bump_rbac_revision(auth_ctx.db))
+          )
+          ignore(
+            @orm_query.raw_exec(
+              tx,
+              "DELETE FROM sys_role_menu WHERE menu_id = :mid",
+              params=[("mid", @orm_schema.SqlValue::Int64(mid))],
+            ),
+          )
+          ignore(@auth.bump_rbac_revision(tx))
+        })
         @http.Response::empty(status=204)
       },
       options=@ciallo.RouteOptions::RouteOptions(

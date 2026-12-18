@@ -2,14 +2,14 @@
 import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { showConfirmDialog, showSuccessToast, showToast } from 'vant'
-import type {
-  StorageInstanceResp,
-  SystemInfoResp,
-} from '@ciallo-admin/api-client'
 import { formatDateTime } from '@web/common'
 import { api } from '../api/client'
 import { requestSafeAuth } from '../api/safeAuth'
 import { useAuthStore } from '../stores/auth'
+import type {
+  StorageInstanceResp,
+  SystemInfoResp,
+} from '@ciallo-admin/api-client'
 
 const router = useRouter()
 const authStore = useAuthStore()

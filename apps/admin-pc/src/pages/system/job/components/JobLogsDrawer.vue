@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import type { DataTableInstance } from '@/components/data-table'
-import type { DataTableColumns, SelectOption } from 'naive-ui'
-import type { SysJobItem, SysJobLogItem } from '@ciallo-admin/api-client'
 import { formatDateTime, formatDuration, usePagination } from '@web/common'
+import type { DataTableInstance } from '@/components/data-table'
 import { api } from '@/api/client'
 import { useLatestRequest } from '@/hooks'
+import type { DataTableColumns, SelectOption } from 'naive-ui'
+import type { SysJobItem, SysJobLogItem } from '@ciallo-admin/api-client'
 
 /** 执行日志抽屉入参 / Execution log drawer params */
 export interface JobLogsParams {

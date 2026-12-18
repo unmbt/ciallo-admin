@@ -1,10 +1,4 @@
 <script setup lang="ts">
-import type { VNodeChild } from 'vue'
-import type { DataTableColumns, SelectOption } from 'naive-ui'
-import type {
-  RoleItem,
-  UserItem,
-} from '@ciallo-admin/api-client'
 import {
   formatDateTime,
   usePagination,
@@ -15,6 +9,12 @@ import { useLatestRequest } from '@/hooks'
 import { useAuthStore } from '@/stores/auth'
 
 import type { DataTableInstance } from '@/components/data-table/types'
+import type {
+  RoleItem,
+  UserItem,
+} from '@ciallo-admin/api-client'
+import type { DataTableColumns, SelectOption } from 'naive-ui'
+import type { VNodeChild } from 'vue'
 
 const authStore = useAuthStore()
 const { t } = useI18n()

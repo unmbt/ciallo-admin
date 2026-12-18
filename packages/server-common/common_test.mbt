@@ -117,11 +117,20 @@ test "pagination, like escaping, Snowflake IdFactory, and RFC 9457 error helpers
   assert_eq(@common.like_contains(Some(" dev_1 ")), Some("%dev\\_1%"))
 
   assert_eq(@common.parse_id_param("12345"), 12345L)
-  let mut bad_id = false
+  let mut bad_id_status : Int32 = 0
   ignore(@common.parse_id_param("0")) catch {
-    _ => bad_id = true
+    @ciallo_core.HttpError::Custom(status~, ..) => bad_id_status = status
+    _ => bad_id_status = -1
   }
-  assert_true(bad_id)
+  assert_eq(bad_id_status, 422)
+
+  // SQLite seed escaping must NOT double backslashes (CA-04)
+  let sqlite_seeds = @common.initial_seeds(
+    @dialect.DialectKind::Sqlite,
+    admin_password_hash="a\\b'c",
+  )
+  assert_true(sqlite_seeds[1].sql.contains("'a\\b''c'"))
+  assert_false(sqlite_seeds[1].sql.contains("a\\\\b"))
 
   let ids = @common.IdFactory::IdFactory(worker_id=2, now_ms=() => {
     1_750_000_000_000L

@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import type { TreeSelectOption } from 'naive-ui'
-import type { MoveParentReq } from '@ciallo-admin/api-client'
 import { listToTree } from '@web/common'
 import { api } from '@/api/client'
 import { useSubmit } from '@/hooks'
+import type { MoveParentReq } from '@ciallo-admin/api-client'
+import type { TreeSelectOption } from 'naive-ui'
 import type { DictItemMoveModalParams, DictItemMoveModalResult, DictItemTreeNode } from './dict-types'
 
 const props = defineProps<{ params?: DictItemMoveModalParams }>()

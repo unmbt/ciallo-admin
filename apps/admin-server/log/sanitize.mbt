@@ -108,12 +108,21 @@ pub fn sanitize_json_value(val : Json, max_depth~ : Int32 = 8) -> Json {
 }
 
 ///|
-fn truncate_utf16(raw : String, max_len : Int32) -> String {
-  if max_len <= 0 || raw.length() <= max_len {
-    raw
-  } else {
-    raw[:max_len].to_owned() + "...[truncated]"
+fn truncate_unicode(raw : String, max_len : Int32) -> String {
+  if max_len <= 0 {
+    return raw
   }
+  let sb = StringBuilder(capacity=raw.length())
+  let mut count : Int32 = 0
+  for ch in raw {
+    if count >= max_len {
+      sb.write_string("...[truncated]")
+      return sb.to_string()
+    }
+    sb.write_char(ch)
+    count = count + 1
+  }
+  raw
 }
 
 ///|
@@ -126,7 +135,7 @@ pub fn sanitize_json_text(raw : StringView, max_len~ : Int32 = 8192) -> String {
   }
   let parsed : Json? = Some(@json.parse(trimmed)) catch { _ => None }
   match parsed {
-    Some(j) => truncate_utf16(sanitize_json_value(j).stringify(), max_len)
+    Some(j) => truncate_unicode(sanitize_json_value(j).stringify(), max_len)
     None => {
       let lower = trimmed.to_lower()
       if lower.contains("password") ||
@@ -134,7 +143,7 @@ pub fn sanitize_json_text(raw : StringView, max_len~ : Int32 = 8192) -> String {
         lower.contains("token") {
         "[redacted non-json payload]"
       } else {
-        truncate_utf16(trimmed, max_len)
+        truncate_unicode(trimmed, max_len)
       }
     }
   }

@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import type { ProxyDebugContextResp } from '@ciallo-admin/api-client'
 import { api, rawApi } from '@/api/client'
 import { showErrorMessage, showSuccessMessage, showWarningMessage } from '@/api/ui-bridge'
+import type { ProxyDebugContextResp } from '@ciallo-admin/api-client'
 
 export interface EndpointDebugDrawerParams {
   /** Endpoint id */

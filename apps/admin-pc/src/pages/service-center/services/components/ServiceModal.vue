@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import type { FormInst, FormRules, SelectOption } from 'naive-ui'
-import type { CreateProxyServiceReq, ProxyServiceDetail, ProxyServiceOption, ProxyStructureOption, SecretMutationReq, SecretSlotUpdate, UpdateProxyServiceReq } from '@ciallo-admin/api-client'
 import { isValidCodeIdentifier, isValidHttpUrl, useSubmit } from '@web/common'
 import { api } from '@/api/client'
 import { showWarningMessage } from '@/api/ui-bridge'
+import type { CreateProxyServiceReq, ProxyServiceDetail, ProxyServiceOption, ProxyStructureOption, SecretMutationReq, SecretSlotUpdate, UpdateProxyServiceReq } from '@ciallo-admin/api-client'
+import type { FormInst, FormRules, SelectOption } from 'naive-ui'
 
 export interface ServiceModalParams {
   /** Service id; omitted for create mode */

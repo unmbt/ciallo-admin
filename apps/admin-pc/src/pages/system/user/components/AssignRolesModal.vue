@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import type { RoleItem, UserDetailResp } from '@ciallo-admin/api-client'
 import { api } from '@/api/client'
 import { useModalForm } from '@/hooks'
+import type { RoleItem, UserDetailResp } from '@ciallo-admin/api-client'
 import type { AssignRolesParams, AssignRolesResult } from './types'
 
 const props = defineProps<{ params?: AssignRolesParams }>()

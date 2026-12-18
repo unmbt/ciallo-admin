@@ -87,10 +87,13 @@ pub fn build_job_runtime(
   http_client? : &@ciallo.HttpClient,
 ) -> JobRuntime {
   let reg = registry.unwrap_or(HandlerRegistry::with_defaults())
-  let id_factory = @common.IdFactory::IdFactory(worker_id=2, now_ms=() => {
+  let id_factory = @common.IdFactory::IdFactory(worker_id=config.worker_id, now_ms=() => {
     clock.now_ms()
   }) catch {
-    _ => abort("job-server: failed to initialize Snowflake IdFactory")
+    err =>
+      abort(
+        "job-server: failed to initialize Snowflake IdFactory (worker_id=\{config.worker_id}): \{Repr(err)}",
+      )
   }
   let log_writer = JobLogWriter::JobLogWriter(
     db.driver,
@@ -120,14 +123,22 @@ pub fn build_job_runtime(
         _ => default_lock_ttl
       }
       let lease_opt = stores.lock.try_acquire(key="job:\{ctx.job_id}", ttl_ms~) catch {
-        _ => None
+        err => {
+          println(
+            "[WARN] job-server: failed to acquire lock for job '\{ctx.job_id}': \{Repr(err)}",
+          )
+          None
+        }
       }
       match lease_opt {
         Some(lease) =>
           Some(
             @queue.CronLockGuard::CronLockGuard(async fn() -> Unit {
               ignore(lease.release()) catch {
-                _ => ()
+                err =>
+                  println(
+                    "[WARN] job-server: failed to release lock for job '\{ctx.job_id}': \{Repr(err)}",
+                  )
               }
             }),
           )
@@ -136,14 +147,23 @@ pub fn build_job_runtime(
     },
     on_job_start=async fn(ctx : @queue.CronJobContext) -> Unit {
       match jobs_by_code.get(ctx.job_id) {
-        Some(job) => ignore(log_writer.record_start(job, ctx)) catch { _ => () }
+        Some(job) =>
+          ignore(log_writer.record_start(job, ctx)) catch {
+            err =>
+              println(
+                "[WARN] job-server: failed to record start for job '\{ctx.job_id}': \{Repr(err)}",
+              )
+          }
         None => ()
       }
     },
     on_job_finish=async fn(ev : @queue.CronJobFinishEvent) -> Unit {
       let job_opt = jobs_by_code.get(ev.job_id)
       log_writer.record_finish(job_opt, ev) catch {
-        _ => ()
+        err =>
+          println(
+            "[WARN] job-server: failed to record finish for job '\{ev.job_id}': \{Repr(err)}",
+          )
       }
     },
   )
@@ -207,13 +227,25 @@ impl @runtime.HealthCheck for JobDbHealthCheck with fn check(self) -> @runtime.H
 ///|
 fn verify_internal_token(
   ctx : @ciallo_core.Context,
-  expected : String,
+  expected_secret : @config.Secret[String],
+  allow_insecure_dev~ : Bool = false,
 ) -> Unit raise @ciallo_core.HttpError {
+  let expected = expected_secret.expose().trim().to_owned()
   if expected.is_empty() {
-    return
+    if allow_insecure_dev {
+      return
+    }
+    raise @ciallo_core.HttpError::custom(
+      status=503,
+      code="JOB_TOKEN_NOT_CONFIGURED",
+      message="JOB_INTERNAL_TOKEN is not configured; set it or enable ALLOW_INSECURE_DEV=true for local development",
+    )
   }
   let provided = ctx.header("x-job-token").unwrap_or("").trim().to_owned()
-  if provided != expected {
+  if !@crypto.constant_time_equal(
+      @utf8.encode(provided)[:],
+      @utf8.encode(expected)[:],
+    ) {
     raise @common.err_unauthorized(
       "invalid or missing X-Job-Token",
       code="JOB_TOKEN_INVALID",
@@ -231,13 +263,13 @@ pub fn build_job_app_with_runtime(
 ) -> @ciallo.App raise @ciallo.AppBuildError {
   let clock = runtime.clock
   let app = @ciallo.App::App(clock~)
-    .use_bundle(@actuator.ActuatorBundle::ActuatorBundle())
     .register_health_check(
       JobDbHealthCheck::{ db: runtime.db, stores: runtime.stores, }
       as &@runtime.HealthCheck,
     )
     .register_lifecycle(runtime.syncer as &@runtime.Lifecycle)
     .register_lifecycle(runtime.runner as &@runtime.Lifecycle)
+  ignore(@actuator.mount_actuator(app))
 
   if manage_resource_lifecycles {
     ignore(
@@ -335,14 +367,21 @@ pub fn build_job_app_with_runtime(
     app.post(
       "/api/v1/internal/jobs/:code/trigger",
       ctx => {
-        verify_internal_token(ctx, runtime.config.internal_token)
+        verify_internal_token(
+          ctx,
+          runtime.config.internal_token,
+          allow_insecure_dev=runtime.config.allow_insecure_dev,
+        )
         let code = ctx.param("code").unwrap_or("").trim().to_owned()
         if code.is_empty() {
           raise @common.err_bad_request("missing job code")
         }
         if runtime.runner.get_job(code) is None {
           ignore(runtime.syncer.sync_once()) catch {
-            _ => ()
+            err =>
+              println(
+                "[WARN] job-server: pre-trigger sync failed for '\{code}': \{Repr(err)}",
+              )
           }
         }
         if runtime.runner.get_job(code) is None {
@@ -357,7 +396,12 @@ pub fn build_job_app_with_runtime(
             )
         }
         let latest_logs = runtime.log_writer.list_recent(job_code=code, limit=1) catch {
-          _ => []
+          err => {
+            println(
+              "[WARN] job-server: failed to read latest log for '\{code}': \{Repr(err)}",
+            )
+            []
+          }
         }
         let trace_id = if !latest_logs.is_empty() {
           latest_logs[0].trace_id.unwrap_or("")
@@ -388,24 +432,25 @@ pub fn build_job_app_with_runtime(
     app.post(
       "/api/v1/internal/jobs/sync",
       ctx => {
-        verify_internal_token(ctx, runtime.config.internal_token)
+        verify_internal_token(
+          ctx,
+          runtime.config.internal_token,
+          allow_insecure_dev=runtime.config.allow_insecure_dev,
+        )
         let report = runtime.syncer.sync_once() catch {
           err =>
             raise @ciallo_core.HttpError::internal(
               "job sync failed: \{err.summary()}",
             )
         }
-        @http.Response::json(
-          Json::object(
-            Map([
-              ("ok", Json::boolean(report.invalid.is_empty())),
-              ("synced", Json::number(report.synced.to_double())),
-              ("added", Json::number(report.added.to_double())),
-              ("updated", Json::number(report.updated.to_double())),
-              ("removed", Json::number(report.removed.to_double())),
-            ]),
-          ),
-        )
+        let resp = @common.JobSyncResp::{
+          ok: report.invalid.is_empty(),
+          synced: report.synced,
+          added: report.added,
+          updated: report.updated,
+          removed: report.removed,
+        }
+        @http.Response::json(resp.to_json())
       },
       options=@ciallo.RouteOptions::RouteOptions(
         operation_id="job_internal_sync",

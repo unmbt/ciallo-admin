@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import type { MoveParentReq } from '@ciallo-admin/api-client'
 import { api } from '@/api/client'
 import { useSubmit } from '@/hooks'
+import type { MoveParentReq } from '@ciallo-admin/api-client'
 import type { RegionMoveModalParams, RegionMoveModalResult } from './region-types'
 
 const props = defineProps<{ params?: RegionMoveModalParams }>()

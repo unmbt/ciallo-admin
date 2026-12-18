@@ -1,10 +1,4 @@
 <script setup lang="ts">
-import type { DataTableColumns, SelectOption, TreeOption } from 'naive-ui'
-import type {
-  MenuTreeItem,
-  RoleTreeItem,
-  UserItem,
-} from '@ciallo-admin/api-client'
 import {
   findTreeNode,
   flattenTree,
@@ -17,6 +11,12 @@ import { showSuccessMessage } from '@/api/ui-bridge'
 import { useLatestRequest, useModal, useSubmit } from '@/hooks'
 import { resolveMenuLabel } from '@/locales'
 import { useAuthStore } from '@/stores/auth'
+import type {
+  MenuTreeItem,
+  RoleTreeItem,
+  UserItem,
+} from '@ciallo-admin/api-client'
+import type { DataTableColumns, SelectOption, TreeOption } from 'naive-ui'
 
 const authStore = useAuthStore()
 const modal = useModal()

@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import type { NavMenuItem } from '@ciallo-admin/api-client'
 import {
   collectMenuRouteKeys,
   isRoutePermitted,
   normalizePath,
   permits,
 } from '@web/common'
+import type { NavMenuItem } from '@ciallo-admin/api-client'
 
 const pageModules = import.meta.glob('../src/pages/**/*.vue')
 

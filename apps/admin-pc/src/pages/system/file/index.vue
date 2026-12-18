@@ -1,10 +1,4 @@
 <script setup lang="ts">
-import type { VNodeChild } from 'vue'
-import type { DataTableColumns, SelectOption } from 'naive-ui'
-import type {
-  FileInfoResp,
-  StorageInstanceResp,
-} from '@ciallo-admin/api-client'
 import { formatDateTime, formatFileSize } from '@web/common'
 import { api, rawApi } from '@/api/client'
 import {
@@ -14,6 +8,12 @@ import {
 import { resolveFilePreviewWidth } from '@/components/file-preview-modal'
 import { useAuthStore } from '@/stores/auth'
 import type { DataTableInstance } from '@/components/data-table/types'
+import type {
+  FileInfoResp,
+  StorageInstanceResp,
+} from '@ciallo-admin/api-client'
+import type { DataTableColumns, SelectOption } from 'naive-ui'
+import type { VNodeChild } from 'vue'
 
 const { t } = useI18n()
 const authStore = useAuthStore()

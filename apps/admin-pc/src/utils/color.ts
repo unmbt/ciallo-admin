@@ -2,8 +2,8 @@ import { colord, extend } from 'colord'
 import labPlugin from 'colord/plugins/lab'
 import mixPlugin from 'colord/plugins/mix'
 import namesPlugin from 'colord/plugins/names'
-import type { AnyColor, HslColor, HsvColor, RgbColor } from 'colord'
 import type { ColorPaletteNumber } from '@/theme/vars'
+import type { AnyColor, HslColor, HsvColor, RgbColor } from 'colord'
 
 extend([namesPlugin, mixPlugin, labPlugin])
 

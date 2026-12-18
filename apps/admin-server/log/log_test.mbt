@@ -166,7 +166,8 @@ async test "Log Center SQLite E2E: op_log_around_hook, login logs, action batch+
   assert_eq(op_page.records.length(), 1)
   assert_eq(op_page.records[0].operator_name, Some("admin"))
   assert_eq(op_page.records[0].module_name, "users")
-  assert_eq(op_page.records[0].client_ip, Some("203.0.113.10"))
+  // Spoofed X-Forwarded-For without trusted proxy adapter must be ignored (CA-02)
+  assert_eq(op_page.records[0].client_ip, None)
 
   // Fetch op log detail and verify raw password/phone/url-secret are masked
   let op_id = op_page.records[0].id
@@ -367,4 +368,11 @@ async test "Log Center SQLite E2E: op_log_around_hook, login logs, action batch+
   assert_false(act_detail_txt.contains("13800138000"))
   assert_false(act_detail_txt.contains("\"hide\""))
   assert_true(act_detail_txt.contains("138****8000"))
+}
+
+///|
+test "CA-04: sanitize_json_text truncates on Unicode scalar values without splitting emoji" {
+  let truncated = @log_center.sanitize_json_text("a🚀b🎉c", max_len=2)
+  assert_eq(truncated, "a🚀...[truncated]")
+  assert_eq(@log_center.sanitize_json_text("a🚀", max_len=2), "a🚀")
 }

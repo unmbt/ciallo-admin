@@ -1,7 +1,6 @@
 import { effectScope, onScopeDispose } from 'vue'
 import { defineStore } from 'pinia'
 import { useDateFormat, useNow, usePreferredColorScheme } from '@vueuse/core'
-import type { GlobalThemeOverrides } from 'naive-ui'
 import {
 
   DEFAULT_LOCALE,
@@ -27,6 +26,7 @@ import {
   toggleAuxiliaryColorModes,
   toggleCssDarkMode,
 } from './themeShared'
+import type { GlobalThemeOverrides } from 'naive-ui'
 
 function cloneDefaultSettings(): ThemeSetting {
   return {

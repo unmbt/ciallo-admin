@@ -1,12 +1,9 @@
 <script setup lang="ts">
-import type { VNodeChild } from 'vue'
-import type { DataTableColumns, SelectOption } from 'naive-ui'
 import {
 
   readProblemDetails,
 
 } from '@ciallo-admin/api-client'
-import type { ProxyServiceItem } from '@ciallo-admin/api-client'
 import {
   formatDateTime,
   formatProblemMessage,
@@ -20,6 +17,9 @@ import {
 } from '@/api/ui-bridge'
 import { useAuthStore } from '@/stores/auth'
 import type { DataTableInstance } from '@/components/data-table'
+import type { ProxyServiceItem } from '@ciallo-admin/api-client'
+import type { DataTableColumns, SelectOption } from 'naive-ui'
+import type { VNodeChild } from 'vue'
 
 const { t } = useI18n()
 const authStore = useAuthStore()

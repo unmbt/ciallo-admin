@@ -2,7 +2,6 @@
 import { useResizeObserver } from '@vueuse/core'
 import * as echarts from 'echarts/core'
 import { BarChart, PieChart } from 'echarts/charts'
-import type { BarSeriesOption, PieSeriesOption } from 'echarts/charts'
 import {
   GridComponent,
 
@@ -11,15 +10,7 @@ import {
   TooltipComponent,
 
 } from 'echarts/components'
-import type { GridComponentOption, LegendComponentOption, TooltipComponentOption } from 'echarts/components'
 import { CanvasRenderer } from 'echarts/renderers'
-import type { DataTableColumns } from 'naive-ui'
-import type {
-  NavMenuItem,
-  OpLogSummary,
-  SysJobItem,
-  SystemInfoResp,
-} from '@ciallo-admin/api-client'
 import {
   formatDateTime,
   formatDuration,
@@ -30,6 +21,15 @@ import { api } from '@/api/client'
 import { resolveMenuLabel } from '@/locales'
 import { useAppStore } from '@/stores/app'
 import { useAuthStore } from '@/stores/auth'
+import type {
+  NavMenuItem,
+  OpLogSummary,
+  SysJobItem,
+  SystemInfoResp,
+} from '@ciallo-admin/api-client'
+import type { DataTableColumns } from 'naive-ui'
+import type { GridComponentOption, LegendComponentOption, TooltipComponentOption } from 'echarts/components'
+import type { BarSeriesOption, PieSeriesOption } from 'echarts/charts'
 
 echarts.use([
   BarChart,

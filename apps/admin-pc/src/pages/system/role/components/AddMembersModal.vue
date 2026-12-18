@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import type { DataTableColumns, DataTableRowKey } from 'naive-ui'
-import type { UserItem } from '@ciallo-admin/api-client'
 import { usePagination } from '@web/common'
 import { api } from '@/api/client'
 import { useLatestRequest, useSubmit } from '@/hooks'
+import type { UserItem } from '@ciallo-admin/api-client'
+import type { DataTableColumns, DataTableRowKey } from 'naive-ui'
 import type { AddMembersParams, AddMembersResult } from './types'
 
 const props = defineProps<{ params?: AddMembersParams }>()

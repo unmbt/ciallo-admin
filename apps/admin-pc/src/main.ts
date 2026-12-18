@@ -1,4 +1,3 @@
-import type { Directive } from 'vue'
 import { createPinia } from 'pinia'
 import piniaPluginPersistedstate from 'pinia-plugin-persistedstate'
 import 'virtual:uno.css'
@@ -7,6 +6,7 @@ import App from './App.vue'
 import { i18n } from './locales'
 import { router, setupRouterGuards } from './router'
 import { useAuthStore } from './stores/auth'
+import type { Directive } from 'vue'
 
 const app = createApp(App)
 const pinia = createPinia()

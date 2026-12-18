@@ -134,8 +134,8 @@ pub fn has_session_permission(
 
 ///|
 /// Reads current global RBAC authorization revision (`sys_rbac_revision.id = 1`).
-pub async fn load_rbac_revision(
-  db : @orm_query.Db,
+pub async fn[E : @driver.SqlExecutor] load_rbac_revision(
+  db : E,
 ) -> Int64 raise @codec.DataError {
   let rows : Array[@orm_schema.SqlRow] = @orm_query.raw_query(
     db, "SELECT revision FROM sys_rbac_revision WHERE id = 1",
@@ -149,8 +149,8 @@ pub async fn load_rbac_revision(
 
 ///|
 /// Atomically increments `sys_rbac_revision` (`id = 1`) and returns the new revision.
-pub async fn bump_rbac_revision(
-  db : @orm_query.Db,
+pub async fn[E : @driver.SqlExecutor] bump_rbac_revision(
+  db : E,
 ) -> Int64 raise @codec.DataError {
   let upd_sql = match db.dialect() {
     @dialect.DialectKind::MySql =>
@@ -369,7 +369,12 @@ pub async fn record_login_log(
   user_agent? : String,
   trace_id? : String,
 ) -> Unit {
-  let id = auth_ctx.ids.next_id() catch { _ => return }
+  let id = auth_ctx.ids.next_id() catch {
+    err => {
+      println("[WARN] auth: failed to generate login log id: \{Repr(err)}")
+      return
+    }
+  }
   let now_ms = auth_ctx.clock.now_ms()
   let op_id_val = match operator_id {
     Some(v) => @orm_schema.SqlValue::Int64(v)

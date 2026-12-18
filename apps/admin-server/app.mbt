@@ -14,23 +14,34 @@ pub fn admin_api_info() -> @ciallo.OpenApiInfo {
 }
 
 ///|
+pub let default_dev_aead_master_key : String = "ciallo-admin-dev-aead-master-key-change-me"
+
+///|
+pub let default_dev_admin_password : String = "admin123"
+
+///|
 /// Runtime configuration for `apps/admin-server`, loaded via `@config.ConfigLoader`
 /// supporting `.env` defaults overridden by process environment variables.
 #derive(Debug, Eq)
 pub(all) struct AdminServerConfig {
+  app_env : String
   host : String
   port : Int32
+  worker_id : Int32
   db_url : String
   redis_url : String?
-  aead_master_key : String
+  aead_master_key : @config.Secret[String]
   aead_key_id : String
   storage_local_root : String
   job_server_url : String?
-  job_server_token : String?
+  job_server_token : @config.Secret[String]?
   cors_allowed_origins : Array[String]
   cors_allow_localhost_any_port : Bool
+  trust_proxy : Bool
+  trusted_proxy_cidrs : Array[String]
+  proxy_allowed_hosts : Array[String]
   max_concurrent_requests : Int32
-  admin_init_password : String
+  admin_init_password : @config.Secret[String]
   session_ttl_secs : Int32
   safe_auth_ttl_secs : Int32
   application_name : String
@@ -45,37 +56,61 @@ pub fn default_cors_origins() -> Array[String] {
 
 ///|
 pub fn AdminServerConfig::AdminServerConfig(
+  app_env~ : String = "development",
   host~ : String = "127.0.0.1",
   port~ : Int32 = 8080,
+  worker_id~ : Int32 = 1,
   db_url~ : String = ":memory:",
   redis_url? : String,
-  aead_master_key~ : String = "ciallo-admin-dev-aead-master-key-change-me",
+  aead_master_key~ : @config.Secret[String] = @config.Secret::Secret(
+    default_dev_aead_master_key,
+  ),
   aead_key_id~ : String = "k1",
   storage_local_root~ : String = "./data/uploads",
   job_server_url? : String,
-  job_server_token? : String,
+  job_server_token? : @config.Secret[String],
   cors_allowed_origins~ : Array[String] = default_cors_origins(),
   cors_allow_localhost_any_port~ : Bool = true,
+  trust_proxy~ : Bool = false,
+  trusted_proxy_cidrs~ : Array[String] = [],
+  proxy_allowed_hosts~ : Array[String] = [],
   max_concurrent_requests~ : Int32 = 256,
-  admin_init_password~ : String = "admin123",
+  admin_init_password~ : @config.Secret[String] = @config.Secret::Secret(
+    default_dev_admin_password,
+  ),
   session_ttl_secs~ : Int32 = 7200,
   safe_auth_ttl_secs~ : Int32 = 300,
   application_name~ : String = "ciallo-admin-server",
 ) -> AdminServerConfig {
+  let raw_aead = aead_master_key.expose().trim().to_owned()
+  let effective_aead = if raw_aead.is_empty() {
+    @config.Secret::Secret(default_dev_aead_master_key)
+  } else {
+    @config.Secret::Secret(raw_aead)
+  }
+  let raw_pwd = admin_init_password.expose()
+  let effective_pwd = if raw_pwd.is_empty() {
+    @config.Secret::Secret(default_dev_admin_password)
+  } else {
+    admin_init_password
+  }
+  let normalized_env = app_env.trim().to_lower().to_owned()
   {
+    app_env: if normalized_env.is_empty() {
+      "development"
+    } else {
+      normalized_env
+    },
     host,
     port: if port > 0 {
       port
     } else {
       8080
     },
+    worker_id,
     db_url,
     redis_url,
-    aead_master_key: if aead_master_key.trim().is_empty() {
-      "ciallo-admin-dev-aead-master-key-change-me"
-    } else {
-      aead_master_key.trim().to_owned()
-    },
+    aead_master_key: effective_aead,
     aead_key_id: if aead_key_id.trim().is_empty() {
       "k1"
     } else {
@@ -90,16 +125,15 @@ pub fn AdminServerConfig::AdminServerConfig(
     job_server_token,
     cors_allowed_origins,
     cors_allow_localhost_any_port,
+    trust_proxy,
+    trusted_proxy_cidrs,
+    proxy_allowed_hosts,
     max_concurrent_requests: if max_concurrent_requests > 0 {
       max_concurrent_requests
     } else {
       256
     },
-    admin_init_password: if admin_init_password.is_empty() {
-      "admin123"
-    } else {
-      admin_init_password
-    },
+    admin_init_password: effective_pwd,
     session_ttl_secs: if session_ttl_secs > 0 {
       session_ttl_secs
     } else {
@@ -115,6 +149,54 @@ pub fn AdminServerConfig::AdminServerConfig(
     } else {
       application_name.trim().to_owned()
     },
+  }
+}
+
+///|
+/// Validates runtime configuration safety constraints.
+/// Fails fast when `worker_id` is outside Snowflake's `0..=1023` range, or when
+/// `APP_ENV=production` still uses default weak secrets, missing `JOB_SERVER_TOKEN`
+/// (with `JOB_SERVER_URL` configured), or `cors_allow_localhost_any_port=true`.
+pub fn validate_admin_config(
+  config : AdminServerConfig,
+) -> Unit raise @config.ConfigError {
+  if config.worker_id < 0 || config.worker_id > 1023 {
+    raise @config.ConfigError::DecodeFailed(
+      "WORKER_ID must be between 0 and 1023 (got \{config.worker_id})",
+    )
+  }
+  if config.app_env.trim().to_lower() == "production" {
+    let aead = config.aead_master_key.expose()
+    if aead == default_dev_aead_master_key || aead.length() < 16 {
+      raise @config.ConfigError::DecodeFailed(
+        "production startup rejected: AEAD_MASTER_KEY must be set to a strong non-default value (>= 16 chars)",
+      )
+    }
+    let pwd = config.admin_init_password.expose()
+    if pwd == default_dev_admin_password || pwd.length() < 8 {
+      raise @config.ConfigError::DecodeFailed(
+        "production startup rejected: ADMIN_INIT_PASSWORD must be changed from default and >= 8 chars",
+      )
+    }
+    match config.job_server_url {
+      Some(u) if !u.trim().is_empty() => {
+        let tok_ok = match config.job_server_token {
+          Some(t) => !t.expose().trim().is_empty()
+          None => false
+        }
+        if !tok_ok {
+          raise @config.ConfigError::DecodeFailed(
+            "production startup rejected: JOB_SERVER_TOKEN is required when JOB_SERVER_URL is set",
+          )
+        }
+      }
+      _ => ()
+    }
+    if config.cors_allow_localhost_any_port {
+      raise @config.ConfigError::DecodeFailed(
+        "production startup rejected: CORS_ALLOW_LOCALHOST_ANY_PORT must be false",
+      )
+    }
   }
 }
 
@@ -199,11 +281,10 @@ fn parse_csv_list(raw : String) -> Array[String] {
 pub fn load_admin_config(
   env_vars : Map[String, String],
   dotenv_content? : String,
-) -> AdminServerConfig {
+) -> AdminServerConfig raise @config.ConfigError {
   let mut loader = @config.ConfigLoader::ConfigLoader()
   match dotenv_content {
-    Some(raw) if !raw.trim().is_empty() =>
-      loader = loader.with_dotenv(raw) catch { _ => loader }
+    Some(raw) if !raw.trim().is_empty() => loader = loader.with_dotenv(raw)
     _ => ()
   }
   loader = loader.with_env_vars(env_vars)
@@ -223,26 +304,46 @@ pub fn load_admin_config(
     }
     None => default_cors_origins()
   }
+  let trusted_proxy_cidrs = match
+    cfg_opt_string(merged, "trusted_proxy_cidrs") {
+    Some(raw) => parse_csv_list(raw)
+    None => []
+  }
+  let proxy_allowed_hosts = match
+    cfg_opt_string(merged, "proxy_allowed_hosts") {
+    Some(raw) => parse_csv_list(raw)
+    None => []
+  }
+  let job_server_token = cfg_opt_string(merged, "job_server_token").map(s => {
+    @config.Secret::Secret(s)
+  })
   AdminServerConfig::AdminServerConfig(
+    app_env=cfg_string(merged, "app_env", "development"),
     host=cfg_string(merged, "host", "127.0.0.1"),
     port=cfg_int32(merged, "port", 8080),
+    worker_id=cfg_int32(merged, "worker_id", 1),
     db_url=cfg_string(merged, "db_url", ":memory:"),
     redis_url?=cfg_opt_string(merged, "redis_url"),
-    aead_master_key=cfg_string(
-      merged, "aead_master_key", "ciallo-admin-dev-aead-master-key-change-me",
+    aead_master_key=@config.Secret::Secret(
+      cfg_string(merged, "aead_master_key", default_dev_aead_master_key),
     ),
     aead_key_id=cfg_string(merged, "aead_key_id", "k1"),
     storage_local_root=cfg_string(
       merged, "storage_local_root", "./data/uploads",
     ),
     job_server_url?=cfg_opt_string(merged, "job_server_url"),
-    job_server_token?=cfg_opt_string(merged, "job_server_token"),
+    job_server_token?,
     cors_allowed_origins~,
     cors_allow_localhost_any_port=cfg_bool(
       merged, "cors_allow_localhost_any_port", true,
     ),
+    trust_proxy=cfg_bool(merged, "trust_proxy", false),
+    trusted_proxy_cidrs~,
+    proxy_allowed_hosts~,
     max_concurrent_requests=cfg_int32(merged, "max_concurrent_requests", 256),
-    admin_init_password=cfg_string(merged, "admin_init_password", "admin123"),
+    admin_init_password=@config.Secret::Secret(
+      cfg_string(merged, "admin_init_password", default_dev_admin_password),
+    ),
     session_ttl_secs=cfg_int32(merged, "session_ttl_secs", 7200),
     safe_auth_ttl_secs=cfg_int32(merged, "safe_auth_ttl_secs", 300),
     application_name=cfg_string(
@@ -257,7 +358,7 @@ pub fn load_admin_config(
 pub fn build_aead_keyring(
   config : AdminServerConfig,
 ) -> @security.AeadKeyRing raise @ciallo.AppBuildError {
-  let raw_bytes = @utf8.encode(config.aead_master_key)
+  let raw_bytes = @utf8.encode(config.aead_master_key.expose())
   let secret = @security.derive_session_key(raw_bytes[:])
   @security.AeadKeyRing::AeadKeyRing(
     primary_key_id=config.aead_key_id,
@@ -371,7 +472,10 @@ impl @runtime.Lifecycle for StorageSyncLifecycle with fn lifecycle_name(_self) -
 ///|
 impl @runtime.Lifecycle for StorageSyncLifecycle with fn on_start(self) -> Unit {
   self.storage.sync_from_db() catch {
-    _ => ()
+    err =>
+      println(
+        "[ERROR] admin-server: failed to sync storage instances from DB on start: \{(err : Error).to_string()}",
+      )
   }
   if self.local_root != "./data/uploads" && !self.local_root.is_empty() {
     let custom_local = @blob.FsBlobStore::FsBlobStore(
@@ -423,6 +527,13 @@ pub fn build_admin_app(
   keyring? : @security.AeadKeyRing,
   manage_resource_lifecycles~ : Bool = false,
 ) -> @ciallo.App raise @ciallo.AppBuildError {
+  validate_admin_config(config) catch {
+    err =>
+      raise @ciallo.AppBuildError::InvalidGuardConfig(
+        reason="\{Repr(err)}",
+        loc=None,
+      )
+  }
   let effective_kv : &@runtime.KvStore = match kv {
     Some(k) => k
     None =>
@@ -435,7 +546,9 @@ pub fn build_admin_app(
     Some(kr) => kr
     None => build_aead_keyring(config)
   }
-  let ids = @common.IdFactory::IdFactory(now_ms=() => clock.now_ms()) catch {
+  let ids = @common.IdFactory::IdFactory(worker_id=config.worker_id, now_ms=() => {
+    clock.now_ms()
+  }) catch {
     err =>
       raise @ciallo.AppBuildError::InvalidGuardConfig(
         reason="failed to create IdFactory: \{(err : Error).to_string()}",
@@ -485,6 +598,7 @@ pub fn build_admin_app(
     keyring=effective_keyring,
     http_client=outbound_client,
     require_auth=true,
+    allowed_upstream_hosts=config.proxy_allowed_hosts,
   )
   let job_ctx = @job_admin.JobAdminContext::JobAdminContext(
     db~,
@@ -492,7 +606,7 @@ pub fn build_admin_app(
     clock~,
     http_client?,
     job_server_url?=config.job_server_url,
-    internal_token?=config.job_server_token,
+    internal_token?=config.job_server_token.map(s => s.expose()),
     require_auth=true,
   )
 
@@ -519,13 +633,6 @@ pub fn build_admin_app(
     .provide(admin_db_key, db)
     .on_error(@orm_plugin.data_error_mapper)
     .on_error(@blob.blob_error_mapper)
-    .use_bundle(
-      @actuator.ActuatorBundle::ActuatorBundle(
-        options=@actuator.ActuatorOptions::ActuatorOptions(
-          extra_checks=readiness_checks,
-        ),
-      ),
-    )
     .use_bundle(@auth.build_token_session_bundle(db~, sessions~))
     .on_around(
       scope=@ciallo.Scope::Global,
@@ -571,6 +678,7 @@ pub fn build_admin_app(
   for probe in readiness_checks {
     ignore(app.register_health_check(probe))
   }
+  ignore(@actuator.mount_actuator(app))
   ignore(
     app.register_lifecycle(
       StorageSyncLifecycle::{ storage, local_root: config.storage_local_root, }
@@ -588,7 +696,44 @@ pub fn build_admin_app(
     }
   }
 
-  let api = @ciallo.App::App(clock~)
+  let repeat_guard = @resilience.repeat_submit_guard(
+    kv=effective_kv,
+    interval_ms=2000,
+    key_prefix="ciallo-admin:repeat:",
+  )
+  let api = @ciallo.App::App(clock~).on_before_handle(
+    scope=@ciallo.Scope::Global,
+    ctx => {
+      let meth = ctx.request().meth.as_str()
+      let raw_pat = ctx.route_pattern().unwrap_or(ctx.request().url.path)
+      let pat = if raw_pat.has_prefix("/api/v1") {
+        raw_pat[7:].to_owned()
+      } else {
+        raw_pat
+      }
+      let guarded = match (meth, pat) {
+        ("POST", "/system/users")
+        | ("POST", "/system/roles")
+        | ("POST", "/system/menus")
+        | ("POST", "/system/dict-types")
+        | ("POST", "/system/dict-types/:type_id/items")
+        | ("POST", "/system/jobs")
+        | ("POST", "/system/jobs/:id/trigger")
+        | ("POST", "/service-center/services")
+        | ("PUT", "/service-center/services/:id")
+        | ("POST", "/service-center/endpoints")
+        | ("PUT", "/service-center/endpoints/:id")
+        | ("POST", "/service-center/structures")
+        | ("PUT", "/service-center/structures/:id") => true
+        _ => false
+      }
+      if guarded {
+        repeat_guard(ctx)
+      } else {
+        None
+      }
+    },
+  )
 
   // Public runtime info route
   ignore(
