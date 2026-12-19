@@ -384,7 +384,30 @@ async test "open_runtime_stores standalone memory mode (MemoryKv + in-process & 
     db_stores.lock.try_acquire(key="job:archive", ttl_ms=5000L) is None,
   )
   assert_true(dlease.extend_ttl(ttl_ms=8000L))
+  // CA-07: Failed release() must keep is_released() == false so caller can retry once DB recovers
+  ignore(
+    db_handle.driver.execute(
+      "ALTER TABLE sys_job_lease RENAME TO sys_job_lease_bak",
+      [],
+    ),
+  )
+  let mut release_failed = false
+  ignore(dlease.release()) catch {
+    _ => release_failed = true
+  }
+  assert_true(release_failed)
+  assert_false(dlease.is_released())
+  ignore(
+    db_handle.driver.execute(
+      "ALTER TABLE sys_job_lease_bak RENAME TO sys_job_lease",
+      [],
+    ),
+  )
   assert_true(dlease.release())
+  assert_true(dlease.is_released())
+  // Lock can now be re-acquired cleanly
+  let dl2 = db_stores.lock.try_acquire(key="job:archive", ttl_ms=5000L)
+  assert_true(dl2 is Some(_))
 }
 
 ///|
@@ -395,7 +418,10 @@ test "CA-03: validate_upstream_url blocks non-standard IPv4, expanded IPv6, user
     "http://169.254.169.254/latest/meta-data", "http://[::1]/admin", "http://[0000::1]/admin",
     "http://[::0:1]/admin", "http://[0:0:0:0:0:ffff:7f00:1]/admin", "http://[0:0:0:0:0:ffff:127.0.0.1]/admin",
     "http://[::ffff:169.254.169.254]/meta", "http://[fc00::1]/ula", "http://[fe80::1%25eth0]/ll",
-    "http://[64:ff9b::127.0.0.1]/nat64", "http://localhost/local", "http://foo.localhost/local",
+    "http://[64:ff9b::127.0.0.1]/nat64", "http://[64:ff9b:1::1]/nat64-local", "http://[2001:0:4136:e378:8000:63bf:3fff:fdd2]/teredo",
+    "http://127.0.0.%31/admin", "http://169.254.169.%32%35%34/latest/meta-data",
+    "http://local%68ost/admin", "http://１２７．０．０．１/admin", "http://127。0。0。1/admin",
+    "http://example..com/api", "http://localhost/local", "http://foo.localhost/local",
     "http://metadata.google.internal/computeMetadata/v1/", "http://user:pass@example.com/api",
     "ftp://example.com/file",
   ]
@@ -414,6 +440,31 @@ test "CA-03: validate_upstream_url blocks non-standard IPv4, expanded IPv6, user
     @common.validate_upstream_url("https://api.example.com/v1/"),
     "https://api.example.com/v1",
   )
+  // disallow_query_fragment blocks '?' and '#' in service baseUrl
+  let q_blocked = try {
+    ignore(
+      @common.validate_upstream_url(
+        "https://api.example.com/v1?x=1",
+        disallow_query_fragment=true,
+      ),
+    )
+    false
+  } catch {
+    _ => true
+  }
+  assert_true(q_blocked)
+  let frag_blocked = try {
+    ignore(
+      @common.validate_upstream_url(
+        "https://api.example.com/v1#frag",
+        disallow_query_fragment=true,
+      ),
+    )
+    false
+  } catch {
+    _ => true
+  }
+  assert_true(frag_blocked)
   assert_eq(
     @common.validate_upstream_url("http://10.20.0.5:8080/", allowed_hosts=[
       "10.20.0.0/16",

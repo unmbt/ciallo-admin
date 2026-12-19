@@ -48,6 +48,15 @@ pub fn mount_job_admin_routes(
               let name = req.job_name.trim().to_owned()
               let group = req.job_group.unwrap_or("DEFAULT").trim().to_owned()
               let handler = req.handler_key.trim().to_owned()
+              if code.is_empty() {
+                raise @common.err_bad_request("jobCode cannot be blank")
+              }
+              if name.is_empty() {
+                raise @common.err_bad_request("jobName cannot be blank")
+              }
+              if handler.is_empty() {
+                raise @common.err_bad_request("handlerKey cannot be blank")
+              }
               let cron_expr = validate_cron_or_400(req.cron_expr)
               let payload_val = validate_optional_payload_json(req.payload_json)
               let dup : Array[@orm_schema.SqlRow] = job_ctx.db.find_all(
@@ -151,8 +160,27 @@ pub fn mount_job_admin_routes(
               if cur_ver != req.version {
                 raise @common.err_version_conflict()
               }
+              let next_name = req.job_name.trim().to_owned()
+              let next_handler = req.handler_key.trim().to_owned()
+              if next_name.is_empty() {
+                raise @common.err_bad_request("jobName cannot be blank")
+              }
+              if next_handler.is_empty() {
+                raise @common.err_bad_request("handlerKey cannot be blank")
+              }
               let cron_expr = validate_cron_or_400(req.cron_expr)
-              let payload_val = validate_optional_payload_json(req.payload_json)
+              let old_payload : String? = existing.decode_by_name(
+                "payload_json",
+              )
+              let old_remark : String? = existing.decode_by_name("remark")
+              let payload_val = match req.payload_json {
+                Some(_) => validate_optional_payload_json(req.payload_json)
+                None =>
+                  match old_payload {
+                    Some(s) => @orm_schema.SqlValue::Text(s)
+                    None => @orm_schema.SqlValue::Null
+                  }
+              }
               let old_group : String = existing.decode_by_name("job_group")
               let old_tz : Int32 = existing.decode_by_name("tz_offset_mins")
               let old_disallow : Int32 = existing.decode_by_name(
@@ -186,19 +214,14 @@ pub fn mount_job_admin_routes(
                       "version",
                       @orm_schema.SqlValue::Int64(cur_ver + 1L),
                     ),
-                    set_param(
-                      "job_name",
-                      @orm_schema.SqlValue::Text(req.job_name.trim().to_owned()),
-                    ),
+                    set_param("job_name", @orm_schema.SqlValue::Text(next_name)),
                     set_param(
                       "job_group",
                       @orm_schema.SqlValue::Text(next_group),
                     ),
                     set_param(
                       "handler_key",
-                      @orm_schema.SqlValue::Text(
-                        req.handler_key.trim().to_owned(),
-                      ),
+                      @orm_schema.SqlValue::Text(next_handler),
                     ),
                     set_param(
                       "cron_expr",
@@ -219,7 +242,10 @@ pub fn mount_job_admin_routes(
                       "timeout_ms",
                       @orm_schema.SqlValue::Int32(next_timeout),
                     ),
-                    set_param("remark", opt_text_val(req.remark)),
+                    set_param(
+                      "remark",
+                      @common.merge_opt_text(req.remark, old_remark),
+                    ),
                   ],
                   where_clause=where_id_ver_active("sys_job", id, cur_ver),
                 ),

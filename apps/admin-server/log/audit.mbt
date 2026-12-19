@@ -186,13 +186,33 @@ pub async fn record_op_log(
       params=[
         ("id", @orm_schema.SqlValue::Int64(id)),
         ("operate_at", @orm_schema.SqlValue::Int64(now_ms)),
-        ("app_name", @orm_schema.SqlValue::Text(input.application_name)),
+        (
+          "app_name",
+          @orm_schema.SqlValue::Text(
+            @common.truncate_codepoints(input.application_name, 64),
+          ),
+        ),
         ("op_id", opt_i64(input.operator_id)),
         ("op_name", opt_text(input.operator_name, 64)),
         ("op_nick", opt_text(input.operator_nickname, 64)),
-        ("mod_name", @orm_schema.SqlValue::Text(input.module_name)),
-        ("title", @orm_schema.SqlValue::Text(input.title)),
-        ("op_type", @orm_schema.SqlValue::Text(input.op_type)),
+        (
+          "mod_name",
+          @orm_schema.SqlValue::Text(
+            @common.truncate_codepoints(input.module_name, 64),
+          ),
+        ),
+        (
+          "title",
+          @orm_schema.SqlValue::Text(
+            @common.truncate_codepoints(input.title, 128),
+          ),
+        ),
+        (
+          "op_type",
+          @orm_schema.SqlValue::Text(
+            @common.truncate_codepoints(input.op_type, 32),
+          ),
+        ),
         ("target_id", opt_text(input.target_id, 128)),
         ("req_meth", opt_text(input.request_method, 16)),
         ("req_path", opt_text(input.request_path, 512)),
@@ -213,7 +233,12 @@ pub async fn record_op_log(
             },
           ),
         ),
-        ("status", @orm_schema.SqlValue::Text(input.status)),
+        (
+          "status",
+          @orm_schema.SqlValue::Text(
+            @common.truncate_codepoints(input.status, 16),
+          ),
+        ),
         ("params", opt_text(masked_params, 16384)),
         ("err_code", opt_text(input.error_code, 64)),
         ("err_sum", opt_text(input.error_summary, 256)),
@@ -245,13 +270,28 @@ pub async fn record_login_log(
       params=[
         ("id", @orm_schema.SqlValue::Int64(id)),
         ("login_at", @orm_schema.SqlValue::Int64(now_ms)),
-        ("app_name", @orm_schema.SqlValue::Text(input.application_name)),
+        (
+          "app_name",
+          @orm_schema.SqlValue::Text(
+            @common.truncate_codepoints(input.application_name, 64),
+          ),
+        ),
         ("op_id", opt_i64(input.operator_id)),
         ("op_name", opt_text(input.operator_name, 64)),
         ("op_nick", opt_text(input.operator_nickname, 64)),
         ("attempted", opt_text(input.attempted_username, 64)),
-        ("meth", @orm_schema.SqlValue::Text(input.login_method)),
-        ("status", @orm_schema.SqlValue::Text(input.status)),
+        (
+          "meth",
+          @orm_schema.SqlValue::Text(
+            @common.truncate_codepoints(input.login_method, 32),
+          ),
+        ),
+        (
+          "status",
+          @orm_schema.SqlValue::Text(
+            @common.truncate_codepoints(input.status, 16),
+          ),
+        ),
         ("fail_reason", opt_text(input.failure_reason, 64)),
         ("err_code", opt_text(input.error_code, 64)),
         (

@@ -8,5 +8,9 @@ fn validate_base_url(
   raw : String,
   allowed_hosts~ : Array[String] = [],
 ) -> String raise @ciallo.HttpError {
-  @common.validate_upstream_url(raw, allowed_hosts~)
+  @common.validate_upstream_url(
+    raw,
+    allowed_hosts~,
+    disallow_query_fragment=true,
+  )
 }

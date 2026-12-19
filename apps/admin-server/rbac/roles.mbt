@@ -247,7 +247,7 @@ async fn ensure_operator_can_assign_roles_tx(
   let (allowed_menus, _) = load_operator_grantable_menu_ids_tx(tx, actor_uid)
   let role_menu_rows : Array[@orm_schema.SqlRow] = @orm_query.raw_query(
     tx,
-    "SELECT DISTINCT rm.menu_id, m.permission_code FROM sys_role_menu rm INNER JOIN sys_menu m ON m.id = rm.menu_id WHERE m.deleted = 0 AND m.status = 1 AND rm.role_id IN (\{placeholders})",
+    "SELECT DISTINCT rm.menu_id, m.permission_code FROM sys_role_menu rm INNER JOIN sys_menu m ON m.id = rm.menu_id WHERE m.deleted = 0 AND rm.role_id IN (\{placeholders})",
     params~,
   )
   for row in role_menu_rows {
@@ -267,6 +267,39 @@ async fn ensure_operator_can_assign_roles_tx(
       _ => ()
     }
   }
+}
+
+///|
+/// Ensures a non-super-admin operator cannot mutate (update/delete/disable/enable/reset-password/
+/// rebind-roles) a built-in admin or any user currently holding `ROLE_SUPER_ADMIN` or any role
+/// whose menus/permissions exceed the operator's own granted scope.
+async fn ensure_operator_can_manage_user_tx(
+  tx : @orm_query.DbTx,
+  actor_uid : Int64,
+  actor_snap : @auth.UserAuthzSnapshot,
+  target_uid : Int64,
+  target_user_is_admin : Bool,
+) -> Unit raise Error {
+  if actor_snap.is_super_admin {
+    return
+  }
+  if target_user_is_admin {
+    raise @common.err_forbidden(
+      "only super administrator can manage super administrator account",
+    )
+  }
+  let cur_rows : Array[@orm_schema.SqlRow] = @orm_query.raw_query(
+    tx,
+    "SELECT role_id FROM sys_user_role WHERE user_id = :uid",
+    params=[("uid", @orm_schema.SqlValue::Int64(target_uid))],
+  )
+  let cur_role_ids : Array[Int64] = []
+  for r in cur_rows {
+    cur_role_ids.push(r.decode_by_name("role_id"))
+  }
+  ensure_operator_can_assign_roles_tx(
+    tx, actor_uid, actor_snap, target_user_is_admin, cur_role_ids,
+  )
 }
 
 ///|
@@ -923,6 +956,7 @@ fn mount_role_routes(
         let now_ms = auth_ctx.clock.now_ms()
         auth_ctx.db.transaction(tx => {
           let mut any_target_is_admin = false
+          let is_admin_by_uid : Map[Int64, Bool] = Map([])
           if !unique_uids.is_empty() {
             let (placeholders, params) = @orm_query.named_in_params(
               unique_uids,
@@ -937,9 +971,11 @@ fn mount_role_routes(
             for r in found_rows {
               let id : Int64 = r.decode_by_name("id")
               let is_admin_int : Int32 = r.decode_by_name("is_admin")
-              if is_admin_int == 1 {
+              let is_adm = is_admin_int == 1
+              if is_adm {
                 any_target_is_admin = true
               }
+              is_admin_by_uid[id] = is_adm
               found[id] = true
             }
             for uid in unique_uids {
@@ -955,6 +991,15 @@ fn mount_role_routes(
             any_target_is_admin,
             [rid],
           )
+          for uid in unique_uids {
+            ensure_operator_can_manage_user_tx(
+              tx,
+              actor_uid,
+              actor_snap,
+              uid,
+              is_admin_by_uid.get(uid).unwrap_or(false),
+            )
+          }
           let rows : Array[Array[@orm_schema.SqlValue]] = Array(
             capacity=unique_uids.length(),
           )
@@ -1011,6 +1056,9 @@ fn mount_role_routes(
             actor_snap,
             target_is_admin,
             [rid],
+          )
+          ensure_operator_can_manage_user_tx(
+            tx, actor_uid, actor_snap, uid, target_is_admin,
           )
           ignore(
             @orm_query.raw_exec(

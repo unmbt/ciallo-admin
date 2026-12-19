@@ -558,18 +558,22 @@ async fn dispatch_proxy_request(
   } else {
     Some(caller_q)
   }
-  ignore(
-    validate_base_url(
-      target_svc.base_url,
-      allowed_hosts=sc_ctx.allowed_upstream_hosts,
-    ),
+  let clean_base_url = validate_base_url(
+    target_svc.base_url,
+    allowed_hosts=sc_ctx.allowed_upstream_hosts,
   )
   let upstream_url = join_upstream_url(
-    target_svc.base_url,
+    clean_base_url,
     ep.upstream_path,
     preset_params,
     caller_query_opt,
     secrets,
+  )
+  ignore(
+    @common.validate_upstream_url(
+      upstream_url,
+      allowed_hosts=sc_ctx.allowed_upstream_hosts,
+    ),
   )
   let transport = resolve_transport_policy(
     target_svc.transport_json,

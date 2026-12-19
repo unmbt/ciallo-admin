@@ -350,7 +350,7 @@ async test "CA-01: RBAC prevents non-super-admin privilege escalation via menu g
 
   let perm_rows : Array[@orm_schema.SqlRow] = @orm_query.raw_query(
     handle.db,
-    "SELECT id, permission_code FROM sys_menu WHERE deleted = 0 AND permission_code IN ('system:role:assignMenus', 'system:role:assignUsers', 'system:user:assignRole', 'system:user:update', 'system:file:delete')",
+    "SELECT id, permission_code FROM sys_menu WHERE deleted = 0 AND permission_code IN ('system:role:assignMenus', 'system:role:assignUsers', 'system:user:assignRole', 'system:user:update', 'system:user:delete', 'system:user:changeStatus', 'system:user:resetPwd', 'system:file:delete')",
   )
   let perm_ids : Map[String, String] = Map([])
   for r in perm_rows {
@@ -362,6 +362,9 @@ async test "CA-01: RBAC prevents non-super-admin privilege escalation via menu g
   let m_assign_users = perm_ids["system:role:assignUsers"]
   let m_assign_role = perm_ids["system:user:assignRole"]
   let m_user_update = perm_ids["system:user:update"]
+  let m_user_delete = perm_ids["system:user:delete"]
+  let m_user_status = perm_ids["system:user:changeStatus"]
+  let m_user_reset_pwd = perm_ids["system:user:resetPwd"]
   let m_unowned = perm_ids["system:file:delete"]
 
   let sa_rows : Array[@orm_schema.SqlRow] = @orm_query.raw_query(
@@ -382,6 +385,9 @@ async test "CA-01: RBAC prevents non-super-admin privilege escalation via menu g
               Json::string(m_assign_users),
               Json::string(m_assign_role),
               Json::string(m_user_update),
+              Json::string(m_user_delete),
+              Json::string(m_user_status),
+              Json::string(m_user_reset_pwd),
             ]),
           ),
         ]),
@@ -461,6 +467,142 @@ async test "CA-01: RBAC prevents non-super-admin privilege escalation via menu g
       Json::object(Map([("roleIds", Json::array([Json::string(tgt_role_id)]))])),
     ).status,
     204,
+  )
+
+  // 8. Subadmin CANNOT hijack an is_admin=0 user holding ROLE_SUPER_ADMIN via reset-password/update/status/delete/role-users
+  let sa2_resp = admin.post_json(
+    "/api/v1/system/users",
+    Json::object(
+      Map([
+        ("userName", Json::string("super2")),
+        ("nickName", Json::string("Second Super")),
+        ("password", Json::string("super2pass")),
+      ]),
+    ),
+  )
+  assert_eq(sa2_resp.status, 201)
+  let sa2_id = json_str_field(sa2_resp.body.read_all_text(), "userId")
+  assert_eq(
+    admin.put_json(
+      "/api/v1/system/users/\{sa2_id}/roles",
+      Json::object(Map([("roleIds", Json::array([Json::string(sa_role_id)]))])),
+    ).status,
+    204,
+  )
+
+  // Open SafeAuth for subadmin before testing reset-password/status/delete
+  assert_eq(
+    sub.post_json(
+      "/api/v1/auth/open-safe",
+      Json::object(Map([("password", Json::string("subadmin123"))])),
+    ).status,
+    204,
+  )
+  assert_eq(
+    sub.put_json(
+      "/api/v1/system/users/\{sa2_id}/reset-password",
+      Json::object(Map([("newPassword", Json::string("hijacked123"))])),
+    ).status,
+    403,
+  )
+  assert_eq(
+    sub.put_json(
+      "/api/v1/system/users/\{sa2_id}",
+      Json::object(Map([("nickName", Json::string("Tampered"))])),
+    ).status,
+    403,
+  )
+  assert_eq(
+    sub.post_json(
+      "/api/v1/auth/open-safe",
+      Json::object(Map([("password", Json::string("subadmin123"))])),
+    ).status,
+    204,
+  )
+  assert_eq(
+    sub.put_json(
+      "/api/v1/system/users/\{sa2_id}/status",
+      Json::object(Map([("status", Json::number(0.0))])),
+    ).status,
+    403,
+  )
+  assert_eq(
+    sub.post_json(
+      "/api/v1/auth/open-safe",
+      Json::object(Map([("password", Json::string("subadmin123"))])),
+    ).status,
+    204,
+  )
+  assert_eq(sub.delete("/api/v1/system/users/\{sa2_id}").status, 403)
+  assert_eq(
+    sub.post_json(
+      "/api/v1/system/roles/\{tgt_role_id}/users",
+      Json::object(Map([("userIds", Json::array([Json::string(sa2_id)]))])),
+    ).status,
+    403,
+  )
+  assert_eq(
+    sub.delete("/api/v1/system/roles/\{tgt_role_id}/users/\{sa2_id}").status,
+    403,
+  )
+
+  // 9. Disabled menu (status=0) in a role must STILL be enforced against non-super-admin
+  let disabled_menu_resp = admin.post_json(
+    "/api/v1/system/menus",
+    Json::object(
+      Map([
+        ("menuType", Json::string("BUTTON")),
+        ("menuName", Json::string("Disabled Secret Action")),
+        ("permissionCode", Json::string("system:secret:nuke")),
+        ("status", Json::number(0.0)),
+      ]),
+    ),
+  )
+  assert_eq(disabled_menu_resp.status, 201)
+  let disabled_menu_id = json_str_field(
+    disabled_menu_resp.body.read_all_text(),
+    "id",
+  )
+  let dis_role_resp = admin.post_json(
+    "/api/v1/system/roles",
+    Json::object(
+      Map([
+        ("roleCode", Json::string("ROLE_WITH_DISABLED_MENU")),
+        ("roleName", Json::string("Role With Disabled Menu")),
+      ]),
+    ),
+  )
+  assert_eq(dis_role_resp.status, 201)
+  let dis_role_id = json_str_field(dis_role_resp.body.read_all_text(), "id")
+  assert_eq(
+    admin.put_json(
+      "/api/v1/system/roles/\{dis_role_id}/menus",
+      Json::object(
+        Map([("menuIds", Json::array([Json::string(disabled_menu_id)]))]),
+      ),
+    ).status,
+    204,
+  )
+  assert_eq(
+    sub.put_json(
+      "/api/v1/system/users/\{vic_id}/roles",
+      Json::object(Map([("roleIds", Json::array([Json::string(dis_role_id)]))])),
+    ).status,
+    403,
+  )
+
+  // CA-06: Blank menuName in POST /system/menus rejected with 400
+  assert_eq(
+    admin.post_json(
+      "/api/v1/system/menus",
+      Json::object(
+        Map([
+          ("menuType", Json::string("MENU")),
+          ("menuName", Json::string("   ")),
+        ]),
+      ),
+    ).status,
+    400,
   )
 
   // CA-06: Partial update preserves omitted optional fields; blank password/name rejected; duplicate returns 409

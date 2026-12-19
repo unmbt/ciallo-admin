@@ -527,4 +527,24 @@ async test "CA-03 & CA-05: proxy skips caching 4xx, enforces minimal header allo
   assert_eq(ok_calls.val, 1)
   assert_false(saw_spam_header.val)
   assert_false(saw_ua_header.val)
+
+  // CA-03: Service creation rejects percent-encoded/fullwidth SSRF hosts & query/fragment in baseUrl
+  for
+    bad_base in [
+      "http://127.0.0.%31:8080", "http://local%68ost:8080", "http://１２７．０．０．１:8080",
+      "https://api.example.com/v1?x=1", "https://api.example.com/v1#frag",
+    ] {
+    let r = admin.post_json(
+      "/api/v1/service-center/services",
+      Json::object(
+        Map([
+          ("serviceCode", Json::string("bad-ssrf")),
+          ("serviceName", Json::string("Bad SSRF")),
+          ("serviceType", Json::string("REST")),
+          ("baseUrl", Json::string(bad_base)),
+        ]),
+      ),
+    )
+    assert_eq(r.status, 400)
+  }
 }

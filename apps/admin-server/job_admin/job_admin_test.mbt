@@ -251,6 +251,66 @@ async test "job_admin: CRUD, 5/6-field Cron next-5 preview (UTC+8), manual trigg
   )
   assert_eq(forwarded_auth.val, "job-secret-token")
 
+  // CA-06: Blank jobCode/jobName/handlerKey rejected with 400, and PUT preserves omitted payloadJson/remark
+  let blank_job = admin.post_json(
+    "/api/v1/system/jobs",
+    Json::object(
+      Map([
+        ("jobCode", Json::string("   ")),
+        ("jobName", Json::string("Blank")),
+        ("handlerKey", Json::string("http.ping")),
+        ("cronExpr", Json::string("*/5 * * * *")),
+      ]),
+    ),
+  )
+  assert_eq(blank_job.status, 400)
+  let keep_job_resp = admin.post_json(
+    "/api/v1/system/jobs",
+    Json::object(
+      Map([
+        ("jobCode", Json::string("keep-fields")),
+        ("jobName", Json::string("Keep Fields")),
+        ("handlerKey", Json::string("http.ping")),
+        ("cronExpr", Json::string("*/5 * * * *")),
+        ("payloadJson", Json::string("{\"url\":\"https://example.com\"}")),
+        ("remark", Json::string("keep-job-remark")),
+      ]),
+    ),
+  )
+  assert_eq(keep_job_resp.status, 201)
+  let keep_job : @common.SysJobItem = @json.from_json(
+    @json.parse(keep_job_resp.body.read_all_text()),
+  )
+  let keep_upd_resp = admin.put_json(
+    "/api/v1/system/jobs/\{keep_job.id}",
+    Json::object(
+      Map([
+        ("version", Json::string("1")),
+        ("jobName", Json::string("Keep Fields Updated")),
+        ("handlerKey", Json::string("http.ping")),
+        ("cronExpr", Json::string("*/10 * * * *")),
+      ]),
+    ),
+  )
+  assert_eq(keep_upd_resp.status, 200)
+  let keep_upd : @common.SysJobItem = @json.from_json(
+    @json.parse(keep_upd_resp.body.read_all_text()),
+  )
+  assert_eq(keep_upd.payload_json, Some("{\"url\":\"https://example.com\"}"))
+  assert_eq(keep_upd.remark, Some("keep-job-remark"))
+  let blank_upd = admin.put_json(
+    "/api/v1/system/jobs/\{keep_job.id}",
+    Json::object(
+      Map([
+        ("version", Json::string("2")),
+        ("jobName", Json::string("   ")),
+        ("handlerKey", Json::string("http.ping")),
+        ("cronExpr", Json::string("*/10 * * * *")),
+      ]),
+    ),
+  )
+  assert_eq(blank_upd.status, 400)
+
   // 8. Soft-delete with version check
   let del_resp = admin.delete("/api/v1/system/jobs/\{created.id}?version=3")
   assert_eq(del_resp.status, 204)

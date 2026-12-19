@@ -292,6 +292,10 @@ fn mount_menu_routes(
       (ctx, req : CreateMenuReq) => {
         let mtype = validate_menu_type(req.menu_type)
         let parent_id = req.parent_id.unwrap_or(0L)
+        let menu_name = req.menu_name.trim().to_owned()
+        if menu_name.is_empty() {
+          raise @common.err_bad_request("menuName cannot be blank")
+        }
         validate_menu_parent(auth_ctx.db, None, parent_id)
         let new_id = auth_ctx.ids.next_id() catch {
           _ => raise @ciallo.HttpError::internal("failed to generate menu id")
@@ -323,7 +327,7 @@ fn mount_menu_routes(
                     @orm_schema.SqlValue::Int64(new_id),
                     @orm_schema.SqlValue::Int64(parent_id),
                     @orm_schema.SqlValue::Text(mtype),
-                    @orm_schema.SqlValue::Text(req.menu_name.trim().to_owned()),
+                    @orm_schema.SqlValue::Text(menu_name),
                     opt_str(req.route_path),
                     opt_str(req.permission_code),
                     opt_str(req.icon),

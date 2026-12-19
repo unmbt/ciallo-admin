@@ -141,20 +141,9 @@ async fn replace_user_roles_tx(
       }
     }
   }
-  if !actor_snap.is_super_admin {
-    let cur_rows : Array[@orm_schema.SqlRow] = @orm_query.raw_query(
-      tx,
-      "SELECT role_id FROM sys_user_role WHERE user_id = :uid",
-      params=[("uid", @orm_schema.SqlValue::Int64(user_id))],
-    )
-    let cur_role_ids : Array[Int64] = []
-    for r in cur_rows {
-      cur_role_ids.push(r.decode_by_name("role_id"))
-    }
-    ensure_operator_can_assign_roles_tx(
-      tx, actor_uid, actor_snap, target_user_is_admin, cur_role_ids,
-    )
-  }
+  ensure_operator_can_manage_user_tx(
+    tx, actor_uid, actor_snap, user_id, target_user_is_admin,
+  )
   ensure_operator_can_assign_roles_tx(
     tx, actor_uid, actor_snap, target_user_is_admin, unique_ids,
   )
@@ -483,6 +472,13 @@ fn mount_user_routes(
             }
         }
         conn.transaction(tx => {
+          ensure_operator_can_manage_user_tx(
+            tx,
+            actor_uid,
+            actor_snap,
+            uid,
+            existing.is_admin,
+          )
           ignore(
             tx.update(
               @orm_ast.UpdateAst::UpdateAst(
@@ -588,7 +584,7 @@ fn mount_user_routes(
       "/system/users/:id",
       ctx => {
         let uid = @common.parse_id_param(ctx.param("id").unwrap_or(""))
-        let actor_uid = @auth.current_user_id(ctx)
+        let (actor_uid, actor_snap) = load_operator_authz(auth_ctx.db, ctx)
         if uid == actor_uid {
           raise @common.err_bad_request("cannot delete your own account")
         }
@@ -597,6 +593,11 @@ fn mount_user_routes(
           None => raise @common.err_not_found("user not found")
         }
         if existing.is_admin {
+          if !actor_snap.is_super_admin {
+            raise @common.err_forbidden(
+              "only super administrator can manage super administrator account",
+            )
+          }
           raise @common.err_bad_request(
             "cannot delete built-in super administrator",
           )
@@ -607,6 +608,13 @@ fn mount_user_routes(
           now_ms=auth_ctx.clock.now_ms(),
         )
         let deleted_rows = conn.transaction(tx => {
+          ensure_operator_can_manage_user_tx(
+            tx,
+            actor_uid,
+            actor_snap,
+            uid,
+            existing.is_admin,
+          )
           let res = tx.delete(
             @orm_ast.DeleteAst::DeleteAst(
               table="sys_user",
@@ -657,10 +665,15 @@ fn mount_user_routes(
       "/system/users/:id/status",
       (ctx, req : @common.ChangeStatusReq) => {
         let uid = @common.parse_id_param(ctx.param("id").unwrap_or(""))
-        let actor_uid = @auth.current_user_id(ctx)
+        let (actor_uid, actor_snap) = load_operator_authz(auth_ctx.db, ctx)
         let existing = match load_user_detail(auth_ctx.db, uid) {
           Some(u) => u
           None => raise @common.err_not_found("user not found")
+        }
+        if existing.is_admin && !actor_snap.is_super_admin {
+          raise @common.err_forbidden(
+            "only super administrator can manage super administrator account",
+          )
         }
         if req.status == 0 && (existing.is_admin || uid == actor_uid) {
           raise @common.err_bad_request(
@@ -672,17 +685,26 @@ fn mount_user_routes(
           actor_uid.to_string(),
           now_ms=auth_ctx.clock.now_ms(),
         )
-        ignore(
-          conn.update(
-            @orm_ast.UpdateAst::UpdateAst(
-              table="sys_user",
-              assignments=[
-                ("status", p_val(@orm_schema.SqlValue::Int32(req.status))),
-              ],
-              where_clause=eq_id_not_deleted("sys_user", uid),
+        conn.transaction(tx => {
+          ensure_operator_can_manage_user_tx(
+            tx,
+            actor_uid,
+            actor_snap,
+            uid,
+            existing.is_admin,
+          )
+          ignore(
+            tx.update(
+              @orm_ast.UpdateAst::UpdateAst(
+                table="sys_user",
+                assignments=[
+                  ("status", p_val(@orm_schema.SqlValue::Int32(req.status))),
+                ],
+                where_clause=eq_id_not_deleted("sys_user", uid),
+              ),
             ),
-          ),
-        )
+          )
+        })
         if req.status == 0 {
           auth_ctx.sessions.revoke_subject(uid.to_string()[:]) catch {
             err =>
@@ -711,7 +733,7 @@ fn mount_user_routes(
       (ctx, req : ResetPasswordReq) => {
         let uid = @common.parse_id_param(ctx.param("id").unwrap_or(""))
         let actor_id = @auth.current_actor_id(ctx)
-        let (_, actor_snap) = load_operator_authz(auth_ctx.db, ctx)
+        let (actor_uid, actor_snap) = load_operator_authz(auth_ctx.db, ctx)
         let existing = match load_user_detail(auth_ctx.db, uid) {
           Some(u) => u
           None => raise @common.err_not_found("user not found")
@@ -730,17 +752,26 @@ fn mount_user_routes(
           actor_id,
           now_ms=auth_ctx.clock.now_ms(),
         )
-        ignore(
-          conn.update(
-            @orm_ast.UpdateAst::UpdateAst(
-              table="sys_user",
-              assignments=[
-                ("password_hash", p_val(@orm_schema.SqlValue::Text(pw_hash))),
-              ],
-              where_clause=eq_id_not_deleted("sys_user", uid),
+        conn.transaction(tx => {
+          ensure_operator_can_manage_user_tx(
+            tx,
+            actor_uid,
+            actor_snap,
+            uid,
+            existing.is_admin,
+          )
+          ignore(
+            tx.update(
+              @orm_ast.UpdateAst::UpdateAst(
+                table="sys_user",
+                assignments=[
+                  ("password_hash", p_val(@orm_schema.SqlValue::Text(pw_hash))),
+                ],
+                where_clause=eq_id_not_deleted("sys_user", uid),
+              ),
             ),
-          ),
-        )
+          )
+        })
         auth_ctx.sessions.revoke_subject(uid.to_string()[:]) catch {
           err =>
             println(

@@ -52,6 +52,20 @@ pub fn StorageService::StorageService(
 }
 
 ///|
+/// Returns the effective root directory for the built-in `local-default` storage instance,
+/// applying the env override (`local_default_root`) whenever configured so `sync_from_db()`
+/// never resets it back to `./data/uploads`.
+pub fn StorageService::effective_local_default_root(
+  self : StorageService,
+  fallback~ : String = "./data/uploads",
+) -> String {
+  match self.local_default_root {
+    Some(r) => r
+    None => fallback
+  }
+}
+
+///|
 /// Registers a pre-built `MemoryBlobStore` for `storage_id` (retained across `sync_from_db()`).
 pub fn StorageService::register_memory_instance(
   self : StorageService,
@@ -223,13 +237,11 @@ fn StorageService::build_store_from_row(
         }
       }
     "LOCAL" => {
+      let cfg_root = json_opt_string(cfg, "rootDir").unwrap_or("./data/uploads")
       let root_dir = if storage_id == "local-default" {
-        match self.local_default_root {
-          Some(r) => r
-          None => json_opt_string(cfg, "rootDir").unwrap_or("./data/uploads")
-        }
+        self.effective_local_default_root(fallback=cfg_root)
       } else {
-        json_opt_string(cfg, "rootDir").unwrap_or("./data/uploads")
+        cfg_root
       }
       @blob.FsBlobStore::FsBlobStore(root_dir~, max_bytes?) as &@blob.BlobStore
     }
@@ -254,10 +266,14 @@ fn StorageService::build_store_from_row(
       let secret_plain = match secrets_ciphertext {
         Some(ct) if !ct.trim().is_empty() =>
           self.keyring.decrypt_text(ct, aad=storage_aad(storage_id)) catch {
-            err =>
-              raise @ciallo.HttpError::internal(
-                "failed decrypting storage credentials for '\{storage_id}': \{(err : Error).to_string()}",
+            err => {
+              println(
+                "[WARN] file: failed decrypting storage credentials for '\{storage_id}': \{Repr(err)}",
               )
+              raise @ciallo.HttpError::internal(
+                "failed decrypting storage credentials for '\{storage_id}'",
+              )
+            }
           }
         _ =>
           raise @ciallo.HttpError::internal(
@@ -472,7 +488,18 @@ pub async fn StorageService::upsert_instance(
   let cfg_map = parse_config_object(req.config_json)
   validate_provider_config(provider, cfg_map)
   let clean_cfg_json = Json::object(cfg_map).stringify()
-  let status = req.status.unwrap_or(1)
+  let existing_rows : Array[@orm_schema.SqlRow] = @orm_query.raw_query(
+    self.db,
+    "SELECT id, is_default, status, secrets_ciphertext, remark FROM sys_storage_instance WHERE storage_id = :sid AND deleted = 0 LIMIT 1",
+    params=[("sid", @orm_schema.SqlValue::Text(storage_id))],
+  )
+
+  let existing_status : Int32 = if existing_rows.is_empty() {
+    1
+  } else {
+    existing_rows[0].decode_by_name("status")
+  }
+  let status = req.status.unwrap_or(existing_status)
   if status != 0 && status != 1 {
     raise @common.err_bad_request("status must be 0 or 1")
   }
@@ -480,12 +507,6 @@ pub async fn StorageService::upsert_instance(
   if want_default && status != 1 {
     raise @common.err_bad_request("disabled storage instance cannot be default")
   }
-
-  let existing_rows : Array[@orm_schema.SqlRow] = @orm_query.raw_query(
-    self.db,
-    "SELECT id, is_default, secrets_ciphertext, remark FROM sys_storage_instance WHERE storage_id = :sid AND deleted = 0 LIMIT 1",
-    params=[("sid", @orm_schema.SqlValue::Text(storage_id))],
-  )
 
   let existing_ct : String? = if existing_rows.is_empty() {
     None
@@ -503,10 +524,12 @@ pub async fn StorageService::upsert_instance(
         secret.trim(),
         aad=storage_aad(storage_id),
       ) catch {
-        err =>
-          raise @ciallo.HttpError::internal(
-            "failed encrypting storage secret: \{(err : Error).to_string()}",
+        err => {
+          println(
+            "[WARN] file: failed encrypting storage secret for '\{storage_id}': \{Repr(err)}",
           )
+          raise @ciallo.HttpError::internal("failed encrypting storage secret")
+        }
       }
       Some(enc)
     }

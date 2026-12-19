@@ -582,6 +582,37 @@ async test "File & Storage E2E: storage CRUD + AEAD secrets, default switch, mul
     204,
   )
 
+  // CA-06: Storage upsert preserves existing status=0 when omitted
+  open_safe_auth(admin, "admin123")
+  let dis_st = admin.post_json(
+    "/api/v1/system/files/storages",
+    Json::object(
+      Map([
+        ("storageId", Json::string("mem-disabled")),
+        ("storageName", Json::string("Disabled Mem")),
+        ("provider", Json::string("MEMORY")),
+        ("configJson", Json::string("{}")),
+        ("status", Json::number(0.0)),
+      ]),
+    ),
+  )
+  assert_eq(dis_st.status, 200)
+  open_safe_auth(admin, "admin123")
+  let dis_st_upd = admin.post_json(
+    "/api/v1/system/files/storages",
+    Json::object(
+      Map([
+        ("storageId", Json::string("mem-disabled")),
+        ("storageName", Json::string("Disabled Mem Renamed")),
+        ("provider", Json::string("MEMORY")),
+        ("configJson", Json::string("{}")),
+      ]),
+    ),
+  )
+  assert_eq(dis_st_upd.status, 200)
+  let dis_st_body = dis_st_upd.body.read_all_text()
+  assert_true(dis_st_body.contains("\"status\":0"))
+
   // CA-07: StorageService preserves local_default_root override across sync_from_db()
   let custom_svc = @file.StorageService::StorageService(
     db=handle.db,
@@ -590,7 +621,16 @@ async test "File & Storage E2E: storage CRUD + AEAD secrets, default switch, mul
     keyring~,
     local_default_root="./custom-uploads-root",
   )
+  assert_eq(custom_svc.effective_local_default_root(), "./custom-uploads-root")
   custom_svc.sync_from_db()
   custom_svc.sync_from_db()
+  assert_eq(custom_svc.effective_local_default_root(), "./custom-uploads-root")
   ignore(custom_svc.resolve_store("local-default"))
+  let default_svc = @file.StorageService::StorageService(
+    db=handle.db,
+    ids~,
+    clock~,
+    keyring~,
+  )
+  assert_eq(default_svc.effective_local_default_root(), "./data/uploads")
 }

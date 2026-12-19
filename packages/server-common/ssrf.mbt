@@ -399,6 +399,14 @@ fn is_blocked_ipv6(host : String) -> Bool {
         let b = (g[6] & 0xFFU).reinterpret_as_int()
         return is_blocked_ipv4(a, b)
       }
+      // NAT64 local-use prefix (RFC 8215, 64:ff9b:1::/48)
+      if g[0] == 0x0064U && g[1] == 0xFF9BU && g[2] == 0x0001U {
+        return true
+      }
+      // Teredo tunneling (RFC 4380, 2001::/32)
+      if g[0] == 0x2001U && g[1] == 0x0000U {
+        return true
+      }
       // 6to4 (2002::/16)
       if g[0] == 0x2002U {
         let a = (g[1] >> 8).reinterpret_as_int()
@@ -445,6 +453,61 @@ fn is_blocked_hostname(host : String) -> Bool {
 }
 
 ///|
+fn is_valid_ipv6_literal_chars(host : String) -> Bool {
+  if host.is_empty() {
+    return false
+  }
+  for ch in host {
+    let ok = (ch >= '0' && ch <= '9') ||
+      (ch >= 'a' && ch <= 'f') ||
+      (ch >= 'A' && ch <= 'F') ||
+      ch == ':' ||
+      ch == '.'
+    if !ok {
+      return false
+    }
+  }
+  true
+}
+
+///|
+/// Strict RFC 952/1123 ASCII LDH hostname validator.
+/// Rejects percent-encoding (`%`), non-ASCII / fullwidth Unicode characters, empty labels (`..`),
+/// and leading/trailing hyphens so WHATWG/IDNA parsers in JS/native HTTP clients cannot normalize
+/// an obfuscated host into a loopback or link-local address.
+fn is_valid_ascii_hostname(host : String) -> Bool {
+  if host.is_empty() || host.length() > 253 {
+    return false
+  }
+  let trimmed = if host.has_suffix(".") {
+    host[:host.length() - 1]
+  } else {
+    host[:]
+  }
+  if trimmed.is_empty() || trimmed.has_prefix(".") || trimmed.has_suffix(".") {
+    return false
+  }
+  for label in trimmed.split(".") {
+    if label.is_empty() || label.length() > 63 {
+      return false
+    }
+    if label.has_prefix("-") || label.has_suffix("-") {
+      return false
+    }
+    for ch in label {
+      let ok = (ch >= 'a' && ch <= 'z') ||
+        (ch >= 'A' && ch <= 'Z') ||
+        (ch >= '0' && ch <= '9') ||
+        ch == '-'
+      if !ok {
+        return false
+      }
+    }
+  }
+  true
+}
+
+///|
 fn extract_and_validate_host(
   raw_url : String,
 ) -> String raise @ciallo_core.HttpError {
@@ -474,29 +537,48 @@ fn extract_and_validate_host(
     }
   }
   let raw_hostname = parsed.hostname()
-  let host = if raw_hostname.has_prefix("[") && raw_hostname.has_suffix("]") {
-    raw_hostname[1:raw_hostname.length() - 1].to_owned()
-  } else {
-    raw_hostname
+  if parsed.host.has_prefix("[") {
+    if !raw_hostname.has_prefix("[") || !raw_hostname.has_suffix("]") {
+      raise err_bad_request("baseUrl contains malformed IPv6 host")
+    }
+    let host = raw_hostname[1:raw_hostname.length() - 1].to_owned()
+    if !is_valid_ipv6_literal_chars(host) {
+      raise err_bad_request("baseUrl contains invalid IPv6 host characters")
+    }
+    return host
   }
-  if host.is_empty() {
+  if raw_hostname.is_empty() {
     raise err_bad_request("baseUrl host must not be empty")
   }
-  if !parsed.host.has_prefix("[") && host.contains(":") {
+  if raw_hostname.contains(":") {
     raise err_bad_request("baseUrl IPv6 host must be bracketed")
   }
-  host
+  if !is_valid_ascii_hostname(raw_hostname) {
+    raise err_bad_request(
+      "baseUrl host must be a valid ASCII hostname or IP literal",
+    )
+  }
+  raw_hostname
 }
 
 ///|
 /// Validates an upstream HTTP/HTTPS URL against SSRF rules using `unmbt/webstd/url`,
 /// blocking private/loopback/link-local/metadata addresses across canonical & non-canonical
-/// IPv4 (integer/octal/hex/shorthand) and full RFC 4291 IPv6 encodings.
+/// IPv4 (integer/octal/hex/shorthand), strict ASCII LDH hostnames (no `%` or non-ASCII),
+/// and full RFC 4291 / NAT64 / Teredo IPv6 encodings.
+///
+/// Note on DNS rebinding: `unmbt/ciallo` `HttpClient` does not yet expose a pre-connect
+/// resolved-IP hook; production deployments facing untrusted hostnames should additionally
+/// pin `PROXY_ALLOWED_HOSTS` and enforce egress firewalling.
 pub fn validate_upstream_url(
   raw : String,
   allowed_hosts~ : Array[String] = [],
+  disallow_query_fragment~ : Bool = false,
 ) -> String raise @ciallo_core.HttpError {
   let trimmed = raw.trim().to_owned()
+  if disallow_query_fragment && (trimmed.contains("?") || trimmed.contains("#")) {
+    raise err_bad_request("baseUrl must not contain query string or fragment")
+  }
   let host = extract_and_validate_host(trimmed)
   if !is_host_allowlisted(host, allowed_hosts) {
     let blocked = if host.contains(":") {
