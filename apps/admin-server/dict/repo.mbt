@@ -3,14 +3,7 @@
 
 ///|
 fn resolve_actor_id(ctx : @ciallo.Context) -> String {
-  match ctx.get(@security.token_session_key) {
-    Some(sess) if !sess.subject.is_empty() => sess.subject
-    _ =>
-      match ctx.get_state(@security.principal_key) {
-        Some(p) if !p.subject.is_empty() => p.subject
-        _ => "system"
-      }
-  }
+  @common.current_actor_id(ctx)
 }
 
 ///|

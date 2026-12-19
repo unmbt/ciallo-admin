@@ -249,6 +249,11 @@ fn join_upstream_url(
 }
 
 ///|
+priv suberror NonCacheableProxyResponse {
+  NonCacheable(CachedProxyResponse)
+}
+
+///|
 fn build_proxy_cache_key(
   config_rev : Int64,
   service_code : String,
@@ -256,13 +261,24 @@ fn build_proxy_cache_key(
   mode : String,
   upstream_url : String,
   headers : @http.Headers,
+  allowed_headers : Array[String],
 ) -> String {
+  let allowed_set : Map[String, Bool] = Map([
+    ("accept", true),
+    ("accept-language", true),
+    ("range", true),
+  ])
+  for h in allowed_headers {
+    let k = h.trim().to_lower().to_owned()
+    if !k.is_empty() && k != "user-agent" {
+      allowed_set[k] = true
+    }
+  }
   let hdr_parts : Array[String] = []
   for pair in headers.entries() {
-    if pair.0 != "x-trace-id" &&
-      pair.0 != "traceparent" &&
-      pair.0 != "tracestate" {
-      hdr_parts.push("\{pair.0}=\{pair.1}")
+    let k = pair.0.to_lower()
+    if allowed_set.contains(k) {
+      hdr_parts.push("\{k}=\{pair.1}")
     }
   }
   hdr_parts.sort()
@@ -470,18 +486,26 @@ async fn dispatch_proxy_request(
   )
   ep_secrets.each((k, v) => secrets[k] = v)
 
-  // Build clean upstream headers using RFC 9110 hop-by-hop filter
+  // Build clean upstream headers using RFC 9110 hop-by-hop filter + minimal safe allowlist
   let stripped = @http.filter_hop_by_hop_headers(ctx.request().headers, extra_strip=[
     "host", "authorization", "cookie", "satoken", "x-proxy-response-mode",
   ])
   let allowed_list = parse_string_array_json(ep.allowed_headers_json)
+  let allowed_hdr_set : Map[String, Bool] = Map([
+    ("content-type", true),
+    ("accept", true),
+    ("accept-language", true),
+    ("range", true),
+  ])
+  for h in allowed_list {
+    let norm = h.trim().to_lower().to_owned()
+    if !norm.is_empty() {
+      allowed_hdr_set[norm] = true
+    }
+  }
   let upstream_headers = @http.Headers::Headers()
   for pair in stripped.entries() {
-    if allowed_list.is_empty() ||
-      allowed_list.contains(pair.0) ||
-      pair.0 == "content-type" ||
-      pair.0 == "accept" ||
-      pair.0 == "range" {
+    if allowed_hdr_set.contains(pair.0.to_lower()) {
       upstream_headers.append(pair.0, pair.1)
     }
   }
@@ -580,7 +604,11 @@ async fn dispatch_proxy_request(
     None
   }
 
-  // 1. Cacheable GET path via WeightedCache + SingleFlight
+  let redirect_guard = @common.ssrf_redirect_guard(
+    allowed_hosts=sc_ctx.allowed_upstream_hosts,
+  )
+
+  // 1. Cacheable GET path via WeightedCache + SingleFlight (2xx responses only)
   if is_cacheable {
     let cache_key = build_proxy_cache_key(
       config_rev,
@@ -589,6 +617,7 @@ async fn dispatch_proxy_request(
       response_mode,
       upstream_url,
       upstream_headers,
+      allowed_list,
     )
     match sc_ctx.cache.get(cache_key) {
       Some(hit) => {
@@ -609,7 +638,8 @@ async fn dispatch_proxy_request(
       }
       None => ()
     }
-    let loaded = sc_ctx.cache.get_or_load(
+    let mut cache_status = "MISS"
+    let loaded : CachedProxyResponse = sc_ctx.cache.get_or_load(
       cache_key,
       ttl_ms?=cache_policy.ttl_ms,
       () => {
@@ -623,13 +653,31 @@ async fn dispatch_proxy_request(
           up_req,
           @runtime.HttpSendOptions::HttpSendOptions(
             follow_redirects=transport.follow_redirects,
+            on_redirect=redirect_guard,
             stream_response=false,
             total_timeout_ms?=transport.total_timeout_ms,
             idle_read_timeout_ms?=transport.idle_read_timeout_ms,
             max_response_bytes?=transport.max_response_bytes,
             decompress=true,
           ),
-        )
+        ) catch {
+          @runtime.RuntimeError::Timeout(_) =>
+            raise @ciallo.HttpError::custom(
+              status=504,
+              code="PROXY_UPSTREAM_TIMEOUT",
+              message="upstream proxy request timed out (traceId=\{trace_id})",
+            )
+          err => {
+            println(
+              "[WARN] service_center: upstream cached request failed (traceId=\{trace_id}): \{Repr(err)}",
+            )
+            raise @ciallo.HttpError::custom(
+              status=502,
+              code="PROXY_UPSTREAM_ERROR",
+              message="upstream proxy request failed (traceId=\{trace_id})",
+            )
+          }
+        }
         if up_resp.status >= 500 {
           raise @ciallo.HttpError::custom(
             status=502,
@@ -644,11 +692,16 @@ async fn dispatch_proxy_request(
         let default_ct = clean_hdrs
           .get("content-type")
           .unwrap_or("application/octet-stream")
-        let (final_bytes, final_ct) = match structure_opt {
-          Some(st) => apply_structure_extraction(raw_bytes, st)
-          None => (raw_bytes, default_ct)
+        let (final_bytes, final_ct) = if up_resp.status >= 200 &&
+          up_resp.status < 300 {
+          match structure_opt {
+            Some(st) => apply_structure_extraction(raw_bytes, st)
+            None => (raw_bytes, default_ct)
+          }
+        } else {
+          (raw_bytes, default_ct)
         }
-        {
+        let entry : CachedProxyResponse = {
           status: up_resp.status,
           upstream_status: up_resp.status,
           response_mode,
@@ -656,12 +709,22 @@ async fn dispatch_proxy_request(
           headers: clean_hdrs.entries(),
           body: final_bytes,
         }
+        if up_resp.status < 200 || up_resp.status >= 300 {
+          raise NonCacheableProxyResponse::NonCacheable(entry)
+        }
+        entry
       },
-    )
+    ) catch {
+      NonCacheableProxyResponse::NonCacheable(entry) => {
+        cache_status = "BYPASS"
+        entry
+      }
+      err => raise err
+    }
     let out_hdrs = @http.Headers::Headers(entries=loaded.headers)
     out_hdrs.set("content-type", loaded.content_type[:])
     out_hdrs.set("x-proxy-response-mode", loaded.response_mode[:])
-    out_hdrs.set("x-proxy-cache", "MISS")
+    out_hdrs.set("x-proxy-cache", cache_status[:])
     out_hdrs.set(
       "x-proxy-upstream-status",
       loaded.upstream_status.to_string()[:],
@@ -692,6 +755,7 @@ async fn dispatch_proxy_request(
     up_req,
     @runtime.HttpSendOptions::HttpSendOptions(
       follow_redirects=transport.follow_redirects,
+      on_redirect=redirect_guard,
       stream_response=want_stream,
       total_timeout_ms?=transport.total_timeout_ms,
       idle_read_timeout_ms?=transport.idle_read_timeout_ms,
@@ -699,18 +763,22 @@ async fn dispatch_proxy_request(
       decompress=!want_stream,
     ),
   ) catch {
-    @runtime.RuntimeError::Timeout(msg) =>
+    @runtime.RuntimeError::Timeout(_) =>
       raise @ciallo.HttpError::custom(
         status=504,
         code="PROXY_UPSTREAM_TIMEOUT",
-        message=msg,
+        message="upstream proxy request timed out (traceId=\{trace_id})",
       )
-    err =>
+    err => {
+      println(
+        "[WARN] service_center: upstream proxy request failed (traceId=\{trace_id}): \{Repr(err)}",
+      )
       raise @ciallo.HttpError::custom(
         status=502,
         code="PROXY_UPSTREAM_ERROR",
-        message="upstream proxy request failed: \{Repr(err)}",
+        message="upstream proxy request failed (traceId=\{trace_id})",
       )
+    }
   }
   let out_hdrs = @http.filter_hop_by_hop_headers(up_resp.headers)
   out_hdrs.set("x-proxy-response-mode", response_mode[:])

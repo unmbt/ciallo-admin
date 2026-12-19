@@ -89,14 +89,16 @@ pub fn mount_auth_routes(
             code="INVALID_CREDENTIALS",
           )
         }
-        // Update last_login metadata directly without overwriting updated_by/updated_at audit
+        // Update last_login metadata via `without_audit()` so AuditHook does not overwrite `updated_at`/`updated_by`
         let now_ms = auth_ctx.clock.now_ms()
         let ip_val = match ip {
           Some(s) => @orm_schema.SqlValue::Text(s)
           None => @orm_schema.SqlValue::Null
         }
         ignore(
-          auth_ctx.db.update(
+          auth_ctx.db
+          .without_audit()
+          .update(
             @orm_ast.UpdateAst::UpdateAst(
               table="sys_user",
               assignments=[
@@ -183,8 +185,6 @@ pub fn mount_auth_routes(
             options=@ciallo.RouteOptions::RouteOptions(
               operation_id="auth_logout",
               summary="Revoke current session token",
-              bearer_auth=true,
-              before_handle=[@security.require_authenticated()],
             ),
           ),
         )
@@ -265,8 +265,6 @@ pub fn mount_auth_routes(
             options=@ciallo.RouteOptions::RouteOptions(
               operation_id="auth_open_safe",
               summary="Verify password to unlock one-time secondary safe auth",
-              bearer_auth=true,
-              before_handle=[@security.require_authenticated()],
             ),
           ),
         )
@@ -293,8 +291,6 @@ pub fn mount_auth_routes(
             options=@ciallo.RouteOptions::RouteOptions(
               operation_id="auth_current_user",
               summary="Get current user profile, roles, permissions, and nav menus",
-              bearer_auth=true,
-              before_handle=[@security.require_authenticated()],
             ),
           ),
         )
@@ -314,8 +310,6 @@ pub fn mount_auth_routes(
             options=@ciallo.RouteOptions::RouteOptions(
               operation_id="auth_nav_menus",
               summary="Get dynamic authorized sidebar navigation menu tree",
-              bearer_auth=true,
-              before_handle=[@security.require_authenticated()],
             ),
           ),
         )

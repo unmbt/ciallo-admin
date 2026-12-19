@@ -5,6 +5,7 @@ fn mount_dict_type_routes(
   id_factory : @common.IdFactory,
   clock : &@ciallo.Clock,
   require_auth : Bool,
+  repeat_guard : (async (@ciallo.Context) -> @http.Response?)?,
 ) -> Unit raise @ciallo.AppBuildError {
 
   // 1. GET /system/dict-types/list
@@ -243,8 +244,9 @@ fn mount_dict_type_routes(
         summary="Create a new dictionary type",
         tags=["system-dict-type"],
         bearer_auth=require_auth,
-        before_handle=@common.perm_guards(
-          "system:dict-type:create", require_auth,
+        before_handle=@common.with_optional_guard(
+          @common.perm_guards("system:dict-type:create", require_auth),
+          repeat_guard,
         ),
       ),
     ),

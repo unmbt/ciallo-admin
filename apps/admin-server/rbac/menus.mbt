@@ -359,7 +359,10 @@ fn mount_menu_routes(
         operation_id="system_menu_create",
         summary="Create a directory, menu, or button permission point",
         bearer_auth=true,
-        before_handle=[@security.require_permission("system:menu:create")],
+        before_handle=@common.with_optional_guard(
+          [@security.require_permission("system:menu:create")],
+          auth_ctx.repeat_guard,
+        ),
       ),
     ),
   )
@@ -379,18 +382,15 @@ fn mount_menu_routes(
         if next_parent != existing.parent_id {
           validate_menu_parent(auth_ctx.db, Some(mid), next_parent)
         }
+        let next_menu_name = req.menu_name.trim().to_owned()
+        if next_menu_name.is_empty() {
+          raise @common.err_bad_request("menuName cannot be blank")
+        }
         let conn = @common.db_with_actor(
           auth_ctx.db,
           @auth.current_actor_id(ctx),
           now_ms=auth_ctx.clock.now_ms(),
         )
-        let opt_str = fn(v : String?) -> @orm_schema.SqlValue {
-          match v {
-            Some(s) if !s.trim().is_empty() =>
-              @orm_schema.SqlValue::Text(s.trim().to_owned())
-            _ => @orm_schema.SqlValue::Null
-          }
-        }
         conn.transaction(tx => {
           ignore(
             tx.update(
@@ -401,15 +401,30 @@ fn mount_menu_routes(
                   ("menu_type", p_val(@orm_schema.SqlValue::Text(mtype))),
                   (
                     "menu_name",
+                    p_val(@orm_schema.SqlValue::Text(next_menu_name)),
+                  ),
+                  (
+                    "route_path",
                     p_val(
-                      @orm_schema.SqlValue::Text(
-                        req.menu_name.trim().to_owned(),
+                      @common.merge_opt_text(
+                        req.route_path,
+                        existing.route_path,
                       ),
                     ),
                   ),
-                  ("route_path", p_val(opt_str(req.route_path))),
-                  ("permission_code", p_val(opt_str(req.permission_code))),
-                  ("icon", p_val(opt_str(req.icon))),
+                  (
+                    "permission_code",
+                    p_val(
+                      @common.merge_opt_text(
+                        req.permission_code,
+                        existing.permission_code,
+                      ),
+                    ),
+                  ),
+                  (
+                    "icon",
+                    p_val(@common.merge_opt_text(req.icon, existing.icon)),
+                  ),
                   (
                     "sort_order",
                     p_val(
@@ -450,8 +465,19 @@ fn mount_menu_routes(
                       ),
                     ),
                   ),
-                  ("external_url", p_val(opt_str(req.external_url))),
-                  ("remark", p_val(opt_str(req.remark))),
+                  (
+                    "external_url",
+                    p_val(
+                      @common.merge_opt_text(
+                        req.external_url,
+                        existing.external_url,
+                      ),
+                    ),
+                  ),
+                  (
+                    "remark",
+                    p_val(@common.merge_opt_text(req.remark, existing.remark)),
+                  ),
                 ],
                 where_clause=eq_id_not_deleted("sys_menu", mid),
               ),
@@ -482,25 +508,25 @@ fn mount_menu_routes(
         if load_menu_by_id(auth_ctx.db, mid) is None {
           raise @common.err_not_found("menu not found")
         }
-        let children : Array[@orm_schema.SqlRow] = auth_ctx.db.find_all(
-          @orm_ast.SelectAst::SelectAst(
-            from_table="sys_menu",
-            soft_delete_col="deleted",
-            where_clause=@orm_ast.col("parent_id").eq(mid),
-            limit=1,
-          ),
-        )
-        if !children.is_empty() {
-          raise @common.err_reference_exists(
-            "cannot delete menu node while child items exist",
-          )
-        }
         let conn = @common.db_with_actor(
           auth_ctx.db,
           @auth.current_actor_id(ctx),
           now_ms=auth_ctx.clock.now_ms(),
         )
         conn.transaction(tx => {
+          let children : Array[@orm_schema.SqlRow] = tx.find_all(
+            @orm_ast.SelectAst::SelectAst(
+              from_table="sys_menu",
+              soft_delete_col="deleted",
+              where_clause=@orm_ast.col("parent_id").eq(mid),
+              limit=1,
+            ),
+          )
+          if !children.is_empty() {
+            raise @common.err_reference_exists(
+              "cannot delete menu node while child items exist",
+            )
+          }
           ignore(
             tx.delete(
               @orm_ast.DeleteAst::DeleteAst(

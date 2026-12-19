@@ -364,8 +364,22 @@ pub async fn migrate_and_seed(
     handle.driver,
     migrations_for(dialect),
   )
-  let hasher = @security.Argon2idHasher::Argon2idHasher()
-  let admin_hash = hasher.hash_password_auto(admin_init_password)
+  // CA-11: Evaluate Argon2id lazily only when seed `0002_rbac_core` has not yet been applied
+  let needs_admin_hash = try {
+    let rows = handle.driver.query_rows(
+      "SELECT name FROM _ciallo_seeds WHERE name = ? LIMIT 1",
+      [@orm_schema.SqlValue::Text("0002_rbac_core")],
+    )
+    rows.is_empty()
+  } catch {
+    _ => true
+  }
+  let admin_hash = if needs_admin_hash {
+    let hasher = @security.Argon2idHasher::Argon2idHasher()
+    hasher.hash_password_auto(admin_init_password)
+  } else {
+    ""
+  }
   let applied_seeds = @migrate.run_seeds(
     handle.driver,
     initial_seeds(dialect, admin_password_hash=admin_hash, now_ms~),

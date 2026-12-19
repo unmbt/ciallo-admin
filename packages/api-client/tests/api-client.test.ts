@@ -122,7 +122,7 @@ describe('createAdminApiClient', () => {
     assert.equal(seenUrl, 'https://admin.example.test/api/v1/system/users?pageNum=1&pageSize=20')
   })
 
-  it('broadcasts 401 unauthorized and honors meta.silent', async () => {
+  it('coordinates Eden onUnauthorized, suppresses onErrorMessage by default on 401, and honors meta.silent / skipUnauthorized', async () => {
     const broadcastEvents: ErrorContext[] = []
     const unsubscribe = onAdminUnauthorized((ctx) => {
       broadcastEvents.push(ctx)
@@ -132,6 +132,7 @@ describe('createAdminApiClient', () => {
     let callbackCount = 0
 
     try {
+      // Default: suppressOnErrorWhenUnauthorized = true -> 401 triggers onUnauthorized + broadcast, NOT onErrorMessage
       const client = createAdminApiClient({
         baseUrl: 'https://admin.example.test',
         onUnauthorized: () => {
@@ -150,19 +151,53 @@ describe('createAdminApiClient', () => {
           }),
       })
 
-      const resSilent = await client.safe.systemInfo.get({
-        meta: { silent: true },
-      })
-      assert.equal(resSilent.ok, false)
+      const resDefault = await client.safe.systemInfo.get()
+      assert.equal(resDefault.ok, false)
       assert.equal(callbackCount, 1)
       assert.equal(broadcastEvents.length, 1)
       assert.equal(messages.length, 0)
 
-      const resLoud = await client.safe.systemInfo.get()
-      assert.equal(resLoud.ok, false)
-      assert.equal(callbackCount, 2)
-      assert.equal(broadcastEvents.length, 2)
+      // skipUnauthorized: true (e.g. login form wrong credentials) skips onUnauthorized and delivers onErrorMessage
+      const resSkipUnauth = await client.safe.systemInfo.get({
+        meta: { skipUnauthorized: true },
+      })
+      assert.equal(resSkipUnauth.ok, false)
+      assert.equal(callbackCount, 1)
+      assert.equal(broadcastEvents.length, 1)
       assert.deepEqual(messages, ['Token expired'])
+
+      // Explicit suppressOnErrorWhenUnauthorized: false invokes BOTH onUnauthorized and onErrorMessage (unless silent)
+      const loudMessages: string[] = []
+      const loudClient = createAdminApiClient({
+        baseUrl: 'https://admin.example.test',
+        suppressOnErrorWhenUnauthorized: false,
+        onUnauthorized: () => {
+          callbackCount += 1
+        },
+        onErrorMessage: (msg) => {
+          loudMessages.push(msg)
+        },
+        fetch: async () =>
+          problemResponse({
+            type: 'about:blank',
+            title: 'Unauthorized',
+            status: 401,
+            detail: 'Token expired',
+            code: 'UNAUTHORIZED',
+          }),
+      })
+
+      const resSilent = await loudClient.safe.systemInfo.get({
+        meta: { silent: true },
+      })
+      assert.equal(resSilent.ok, false)
+      assert.equal(callbackCount, 2)
+      assert.equal(loudMessages.length, 0)
+
+      const resLoud = await loudClient.safe.systemInfo.get()
+      assert.equal(resLoud.ok, false)
+      assert.equal(callbackCount, 3)
+      assert.deepEqual(loudMessages, ['Token expired'])
     }
     finally {
       unsubscribe()

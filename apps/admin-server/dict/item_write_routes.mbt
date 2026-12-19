@@ -5,6 +5,7 @@ fn mount_dict_item_write_routes(
   id_factory : @common.IdFactory,
   clock : &@ciallo.Clock,
   require_auth : Bool,
+  repeat_guard : (async (@ciallo.Context) -> @http.Response?)?,
 ) -> Unit raise @ciallo.AppBuildError {
   // 12. POST /system/dict-types/:id/items
   ignore(
@@ -100,8 +101,9 @@ fn mount_dict_item_write_routes(
         summary="Create a new dictionary item",
         tags=["system-dict-item"],
         bearer_auth=require_auth,
-        before_handle=@common.perm_guards(
-          "system:dict-item:create", require_auth,
+        before_handle=@common.with_optional_guard(
+          @common.perm_guards("system:dict-item:create", require_auth),
+          repeat_guard,
         ),
       ),
     ),

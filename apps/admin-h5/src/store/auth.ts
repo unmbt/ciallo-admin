@@ -17,6 +17,7 @@ export const useAuthStore = defineStore('h5-auth', () => {
   const navMenus = ref<NavMenuItem[]>([])
   const initialized = ref<boolean>(false)
   const loading = ref<boolean>(false)
+  const lastAuthError = ref<string>('')
 
   const isAuthenticated = computed<boolean>(() => token.value.length > 0)
   const displayName = computed<string>(
@@ -50,6 +51,7 @@ export const useAuthStore = defineStore('h5-auth', () => {
     isSuperAdmin.value = false
     navMenus.value = []
     initialized.value = false
+    lastAuthError.value = ''
     tokenManager.clearToken()
   }
 
@@ -82,15 +84,27 @@ export const useAuthStore = defineStore('h5-auth', () => {
       return null
     }
     loading.value = true
+    lastAuthError.value = ''
     try {
-      const data = await api.auth.currentUser({
+      const res = await api.safe.auth.currentUser({
         meta: { silent: true },
       })
-      applyCurrentUser(data)
-      return data
+      if (!res.ok) {
+        if (res.status === 401) {
+          clearSession()
+        }
+        else {
+          lastAuthError.value = res.status >= 500
+            ? 'Server temporarily unavailable, please retry.'
+            : 'Network error, please check connection and retry.'
+        }
+        return null
+      }
+      applyCurrentUser(res.data)
+      return res.data
     }
     catch {
-      clearSession()
+      lastAuthError.value = 'Network error, please check connection and retry.'
       return null
     }
     finally {
@@ -135,6 +149,7 @@ export const useAuthStore = defineStore('h5-auth', () => {
     navMenus,
     initialized,
     loading,
+    lastAuthError,
     isAuthenticated,
     displayName,
     setToken,

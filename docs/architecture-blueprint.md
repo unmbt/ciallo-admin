@@ -793,14 +793,14 @@ CREATE TABLE IF NOT EXISTS `sc_auth_credential` (
 | :--- | :--- | :--- | :--- | :--- |
 | `POST /api/v1/system/files/upload` | `system_file_upload` | Login (`system:file:upload` optional) | `multipart/form-data` (`file`, optional `storageId`) | `201` `FileInfoResp` |
 | `GET /api/v1/system/files` | `system_file_page` | `system:file:query` | Query `FilePageQuery` (`page_num`, `page_size`, `keyword`, `storage_id`) | `PageResult[FileInfoResp]` |
-| `GET /api/v1/system/files/:id` | `system_file_get` | Login | Path `id` | `FileInfoResp` |
-| `POST /api/v1/system/files/batch` | `system_file_batch` | Login | `BatchIdsReq` | `Array[FileInfoResp]` |
+| `GET /api/v1/system/files/:id` | `system_file_get` | `system:file:query` or owner (`created_by`) | Path `id` | `FileInfoResp` |
+| `POST /api/v1/system/files/batch` | `system_file_batch` | `system:file:query` or owner (`created_by`) | `BatchIdsReq` | `Array[FileInfoResp]` |
 | `DELETE /api/v1/system/files/:id` | `system_file_delete` | `system:file:delete` | Path `id` | `204` |
-| `GET /api/v1/system/files/:id/preview` | `system_file_preview` | Login | Header `Range` / `If-None-Match` | Binary (`200`/`206`/`304`/`416`, `inline` for safe MIME + `nosniff`) |
-| `GET /api/v1/system/files/:id/download` | `system_file_download` | Login | Header `Range` | Binary (`attachment`) |
+| `GET /api/v1/system/files/:id/preview` | `system_file_preview` | `system:file:query` or owner (`created_by`) | Header `Range` / `If-None-Match` | Binary (`200`/`206`/`304`/`416`, `inline` for safe MIME + `nosniff`) |
+| `GET /api/v1/system/files/:id/download` | `system_file_download` | `system:file:query` or owner (`created_by`) | Header `Range` | Binary (`attachment`) |
 | `GET /api/v1/system/files/storages` | `system_file_list_storages` | `system:file:storage:query` | — | `Array[StorageInstanceResp]` (never returns secret values) |
 | `POST /api/v1/system/files/storages` | `system_file_upsert_storage` | `system:file:storage:manage` + **SafeAuth** | `UpsertStorageReq` | `StorageInstanceResp` |
-| `PUT /api/v1/system/files/storages/:storage_id/default` | `system_file_set_default_storage` | `system:file:storage:manage` | Path `storage_id` | `204` |
+| `PUT /api/v1/system/files/storages/:storage_id/default` | `system_file_set_default_storage` | `system:file:storage:manage` + **SafeAuth** | Path `storage_id` | `204` |
 
 #### Tag `system-log` (`client.systemLog.*`)
 | Method & Path | `operation_id` | Auth / Perm | Request | Response |

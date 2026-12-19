@@ -144,10 +144,10 @@ fn opt_text(v : String?, max_len : Int32) -> @orm_schema.SqlValue {
       let trimmed = s.trim().to_owned()
       if trimmed.is_empty() {
         @orm_schema.SqlValue::Null
-      } else if trimmed.length() <= max_len {
-        @orm_schema.SqlValue::Text(trimmed)
       } else {
-        @orm_schema.SqlValue::Text(trimmed[:max_len].to_owned())
+        @orm_schema.SqlValue::Text(
+          @common.truncate_codepoints(trimmed, max_len),
+        )
       }
     }
     None => @orm_schema.SqlValue::Null
@@ -172,7 +172,7 @@ pub async fn record_op_log(
   input : OpLogInput,
 ) -> Int64 raise @codec.DataError {
   let now_ms = clock.now_ms()
-  let id = id_factory.next_id() catch { _ => now_ms * 1000L + 1L }
+  let id = id_factory.next_id_or_fallback(now_ms)
   let masked_params : String? = match input.request_params {
     Some(raw) if !raw.trim().is_empty() =>
       Some(sanitize_json_text(raw, max_len=8192))
@@ -236,7 +236,7 @@ pub async fn record_login_log(
   input : LoginLogInput,
 ) -> Int64 raise @codec.DataError {
   let now_ms = clock.now_ms()
-  let id = id_factory.next_id() catch { _ => now_ms * 1000L + 1L }
+  let id = id_factory.next_id_or_fallback(now_ms)
   let append_db = @common.db_append_only(db)
   ignore(
     @orm_query.raw_exec(
@@ -290,7 +290,7 @@ pub fn OpLogHookOptions::OpLogHookOptions(
   capture_methods~ : Array[String] = ["POST", "PUT", "PATCH", "DELETE"],
   skip_path_prefixes~ : Array[String] = [
     "/api/v1/system/logs/actions", "/system/logs/actions", "/api/v1/auth/login",
-    "/auth/login",
+    "/auth/login", "/api/v1/auth/open-safe", "/auth/open-safe",
   ],
   max_body_bytes~ : Int32 = 8192,
 ) -> OpLogHookOptions {
@@ -389,7 +389,10 @@ fn capture_request_params(
     @http.Body::Text(s) =>
       if s.length() > max_body_bytes {
         out["body"] = Json::string(
-          sanitize_json_text(s[:max_body_bytes], max_len=max_body_bytes),
+          sanitize_json_text(
+            @common.truncate_codepoints(s, max_body_bytes),
+            max_len=max_body_bytes,
+          ),
         )
         capture_failed = true
       } else {

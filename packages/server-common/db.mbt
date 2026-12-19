@@ -29,6 +29,10 @@ pub fn enterprise_hooks() -> Array[&@orm_query.QueryHook] {
       created_by_col="created_by",
       updated_by_col="updated_by",
       timestamp_unit=@orm_query.TimestampUnit::Millis,
+      exclude_tables=[
+        "sys_user_role", "sys_role_menu", "sys_rbac_revision", "sys_job_lease", "sys_op_log",
+        "sys_login_log", "sys_action_log", "sys_job_log", "sc_config_revision", "sc_auth_credential",
+      ],
     )
     as &@orm_query.QueryHook,
     @orm_query.SoftDeleteHook::SoftDeleteHook(

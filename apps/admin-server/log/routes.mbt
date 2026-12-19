@@ -371,7 +371,7 @@ pub fn mount_log_routes(
               page_params.push(
                 ("lim", @orm_schema.SqlValue::Int32(pg.page_size)),
               )
-              page_params.push(("off", @orm_schema.SqlValue::Int32(pg.offset)))
+              page_params.push(("off", @orm_schema.SqlValue::Int64(pg.offset)))
               let rows = @orm_query.raw_query(
                 append_db,
                 "SELECT id, operate_at, application_name, operator_id, operator_name, operator_nickname, module, title, op_type, target_id, request_method, request_path, client_ip, trace_id, duration_ms, status, error_code, error_summary FROM sys_op_log\{where_sql} ORDER BY operate_at DESC, id DESC LIMIT :lim OFFSET :off",
@@ -500,7 +500,7 @@ pub fn mount_log_routes(
               page_params.push(
                 ("lim", @orm_schema.SqlValue::Int32(pg.page_size)),
               )
-              page_params.push(("off", @orm_schema.SqlValue::Int32(pg.offset)))
+              page_params.push(("off", @orm_schema.SqlValue::Int64(pg.offset)))
               let rows = @orm_query.raw_query(
                 append_db,
                 "SELECT id, login_at, application_name, operator_id, operator_name, operator_nickname, attempted_username, login_method, status, failure_reason, error_code, duration_ms, client_ip, client_app, user_agent, trace_id FROM sys_login_log\{where_sql} ORDER BY login_at DESC, id DESC LIMIT :lim OFFSET :off",
@@ -686,7 +686,7 @@ pub fn mount_log_routes(
               page_params.push(
                 ("lim", @orm_schema.SqlValue::Int32(pg.page_size)),
               )
-              page_params.push(("off", @orm_schema.SqlValue::Int32(pg.offset)))
+              page_params.push(("off", @orm_schema.SqlValue::Int64(pg.offset)))
               let rows = @orm_query.raw_query(
                 append_db,
                 "SELECT id, operator_id, operator_name, event_id, occurred_at, received_at, event_type, action_code, action_name, target_id, page_path, result, client_app, trace_id FROM sys_action_log\{where_sql} ORDER BY received_at DESC, id DESC LIMIT :lim OFFSET :off",

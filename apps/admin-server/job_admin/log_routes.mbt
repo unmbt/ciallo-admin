@@ -261,12 +261,17 @@ fn mount_job_log_routes(
               next_runs_ms: runs,
             }
           }
-          Err(err) =>
+          Err(err) => {
+            let msg = match err {
+              @queue.QueueError::InvalidCron(m) => m
+              _ => "invalid cron expression"
+            }
             @common.CronPreviewResp::{
               valid: false,
-              error_message: Some("\{Repr(err)}"),
+              error_message: Some(msg),
               next_runs_ms: [],
             }
+          }
         }
       },
       options=@ciallo.RouteOptions::RouteOptions(

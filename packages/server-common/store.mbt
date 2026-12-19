@@ -80,10 +80,15 @@ impl @runtime.DistributedLockLease for SysJobLeaseLockLease with fn release(
   if self.released {
     return false
   }
-  self.released = true
-  db_lease_release(self.driver, lock_key=self.lock_key, owner=self.owner) catch {
+  let ok = db_lease_release(
+    self.driver,
+    lock_key=self.lock_key,
+    owner=self.owner,
+  ) catch {
     err => raise data_err_to_runtime(err)
   }
+  self.released = true
+  ok
 }
 
 ///|

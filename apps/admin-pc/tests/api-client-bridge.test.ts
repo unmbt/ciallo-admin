@@ -198,10 +198,28 @@ describe('api ui-bridge & client wiring', () => {
     await options.onSafeAuthRequired?.(blankScopeCtx)
     expect(prompter).toHaveBeenLastCalledWith({ scope: undefined, detail: 'Confirm' })
 
-    // onErrorMessage routes to bridge.message.error
+    // onErrorMessage suppresses 401 (handled by onUnauthorized redirect) unless skipUnauthorized is true,
+    // and routes non-401 errors to bridge.message.error
     const { bridge, message } = createMockBridge()
     bridgeMod.setNaiveUiBridge(bridge)
-    options.onErrorMessage?.('Request failed', unauthCtx)
+    options.onErrorMessage?.('Session expired', unauthCtx)
+    expect(message.error).not.toHaveBeenCalled()
+
+    const err500Ctx = createErrorContext({ status: 500 })
+    options.onErrorMessage?.('Request failed', err500Ctx)
     expect(message.error).toHaveBeenCalledWith('Request failed')
+
+    const login401Ctx = createErrorContext({
+      status: 401,
+      request: {
+        url: '/api/v1/auth/login',
+        path: '/api/v1/auth/login',
+        method: 'POST',
+        headers: {},
+        meta: { skipUnauthorized: true },
+      } as ErrorContext['request'],
+    })
+    options.onErrorMessage?.('Invalid credentials', login401Ctx)
+    expect(message.error).toHaveBeenCalledWith('Invalid credentials')
   })
 })

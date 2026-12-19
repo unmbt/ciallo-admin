@@ -2,7 +2,7 @@ import { createRouter, createWebHistory } from 'vue-router'
 import { handleHotUpdate, routes } from 'vue-router/auto-routes'
 import { setupLayouts } from 'virtual:generated-layouts'
 import NProgress from 'nprogress'
-import { isRoutePermitted, normalizePath } from '@web/common'
+import { isRoutePermitted, normalizePath, sanitizeRedirect } from '@web/common'
 import { getNaiveUiBridge, registerUnauthorizedHandler } from '@/api/ui-bridge'
 import { i18n } from '@/locales'
 import { localizeMenuRouteTitle } from '@/router/menu'
@@ -106,11 +106,7 @@ export function setupRouterGuards(): void {
       if (authStore.isLoggedIn) {
         const ok = await authStore.initUserInfo()
         if (ok) {
-          const redirect
-            = typeof to.query.redirect === 'string' && to.query.redirect.startsWith('/')
-              ? to.query.redirect
-              : '/home'
-          return redirect
+          return sanitizeRedirect(to.query.redirect, '/home')
         }
       }
       return true

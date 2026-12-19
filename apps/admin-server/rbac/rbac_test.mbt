@@ -259,3 +259,294 @@ test "RoleTreeItem self-referential camelCase round-trip" {
   let rback : @rbac.RoleTreeItem = @json.from_json(rj)
   assert_eq(rback, role_tree)
 }
+
+///|
+async test "CA-01: RBAC prevents non-super-admin privilege escalation via menu grants and ROLE_SUPER_ADMIN assignment" {
+  let handle = @common.open_database(":memory:")
+  defer (@async.protect_from_cancel(() => handle.close()) catch { _ => () })
+  ignore(
+    @common.migrate_and_seed(
+      handle,
+      admin_init_password="admin123",
+      now_ms=1_750_000_000_000L,
+    ),
+  )
+  let clock = @runtime.FixedClock::FixedClock(
+    start_micros=1_750_000_000_000_000L,
+  )
+  let stores = @common.open_runtime_stores(clock~)
+  defer (@async.protect_from_cancel(() => stores.close()) catch { _ => () })
+  let sessions = @security.TokenSessionManager::TokenSessionManager(
+    kv=stores.kv,
+    clock~,
+  )
+  let ids = @common.IdFactory::IdFactory(worker_id=1, now_ms=() => {
+    @runtime.Clock::now_ms(clock)
+  })
+  let auth_ctx = @auth.AuthContext::AuthContext(
+    db=handle.db,
+    sessions~,
+    ids~,
+    clock~,
+  )
+  let app = @ciallo.App::App(clock~)
+    .on_error(@orm_plugin.data_error_mapper)
+    .use_bundle(@auth.build_token_session_bundle(db=handle.db, sessions~))
+  let api = @ciallo.App::App(clock~)
+  @auth.mount_auth_routes(api, auth_ctx)
+  @rbac.mount_rbac_routes(api, auth_ctx)
+  let mounted = app.mount("/api/v1", api)
+  let admin = login_as(mounted, "admin", "admin123")
+
+  let sub_resp = admin.post_json(
+    "/api/v1/system/users",
+    Json::object(
+      Map([
+        ("userName", Json::string("subadmin")),
+        ("nickName", Json::string("Sub Admin")),
+        ("password", Json::string("subadmin123")),
+      ]),
+    ),
+  )
+  assert_eq(sub_resp.status, 201)
+  let sub_id = json_str_field(sub_resp.body.read_all_text(), "userId")
+
+  let vic_resp = admin.post_json(
+    "/api/v1/system/users",
+    Json::object(
+      Map([
+        ("userName", Json::string("victim")),
+        ("nickName", Json::string("Victim User")),
+        ("password", Json::string("victim123")),
+      ]),
+    ),
+  )
+  assert_eq(vic_resp.status, 201)
+  let vic_id = json_str_field(vic_resp.body.read_all_text(), "userId")
+
+  let lim_role_resp = admin.post_json(
+    "/api/v1/system/roles",
+    Json::object(
+      Map([
+        ("roleCode", Json::string("ROLE_SUB_ADMIN")),
+        ("roleName", Json::string("Sub Admin Role")),
+      ]),
+    ),
+  )
+  assert_eq(lim_role_resp.status, 201)
+  let lim_role_id = json_str_field(lim_role_resp.body.read_all_text(), "id")
+
+  let tgt_role_resp = admin.post_json(
+    "/api/v1/system/roles",
+    Json::object(
+      Map([
+        ("roleCode", Json::string("ROLE_TARGET")),
+        ("roleName", Json::string("Target Role")),
+      ]),
+    ),
+  )
+  assert_eq(tgt_role_resp.status, 201)
+  let tgt_role_id = json_str_field(tgt_role_resp.body.read_all_text(), "id")
+
+  let perm_rows : Array[@orm_schema.SqlRow] = @orm_query.raw_query(
+    handle.db,
+    "SELECT id, permission_code FROM sys_menu WHERE deleted = 0 AND permission_code IN ('system:role:assignMenus', 'system:role:assignUsers', 'system:user:assignRole', 'system:user:update', 'system:file:delete')",
+  )
+  let perm_ids : Map[String, String] = Map([])
+  for r in perm_rows {
+    let mid : Int64 = r.decode_by_name("id")
+    let code : String = r.decode_by_name("permission_code")
+    perm_ids[code] = mid.to_string()
+  }
+  let m_assign_menus = perm_ids["system:role:assignMenus"]
+  let m_assign_users = perm_ids["system:role:assignUsers"]
+  let m_assign_role = perm_ids["system:user:assignRole"]
+  let m_user_update = perm_ids["system:user:update"]
+  let m_unowned = perm_ids["system:file:delete"]
+
+  let sa_rows : Array[@orm_schema.SqlRow] = @orm_query.raw_query(
+    handle.db,
+    "SELECT id FROM sys_role WHERE role_code = 'ROLE_SUPER_ADMIN' AND deleted = 0 LIMIT 1",
+  )
+  let sa_role_id = (sa_rows[0].decode_by_name("id") : Int64).to_string()
+
+  assert_eq(
+    admin.put_json(
+      "/api/v1/system/roles/\{lim_role_id}/menus",
+      Json::object(
+        Map([
+          (
+            "menuIds",
+            Json::array([
+              Json::string(m_assign_menus),
+              Json::string(m_assign_users),
+              Json::string(m_assign_role),
+              Json::string(m_user_update),
+            ]),
+          ),
+        ]),
+      ),
+    ).status,
+    204,
+  )
+  assert_eq(
+    admin.put_json(
+      "/api/v1/system/users/\{sub_id}/roles",
+      Json::object(Map([("roleIds", Json::array([Json::string(lim_role_id)]))])),
+    ).status,
+    204,
+  )
+
+  let sub = login_as(mounted, "subadmin", "subadmin123")
+
+  // 1. Subadmin CANNOT grant unowned menu -> 403
+  assert_eq(
+    sub.put_json(
+      "/api/v1/system/roles/\{tgt_role_id}/menus",
+      Json::object(Map([("menuIds", Json::array([Json::string(m_unowned)]))])),
+    ).status,
+    403,
+  )
+  // 2. Subadmin CAN grant subset of own menus -> 204
+  assert_eq(
+    sub.put_json(
+      "/api/v1/system/roles/\{tgt_role_id}/menus",
+      Json::object(
+        Map([("menuIds", Json::array([Json::string(m_assign_menus)]))]),
+      ),
+    ).status,
+    204,
+  )
+  // 3. Subadmin CANNOT modify ROLE_SUPER_ADMIN -> 403
+  assert_eq(
+    sub.put_json(
+      "/api/v1/system/roles/\{sa_role_id}/menus",
+      Json::object(Map([("menuIds", Json::array([]))])),
+    ).status,
+    403,
+  )
+  // 4. Subadmin CANNOT bind self to ROLE_SUPER_ADMIN via PUT /users/:id/roles -> 403
+  assert_eq(
+    sub.put_json(
+      "/api/v1/system/users/\{sub_id}/roles",
+      Json::object(Map([("roleIds", Json::array([Json::string(sa_role_id)]))])),
+    ).status,
+    403,
+  )
+  // 5. Subadmin CANNOT bind victim to ROLE_SUPER_ADMIN via PUT /users/:id roleIds -> 403
+  assert_eq(
+    sub.put_json(
+      "/api/v1/system/users/\{vic_id}",
+      Json::object(
+        Map([
+          ("nickName", Json::string("Escalated")),
+          ("roleIds", Json::array([Json::string(sa_role_id)])),
+        ]),
+      ),
+    ).status,
+    403,
+  )
+  // 6. Subadmin CANNOT add self to ROLE_SUPER_ADMIN via POST /roles/:id/users -> 403
+  assert_eq(
+    sub.post_json(
+      "/api/v1/system/roles/\{sa_role_id}/users",
+      Json::object(Map([("userIds", Json::array([Json::string(sub_id)]))])),
+    ).status,
+    403,
+  )
+  // 7. Subadmin CAN assign tgt_role (subset) to victim -> 204
+  assert_eq(
+    sub.put_json(
+      "/api/v1/system/users/\{vic_id}/roles",
+      Json::object(Map([("roleIds", Json::array([Json::string(tgt_role_id)]))])),
+    ).status,
+    204,
+  )
+
+  // CA-06: Partial update preserves omitted optional fields; blank password/name rejected; duplicate returns 409
+  assert_eq(
+    admin.put_json(
+      "/api/v1/system/users/\{vic_id}",
+      Json::object(
+        Map([
+          ("nickName", Json::string("Victim Named")),
+          ("email", Json::string("victim@example.com")),
+          ("phone", Json::string("13800001111")),
+          ("remark", Json::string("keep-remark")),
+        ]),
+      ),
+    ).status,
+    200,
+  )
+  // Omit email/phone/remark -> must preserve previous values instead of writing NULL
+  assert_eq(
+    admin.put_json(
+      "/api/v1/system/users/\{vic_id}",
+      Json::object(Map([("nickName", Json::string("Victim Updated"))])),
+    ).status,
+    200,
+  )
+  let vic_detail_body = admin.get("/api/v1/system/users/\{vic_id}").body.read_all_text()
+  assert_true(vic_detail_body.contains("victim@example.com"))
+  assert_true(vic_detail_body.contains("13800001111"))
+  assert_true(vic_detail_body.contains("keep-remark"))
+
+  // Blank password rejected with 400
+  assert_eq(
+    admin.post_json(
+      "/api/v1/system/users",
+      Json::object(
+        Map([
+          ("userName", Json::string("blankpw")),
+          ("nickName", Json::string("Blank Pw")),
+          ("password", Json::string("      ")),
+        ]),
+      ),
+    ).status,
+    400,
+  )
+
+  // Duplicate userName returns 409 with friendly code
+  let dup_u = admin.post_json(
+    "/api/v1/system/users",
+    Json::object(
+      Map([
+        ("userName", Json::string("victim")),
+        ("nickName", Json::string("Dup Victim")),
+        ("password", Json::string("secret123")),
+      ]),
+    ),
+  )
+  assert_eq(dup_u.status, 409)
+  assert_true(dup_u.body.read_all_text().contains("USER_NAME_EXISTS"))
+
+  // CA-07: Failed PUT /system/users/:id transaction does NOT burn one-time SafeAuth token
+  let safe_open = admin.post_json(
+    "/api/v1/auth/open-safe",
+    Json::object(Map([("password", Json::string("admin123"))])),
+  )
+  assert_eq(safe_open.status, 204)
+  // Trigger failure via invalid roleId while status=0 -> transaction fails BEFORE SafeAuth is consumed
+  let bad_disable = admin.put_json(
+    "/api/v1/system/users/\{vic_id}",
+    Json::object(
+      Map([
+        ("nickName", Json::string("Victim Updated")),
+        ("status", Json::number(0.0)),
+        ("roleIds", Json::array([Json::string("999999999")])),
+      ]),
+    ),
+  )
+  assert_eq(bad_disable.status, 400)
+  // Same SafeAuth token MUST still be valid for the corrected disable request!
+  let ok_disable = admin.put_json(
+    "/api/v1/system/users/\{vic_id}",
+    Json::object(
+      Map([
+        ("nickName", Json::string("Victim Updated")),
+        ("status", Json::number(0.0)),
+      ]),
+    ),
+  )
+  assert_eq(ok_disable.status, 200)
+}

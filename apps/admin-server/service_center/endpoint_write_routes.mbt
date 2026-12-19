@@ -154,8 +154,9 @@ fn mount_endpoint_write_routes(
         operation_id="service_center_endpoint_create",
         summary="Create a proxy endpoint",
         bearer_auth=req_auth,
-        before_handle=@common.perm_guards(
-          "service-center:interface:create", req_auth,
+        before_handle=@common.with_optional_guard(
+          @common.perm_guards("service-center:interface:create", req_auth),
+          sc_ctx.repeat_guard,
         ),
       ),
     ),
@@ -358,8 +359,9 @@ fn mount_endpoint_write_routes(
         operation_id="service_center_endpoint_update",
         summary="Update a proxy endpoint",
         bearer_auth=req_auth,
-        before_handle=@common.perm_guards(
-          "service-center:interface:update", req_auth,
+        before_handle=@common.with_optional_guard(
+          @common.perm_guards("service-center:interface:update", req_auth),
+          sc_ctx.repeat_guard,
         ),
       ),
     ),

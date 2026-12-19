@@ -7,7 +7,7 @@
 pub(all) struct NormalizedPage {
   page_num : Int32
   page_size : Int32
-  offset : Int32
+  offset : Int64
 }
 
 ///|
@@ -27,7 +27,7 @@ pub fn normalize_page(
     _ => default_size
   }
   let sz = if raw_sz > max_size { max_size } else { raw_sz }
-  { page_num: p, page_size: sz, offset: (p - 1) * sz, }
+  { page_num: p, page_size: sz, offset: (p.to_int64() - 1L) * sz.to_int64(), }
 }
 
 ///|
@@ -61,6 +61,7 @@ pub fn parse_id_param(
 pub struct IdFactory {
   snowflake : @id.SnowflakeGenerator
   uuid : @id.UuidV7Generator
+  priv last_fallback_id : Ref[Int64]
 }
 
 ///|
@@ -73,7 +74,7 @@ pub fn IdFactory::IdFactory(
     now_ms~,
   )
   let uuid = @id.UuidV7Generator::UuidV7Generator(now_ms~)
-  { snowflake, uuid, }
+  { snowflake, uuid, last_fallback_id: { val: 0L, }, }
 }
 
 ///|
@@ -82,8 +83,73 @@ pub fn IdFactory::next_id(self : IdFactory) -> Int64 raise @id.IdError {
 }
 
 ///|
+/// Generates a Snowflake ID, falling back to a strictly monotonic timestamp-seeded
+/// sequence that never collides within the same millisecond or across clock regression.
+pub fn IdFactory::next_id_or_fallback(
+  self : IdFactory,
+  now_ms : Int64,
+) -> Int64 {
+  self.next_id() catch {
+    _ => {
+      let base = if now_ms > 0L { now_ms * 1000L + 1L } else { 1L }
+      let next = if base <= self.last_fallback_id.val {
+        self.last_fallback_id.val + 1L
+      } else {
+        base
+      }
+      self.last_fallback_id.val = next
+      next
+    }
+  }
+}
+
+///|
 pub fn IdFactory::next_uuid(self : IdFactory) -> String {
   self.uuid.next().to_string()
+}
+
+///|
+/// Truncates `raw` to at most `max_len` Unicode scalar codepoints without splitting
+/// UTF-16 surrogate pairs (e.g. 4-byte Emoji) and without exceeding DB column bounds.
+pub fn truncate_codepoints(raw : StringView, max_len : Int32) -> String {
+  if max_len <= 0 {
+    return ""
+  }
+  let sb = StringBuilder()
+  let mut count : Int32 = 0
+  for ch in raw {
+    if count >= max_len {
+      break
+    }
+    sb.write_char(ch)
+    count = count + 1
+  }
+  sb.to_string()
+}
+
+///|
+/// Partial-update helper for optional text columns (`CA-06`):
+/// - `None` preserves `existing_val`
+/// - `Some(s)` trims whitespace and clears to `SqlValue::Null` when empty
+pub fn merge_opt_text(
+  req_val : String?,
+  existing_val : String?,
+) -> @orm_schema.SqlValue {
+  match req_val {
+    None =>
+      match existing_val {
+        Some(prev) => @orm_schema.SqlValue::Text(prev)
+        None => @orm_schema.SqlValue::Null
+      }
+    Some(s) => {
+      let trimmed = s.trim().to_owned()
+      if trimmed.is_empty() {
+        @orm_schema.SqlValue::Null
+      } else {
+        @orm_schema.SqlValue::Text(trimmed)
+      }
+    }
+  }
 }
 
 ///|
@@ -205,6 +271,39 @@ pub fn and_expr(prev : @orm_ast.Expr?, next : @orm_ast.Expr) -> @orm_ast.Expr {
 }
 
 ///|
+/// Resolves the current authenticated actor ID from session/principal, falling back to `"system"`.
+pub fn current_actor_id(ctx : @ciallo_core.Context) -> String {
+  match ctx.get(@security.token_session_key) {
+    Some(s) if !s.subject.is_empty() => s.subject
+    _ =>
+      match ctx.get_state(@security.principal_key) {
+        Some(p) if !p.subject.is_empty() => p.subject
+        _ => "system"
+      }
+  }
+}
+
+///|
+/// Checks whether `session` holds `perm` (exact match, `*`, `*:*:*`, or `prefix:*` wildcard).
+pub fn has_session_permission(
+  session : @security.TokenSessionRecord,
+  perm : String,
+) -> Bool {
+  for granted in session.permissions {
+    if granted == perm || granted == "*" || granted == "*:*:*" {
+      return true
+    }
+    if granted.has_suffix(":*") {
+      let prefix = granted[:granted.length() - 1]
+      if perm.has_prefix(prefix) {
+        return true
+      }
+    }
+  }
+  false
+}
+
+///|
 /// Builds a permission `before_handle` guard array when `require_auth` is enabled.
 pub fn perm_guards(
   perm : String,
@@ -214,6 +313,22 @@ pub fn perm_guards(
     [@security.require_permission(perm)]
   } else {
     []
+  }
+}
+
+///|
+/// Appends an optional route-level guard (e.g. `repeat_submit_guard`) to a `before_handle` list.
+pub fn with_optional_guard(
+  guards : Array[async (@ciallo_core.Context) -> @http.Response?],
+  extra : (async (@ciallo_core.Context) -> @http.Response?)?,
+) -> Array[async (@ciallo_core.Context) -> @http.Response?] {
+  match extra {
+    Some(g) => {
+      let out = guards.copy()
+      out.push(g)
+      out
+    }
+    None => guards
   }
 }
 

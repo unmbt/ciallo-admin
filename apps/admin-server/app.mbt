@@ -195,6 +195,7 @@ pub fn validate_admin_config(
 }
 
 ///|
+#ciallo.schema
 #derive(FromJson)
 priv struct RawAdminConfig {
   app_env : String?
@@ -218,40 +219,6 @@ priv struct RawAdminConfig {
   session_ttl_secs : Int32?
   safe_auth_ttl_secs : Int32?
   application_name : String?
-}
-
-///|
-impl @ciallo.Schema for RawAdminConfig with fn schema_node(_proxy) -> @ciallo.SchemaNode {
-  let opt = (name : String, node : @ciallo.SchemaNode) => {
-    @ciallo.ObjectField::ObjectField(name, node, required=false)
-  }
-  let str = @ciallo.SchemaNode::string()
-  let int_ = @ciallo.SchemaNode::integer()
-  let bool_ = @ciallo.SchemaNode::boolean()
-  let str_arr = @ciallo.SchemaNode::array(str)
-  @ciallo.SchemaNode::object([
-    opt("app_env", str),
-    opt("host", str),
-    opt("port", int_),
-    opt("worker_id", int_),
-    opt("db_url", str),
-    opt("redis_url", str),
-    opt("aead_master_key", str),
-    opt("aead_key_id", str),
-    opt("storage_local_root", str),
-    opt("job_server_url", str),
-    opt("job_server_token", str),
-    opt("cors_allowed_origins", str_arr),
-    opt("cors_allow_localhost_any_port", bool_),
-    opt("trust_proxy", bool_),
-    opt("trusted_proxy_cidrs", str_arr),
-    opt("proxy_allowed_hosts", str_arr),
-    opt("max_concurrent_requests", int_),
-    opt("admin_init_password", str),
-    opt("session_ttl_secs", int_),
-    opt("safe_auth_ttl_secs", int_),
-    opt("application_name", str),
-  ])
 }
 
 ///|
@@ -351,7 +318,6 @@ pub async fn init_admin_database(
 ///|
 priv struct StorageSyncLifecycle {
   storage : @file.StorageService
-  local_root : String
 }
 
 ///|
@@ -366,20 +332,6 @@ impl @runtime.Lifecycle for StorageSyncLifecycle with fn on_start(self) -> Unit 
       println(
         "[ERROR] admin-server: failed to sync storage instances from DB on start: \{(err : Error).to_string()}",
       )
-  }
-  if self.local_root != "./data/uploads" && !self.local_root.is_empty() {
-    let custom_local = @blob.FsBlobStore::FsBlobStore(
-      root_dir=self.local_root,
-      max_bytes=52_428_800L,
-    )
-    ignore(
-      self.storage.registry.register(
-        instance_id="local-default",
-        custom_local as &@blob.BlobStore,
-        is_default=self.storage.registry.default_instance_id() ==
-          Some("local-default"),
-      ),
-    )
   }
 }
 
@@ -465,6 +417,7 @@ pub fn build_admin_app(
         clock~,
         keyring=effective_keyring,
         http_client?,
+        local_default_root=config.storage_local_root,
       )
   }
   let outbound_client : &@runtime.HttpClient = match http_client {
@@ -472,6 +425,11 @@ pub fn build_admin_app(
     None => default_unavailable_http_client()
   }
 
+  let repeat_guard = @resilience.repeat_submit_guard(
+    kv=effective_kv,
+    interval_ms=2000,
+    key_prefix="ciallo-admin:repeat:",
+  )
   let auth_ctx = @auth.AuthContext::AuthContext(
     db~,
     sessions~,
@@ -479,6 +437,7 @@ pub fn build_admin_app(
     clock~,
     safe_ttl_secs=config.safe_auth_ttl_secs,
     session_ttl_secs=config.session_ttl_secs,
+    repeat_guard~,
   )
   let file_ctx = @file.FileContext::FileContext(db~, ids~, clock~, storage~)
   let sc_ctx = @service_center.ServiceCenterContext::ServiceCenterContext(
@@ -489,6 +448,7 @@ pub fn build_admin_app(
     http_client=outbound_client,
     require_auth=true,
     allowed_upstream_hosts=config.proxy_allowed_hosts,
+    repeat_guard~,
   )
   let job_ctx = @job_admin.JobAdminContext::JobAdminContext(
     db~,
@@ -498,6 +458,7 @@ pub fn build_admin_app(
     job_server_url?=config.job_server_url,
     internal_token?=config.job_server_token.map(s => s.expose()),
     require_auth=true,
+    repeat_guard~,
   )
 
   let limiter = @resilience.ConcurrencyLimiter::ConcurrencyLimiter(
@@ -584,8 +545,7 @@ pub fn build_admin_app(
   ignore(@actuator.mount_actuator(app))
   ignore(
     app.register_lifecycle(
-      StorageSyncLifecycle::{ storage, local_root: config.storage_local_root, }
-      as &@runtime.Lifecycle,
+      StorageSyncLifecycle::{ storage, } as &@runtime.Lifecycle,
     ),
   )
   if manage_resource_lifecycles {
@@ -595,44 +555,7 @@ pub fn build_admin_app(
     }
   }
 
-  let repeat_guard = @resilience.repeat_submit_guard(
-    kv=effective_kv,
-    interval_ms=2000,
-    key_prefix="ciallo-admin:repeat:",
-  )
-  let api = @ciallo.App::App(clock~).on_before_handle(
-    scope=@ciallo.Scope::Global,
-    ctx => {
-      let meth = ctx.request().meth.as_str()
-      let raw_pat = ctx.route_pattern().unwrap_or(ctx.request().url.path)
-      let pat = if raw_pat.has_prefix("/api/v1") {
-        raw_pat[7:].to_owned()
-      } else {
-        raw_pat
-      }
-      let guarded = match (meth, pat) {
-        ("POST", "/system/users")
-        | ("POST", "/system/roles")
-        | ("POST", "/system/menus")
-        | ("POST", "/system/dict-types")
-        | ("POST", "/system/dict-types/:type_id/items")
-        | ("POST", "/system/jobs")
-        | ("POST", "/system/jobs/:id/trigger")
-        | ("POST", "/service-center/services")
-        | ("PUT", "/service-center/services/:id")
-        | ("POST", "/service-center/endpoints")
-        | ("PUT", "/service-center/endpoints/:id")
-        | ("POST", "/service-center/structures")
-        | ("PUT", "/service-center/structures/:id") => true
-        _ => false
-      }
-      if guarded {
-        repeat_guard(ctx)
-      } else {
-        None
-      }
-    },
-  )
+  let api = @ciallo.App::App(clock~)
 
   // Public runtime info route
   ignore(
@@ -661,6 +584,7 @@ pub fn build_admin_app(
     id_factory=ids,
     clock~,
     require_auth=true,
+    repeat_guard~,
   )
   let region_ctx = @region.RegionContext::RegionContext(
     db~,

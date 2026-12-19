@@ -51,6 +51,35 @@ export function isValidSafeRoutePath(value: string): boolean {
 }
 
 /**
+ * Sanitizes a post-login `redirect` query parameter to prevent open redirects (`//evil.com`, `/\evil.com`, `https://evil.com`).
+ * Allows only single-slash relative in-app paths excluding `/login`.
+ */
+export function sanitizeRedirect(raw: unknown, fallback = '/home'): string {
+  if (typeof raw !== 'string')
+    return fallback
+  const trimmed = raw.trim()
+  if (
+    !trimmed.startsWith('/')
+    || trimmed.startsWith('//')
+    || trimmed.startsWith('/\\')
+    || trimmed.includes('\\')
+  ) {
+    return fallback
+  }
+  for (let i = 0; i < trimmed.length; i += 1) {
+    const code = trimmed.charCodeAt(i)
+    if (code <= 0x1F || code === 0x7F) {
+      return fallback
+    }
+  }
+  const pathname = (trimmed.split(/[?#]/, 1)[0] ?? '').toLowerCase()
+  if (pathname === '/login' || pathname.startsWith('/login/')) {
+    return fallback
+  }
+  return trimmed
+}
+
+/**
  * Client-side structural check for 5-field (min hour dom mon dow) or 6-field (sec min hour dom mon dow) cron expressions.
  * Authoritative validation always runs on the backend (`CronExpr::parse_with_seconds`).
  */

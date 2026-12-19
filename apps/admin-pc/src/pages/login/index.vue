@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { extractProblemMessage } from '@ciallo-admin/api-client'
-import { createStorage, useSubmit } from '@web/common'
+import { createStorage, sanitizeRedirect, useSubmit } from '@web/common'
 import { showSuccessMessage } from '@/api/ui-bridge'
 import { SUPPORTED_LOCALES } from '@/locales'
 import type { AppLocale } from '@/locales'
@@ -65,9 +65,15 @@ function handleLocaleSelect(key: string | number): void {
   themeStore.setLocale(String(key) as AppLocale)
 }
 
+const devDemoCreds = import.meta.env.DEV
+  ? { userName: 'admin', password: 'admin123' }
+  : null
+
 function fillDevCredentials(): void {
-  formModel.userName = 'admin'
-  formModel.password = 'admin123'
+  if (!devDemoCreds)
+    return
+  formModel.userName = devDemoCreds.userName
+  formModel.password = devDemoCreds.password
   errorBanner.value = ''
 }
 
@@ -85,10 +91,7 @@ const { busy, submit } = useSubmit(
       loginStorage.remove('rememberUsername')
     }
     showSuccessMessage(`${t('auth.loginSuccess')} · ${authStore.displayName}`)
-    const redirect
-      = typeof route.query.redirect === 'string' && route.query.redirect.startsWith('/')
-        ? route.query.redirect
-        : '/home'
+    const redirect = sanitizeRedirect(route.query.redirect, '/home')
     await router.replace(redirect)
   },
   {
@@ -221,7 +224,7 @@ const { busy, submit } = useSubmit(
           <NCheckbox v-model:checked="rememberMe">
             {{ t('auth.rememberMe') }}
           </NCheckbox>
-          <NButton text type="primary" size="small" @click="fillDevCredentials">
+          <NButton v-if="devDemoCreds" text type="primary" size="small" @click="fillDevCredentials">
             {{ t('auth.devQuickFill') }}
           </NButton>
         </div>
@@ -240,9 +243,10 @@ const { busy, submit } = useSubmit(
       <div
         class="mt-5 flex-between border-t border-divider pt-4 text-xs text-text-3"
       >
-        <span>
-          {{ t('auth.devHintTitle') }}: <code>admin / admin123</code>
+        <span v-if="devDemoCreds">
+          {{ t('auth.devHintTitle') }}: <code>{{ devDemoCreds.userName }} / {{ devDemoCreds.password }}</code>
         </span>
+        <span v-else />
         <a
           href="/docs"
           target="_blank"

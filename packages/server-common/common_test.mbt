@@ -386,3 +386,94 @@ async test "open_runtime_stores standalone memory mode (MemoryKv + in-process & 
   assert_true(dlease.extend_ttl(ttl_ms=8000L))
   assert_true(dlease.release())
 }
+
+///|
+test "CA-03: validate_upstream_url blocks non-standard IPv4, expanded IPv6, userinfo, and private redirects" {
+  let blocked_urls = [
+    "http://127.0.0.1/admin", "http://2130706433/admin", "http://0x7f000001/admin",
+    "http://0177.0.0.1/admin", "http://127.1/admin", "http://10.0.0.1/internal",
+    "http://169.254.169.254/latest/meta-data", "http://[::1]/admin", "http://[0000::1]/admin",
+    "http://[::0:1]/admin", "http://[0:0:0:0:0:ffff:7f00:1]/admin", "http://[0:0:0:0:0:ffff:127.0.0.1]/admin",
+    "http://[::ffff:169.254.169.254]/meta", "http://[fc00::1]/ula", "http://[fe80::1%25eth0]/ll",
+    "http://[64:ff9b::127.0.0.1]/nat64", "http://localhost/local", "http://foo.localhost/local",
+    "http://metadata.google.internal/computeMetadata/v1/", "http://user:pass@example.com/api",
+    "ftp://example.com/file",
+  ]
+  for u in blocked_urls {
+    let ok = try {
+      ignore(@common.validate_upstream_url(u))
+      true
+    } catch {
+      _ => false
+    }
+    assert_false(ok)
+  }
+
+  // Public HTTPS / allowlisted private hosts pass
+  assert_eq(
+    @common.validate_upstream_url("https://api.example.com/v1/"),
+    "https://api.example.com/v1",
+  )
+  assert_eq(
+    @common.validate_upstream_url("http://10.20.0.5:8080/", allowed_hosts=[
+      "10.20.0.0/16",
+    ]),
+    "http://10.20.0.5:8080",
+  )
+
+  // Redirect guard blocks redirects to private hosts and allows public hosts
+  let guard_fn = @common.ssrf_redirect_guard()
+  match
+    guard_fn(1, "https://api.example.com/start", "https://cdn.example.com/next") {
+    @runtime.RedirectDecision::Follow => ()
+    _ => fail("expected public redirect to follow")
+  }
+  match
+    guard_fn(1, "https://api.example.com/start", "http://127.0.0.1:8080/secret") {
+    @runtime.RedirectDecision::Reject(_) => ()
+    _ => fail("expected loopback redirect to be rejected")
+  }
+  match
+    guard_fn(
+      1, "https://api.example.com/start", "http://[0:0:0:0:0:ffff:7f00:1]/secret",
+    ) {
+    @runtime.RedirectDecision::Reject(_) => ()
+    _ => fail("expected expanded IPv6 mapped loopback redirect to be rejected")
+  }
+}
+
+///|
+test "CA-06/07/08: Int64 pagination offset, merge_opt_text, monotonic fallback IDs, and Emoji-safe truncation" {
+  // CA-07: Large pageNum does not overflow Int32 offset
+  let pg = @common.normalize_page(Some(100_000_000), Some(50))
+  assert_eq(pg.offset, 4_999_999_950L)
+
+  // CA-06: merge_opt_text preserves existing on None, clears on explicit empty string
+  assert_eq(
+    @common.merge_opt_text(None, Some("keep@example.com")),
+    @orm_schema.SqlValue::Text("keep@example.com"),
+  )
+  assert_eq(
+    @common.merge_opt_text(Some("   "), Some("keep@example.com")),
+    @orm_schema.SqlValue::Null,
+  )
+  assert_eq(
+    @common.merge_opt_text(Some(" new@example.com "), Some("keep@example.com")),
+    @orm_schema.SqlValue::Text("new@example.com"),
+  )
+
+  // CA-08: Fallback IDs never collide within the same millisecond
+  let fixed_now : Ref[Int64] = { val: 1_750_000_000_000L, }
+  let ids = @common.IdFactory::IdFactory(worker_id=1, now_ms=() => fixed_now.val)
+  // Force clock regression so next_id() raises and hits fallback path repeatedly in same ms
+  ignore(ids.next_id())
+  fixed_now.val = 1_000L
+  let fb1 = ids.next_id_or_fallback(1_750_000_000_000L)
+  let fb2 = ids.next_id_or_fallback(1_750_000_000_000L)
+  let fb3 = ids.next_id_or_fallback(1_750_000_000_000L)
+  assert_true(fb1 < fb2 && fb2 < fb3)
+
+  // CA-08: Emoji truncation preserves valid Unicode scalar values
+  let emojis = "A🚀B🎉C"
+  assert_eq(@common.truncate_codepoints(emojis, 3), "A🚀B")
+}

@@ -37,7 +37,10 @@ const sharedClientOptions: AdminApiClientOptions = {
       detail: ctx.problem?.detail,
     })
   },
-  onErrorMessage: (message) => {
+  onErrorMessage: (message, ctx) => {
+    if (ctx.status === 401 && ctx.request.meta?.skipUnauthorized !== true) {
+      return
+    }
     showErrorMessage(message)
   },
 }

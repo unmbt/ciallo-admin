@@ -226,6 +226,30 @@ fn build_object_key(
 }
 
 ///|
+/// Enforces read access control on `sys_file` records (`CA-02`):
+/// callers with `system:file:query` may access any file; other authenticated users
+/// may only access files they uploaded themselves (`created_by == session.subject`).
+fn ensure_file_read_access(
+  ctx : @ciallo.Context,
+  row : FileRecordRow,
+) -> Unit raise @ciallo.HttpError {
+  let session = match ctx.get(@security.token_session_key) {
+    Some(s) => s
+    None => raise @common.err_unauthorized("authentication required")
+  }
+  if @common.has_session_permission(session, "system:file:query") {
+    return
+  }
+  match row.created_by {
+    Some(owner) if !owner.is_empty() && owner == session.subject => ()
+    _ =>
+      raise @common.err_forbidden(
+        "missing required permission: system:file:query",
+      )
+  }
+}
+
+///|
 async fn handle_stream_file(
   ctx : @ciallo.Context,
   file_ctx : FileContext,
@@ -236,6 +260,7 @@ async fn handle_stream_file(
     Some(r) => r
     None => raise @common.err_not_found("file not found")
   }
+  ensure_file_read_access(ctx, row)
   let etag = "\"\{row.sha256}\""
   let inline_disposition = !force_attachment &&
     is_safe_inline_mime(row.content_type)

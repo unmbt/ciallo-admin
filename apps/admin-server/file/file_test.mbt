@@ -387,7 +387,13 @@ async test "File & Storage E2E: storage CRUD + AEAD secrets, default switch, mul
   assert_eq(json_str(up_a_body, "storageId"), "mem-primary")
   assert_eq(file_a_sha, @crypto.sha256_hex(txt_bytes[:]))
 
-  // 5. Switch default storage to "s3-archive"
+  // 5. Switch default storage to "s3-archive" (CA-07: requires SafeAuth)
+  let sw_denied = admin.put_json(
+    "/api/v1/system/files/storages/s3-archive/default",
+    Json::object(Map([])),
+  )
+  assert_eq(sw_denied.status, 403)
+  open_safe_auth(admin, "admin123")
   let sw = admin.put_json(
     "/api/v1/system/files/storages/s3-archive/default",
     Json::object(Map([])),
@@ -420,9 +426,11 @@ async test "File & Storage E2E: storage CRUD + AEAD secrets, default switch, mul
   assert_true(pg_s3_body.contains("demo.mp4"))
   assert_false(pg_s3_body.contains("notes.txt"))
 
-  // Authenticated normal user (bob) can read detail & batch
-  assert_eq(bob.get("/api/v1/system/files/\{file_a_id}").status, 200)
-  let batch_resp = bob.post_json(
+  // CA-02 IDOR check: normal user (bob) without `system:file:query` MUST be denied admin's files
+  assert_eq(bob.get("/api/v1/system/files/\{file_a_id}").status, 403)
+  assert_eq(bob.get("/api/v1/system/files/\{file_a_id}/preview").status, 403)
+  assert_eq(bob.get("/api/v1/system/files/\{file_a_id}/download").status, 403)
+  let bob_batch_denied = bob.post_json(
     "/api/v1/system/files/batch",
     Json::object(
       Map([
@@ -430,8 +438,48 @@ async test "File & Storage E2E: storage CRUD + AEAD secrets, default switch, mul
       ]),
     ),
   )
-  assert_eq(batch_resp.status, 200)
-  assert_true(batch_resp.body.read_all_text().contains("demo.mp4"))
+  assert_eq(bob_batch_denied.status, 403)
+
+  // Bob CAN read/preview/download/batch a file owned by himself (`created_by == "9001"`), without `system:file:query`
+  ignore(
+    storage_svc
+    .resolve_store("mem-primary")
+    .put(
+      key="2025/06/900101.txt",
+      data=b"bob private notes",
+      content_type="text/plain",
+    ),
+  )
+  let bob_sha = @crypto.sha256_hex(b"bob private notes"[:])
+  ignore(
+    @orm_query.raw_exec(
+      handle.db,
+      "INSERT INTO sys_file (id, storage_id, object_id, original_filename, size, content_type, sha256, deleted, created_at, updated_at, created_by, updated_by) VALUES (900101, 'mem-primary', '2025/06/900101.txt', 'bob-own.txt', 17, 'text/plain', :sha, 0, 1750000000000, 1750000000000, '9001', '9001')",
+      params=[("sha", @orm_schema.SqlValue::Text(bob_sha))],
+    ),
+  )
+  let bob_file_id = "900101"
+  assert_eq(bob.get("/api/v1/system/files/\{bob_file_id}").status, 200)
+  assert_eq(bob.get("/api/v1/system/files/\{bob_file_id}/preview").status, 200)
+  assert_eq(bob.get("/api/v1/system/files/\{bob_file_id}/download").status, 200)
+  let bob_own_batch = bob.post_json(
+    "/api/v1/system/files/batch",
+    Json::object(Map([("ids", Json::array([Json::string(bob_file_id)]))])),
+  )
+  assert_eq(bob_own_batch.status, 200)
+  assert_true(bob_own_batch.body.read_all_text().contains("bob-own.txt"))
+  assert_eq(admin.delete("/api/v1/system/files/\{bob_file_id}").status, 204)
+
+  let admin_batch_resp = admin.post_json(
+    "/api/v1/system/files/batch",
+    Json::object(
+      Map([
+        ("ids", Json::array([Json::string(file_a_id), Json::string(file_b_id)])),
+      ]),
+    ),
+  )
+  assert_eq(admin_batch_resp.status, 200)
+  assert_true(admin_batch_resp.body.read_all_text().contains("demo.mp4"))
 
   // 8. Historical file A still downloads cleanly from "mem-primary" even though default is now "s3-archive"
   let dl_a = admin.get("/api/v1/system/files/\{file_a_id}/download")
@@ -533,4 +581,16 @@ async test "File & Storage E2E: storage CRUD + AEAD secrets, default switch, mul
     admin.delete("/api/v1/system/files/storages/mem-primary").status,
     204,
   )
+
+  // CA-07: StorageService preserves local_default_root override across sync_from_db()
+  let custom_svc = @file.StorageService::StorageService(
+    db=handle.db,
+    ids~,
+    clock~,
+    keyring~,
+    local_default_root="./custom-uploads-root",
+  )
+  custom_svc.sync_from_db()
+  custom_svc.sync_from_db()
+  ignore(custom_svc.resolve_store("local-default"))
 }

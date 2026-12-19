@@ -1,4 +1,5 @@
 import { createRouter, createWebHistory } from 'vue-router'
+import { sanitizeRedirect } from '@web/common'
 import { useAuthStore } from '../store/auth'
 import MobileLayout from '../layouts/MobileLayout.vue'
 import type { RouteRecordRaw } from 'vue-router'
@@ -72,11 +73,11 @@ router.beforeEach(async (to) => {
       if (!authStore.initialized) {
         const user = await authStore.fetchCurrentUser()
         if (user) {
-          return { path: '/home' }
+          return sanitizeRedirect(to.query.redirect, '/home')
         }
         return true
       }
-      return { path: '/home' }
+      return sanitizeRedirect(to.query.redirect, '/home')
     }
     return true
   }
@@ -90,7 +91,7 @@ router.beforeEach(async (to) => {
 
   if (!authStore.initialized) {
     const user = await authStore.fetchCurrentUser()
-    if (!user) {
+    if (!user && !authStore.isAuthenticated) {
       return {
         path: '/login',
         query: { redirect: to.fullPath },

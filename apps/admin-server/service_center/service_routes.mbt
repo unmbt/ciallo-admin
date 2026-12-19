@@ -302,8 +302,9 @@ fn mount_service_crud_routes(
         operation_id="service_center_service_create",
         summary="Create a proxy service",
         bearer_auth=req_auth,
-        before_handle=@common.perm_guards(
-          "service-center:service:create", req_auth,
+        before_handle=@common.with_optional_guard(
+          @common.perm_guards("service-center:service:create", req_auth),
+          sc_ctx.repeat_guard,
         ),
       ),
     ),
@@ -401,8 +402,9 @@ fn mount_service_crud_routes(
         operation_id="service_center_service_update",
         summary="Update a proxy service",
         bearer_auth=req_auth,
-        before_handle=@common.perm_guards(
-          "service-center:service:update", req_auth,
+        before_handle=@common.with_optional_guard(
+          @common.perm_guards("service-center:service:update", req_auth),
+          sc_ctx.repeat_guard,
         ),
       ),
     ),

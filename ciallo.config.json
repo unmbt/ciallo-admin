@@ -23,6 +23,10 @@
       {
         "dir": "apps/admin-server",
         "glob": "**/*.mbt"
+      },
+      {
+        "dir": "apps/job-server",
+        "glob": "*.mbt"
       }
     ]
   },

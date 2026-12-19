@@ -7,7 +7,9 @@
     "dev": "vite --port 5174",
     "build": "vite build",
     "preview": "vite preview --port 4174",
-    "typecheck": "vue-tsc --noEmit"
+    "typecheck": "vue-tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest"
   },
   "dependencies": {
     "@ciallo-admin/api-client": "workspace:*",
@@ -21,9 +23,11 @@
     "@types/node": "catalog:dev",
     "@vitejs/plugin-vue": "catalog:dev",
     "@vue/tsconfig": "catalog:dev",
+    "jsdom": "catalog:dev",
     "typescript": "catalog:dev",
     "unocss": "catalog:dev",
     "vite": "catalog:dev",
+    "vitest": "catalog:dev",
     "vue-tsc": "catalog:dev"
   }
 }

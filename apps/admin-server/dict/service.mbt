@@ -59,13 +59,14 @@ fn[T] slice_page(
 ) -> @common.PageResult[T] {
   let total = all.length().to_int64()
   let records : Array[T] = []
-  let start = page.offset
-  let end = if start + page.page_size > all.length() {
-    all.length()
-  } else {
-    start + page.page_size
-  }
-  if start < all.length() {
+  let start64 = page.offset
+  if start64 >= 0L && start64 < total {
+    let start = start64.to_int()
+    let end = if start + page.page_size > all.length() {
+      all.length()
+    } else {
+      start + page.page_size
+    }
     for i in start..<end {
       records.push(all[i])
     }
@@ -97,4 +98,5 @@ pub(all) struct DictContext {
   id_factory : @common.IdFactory
   clock : &@ciallo.Clock
   require_auth : Bool
+  repeat_guard : (async (@ciallo.Context) -> @http.Response?)?
 }

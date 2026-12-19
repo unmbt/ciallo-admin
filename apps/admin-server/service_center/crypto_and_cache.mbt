@@ -35,6 +35,7 @@ pub struct ServiceCenterContext {
   last_seen_revision : Ref[Int64]
   require_auth : Bool
   allowed_upstream_hosts : Array[String]
+  repeat_guard : (async (@ciallo.Context) -> @http.Response?)?
 }
 
 ///|
@@ -49,6 +50,7 @@ pub fn ServiceCenterContext::ServiceCenterContext(
   default_cache_ttl_ms~ : Int64 = 60_000L,
   require_auth~ : Bool = true,
   allowed_upstream_hosts~ : Array[String] = [],
+  repeat_guard? : async (@ciallo.Context) -> @http.Response?,
 ) -> ServiceCenterContext {
   let cache = @data.WeightedCache::WeightedCache(
     max_weight_bytes=max_cache_weight_bytes,
@@ -67,19 +69,13 @@ pub fn ServiceCenterContext::ServiceCenterContext(
     last_seen_revision: { val: -1L, },
     require_auth,
     allowed_upstream_hosts,
+    repeat_guard,
   }
 }
 
 ///|
 fn resolve_actor_id(ctx : @ciallo.Context) -> String {
-  match ctx.get(@security.token_session_key) {
-    Some(sess) if !sess.subject.is_empty() => sess.subject
-    _ =>
-      match ctx.get_state(@security.principal_key) {
-        Some(p) if !p.subject.is_empty() => p.subject
-        _ => "system"
-      }
-  }
+  @common.current_actor_id(ctx)
 }
 
 ///|
@@ -87,18 +83,7 @@ fn has_session_permission(
   sess : @security.TokenSessionRecord,
   perm : String,
 ) -> Bool {
-  for granted in sess.permissions {
-    if granted == perm || granted == "*" || granted == "*:*:*" {
-      return true
-    }
-    if granted.has_suffix(":*") {
-      let prefix = granted[:granted.length() - 1]
-      if perm.has_prefix(prefix) {
-        return true
-      }
-    }
-  }
-  false
+  @common.has_session_permission(sess, perm)
 }
 
 ///|
@@ -130,10 +115,14 @@ fn decrypt_secret_map(
     Some(env) if env.trim().is_empty() => Map([])
     Some(env) => {
       let plain = keyring.decrypt_text(env[:], aad=aad[:]) catch {
-        err =>
-          raise @ciallo.HttpError::internal(
-            "failed to decrypt service center secrets: \{Repr(err)}",
+        err => {
+          println(
+            "[WARN] service_center: failed to decrypt secrets (aad=\{aad}): \{Repr(err)}",
           )
+          raise @ciallo.HttpError::internal(
+            "failed to decrypt service center secrets",
+          )
+        }
       }
       let parsed = @json.parse(plain) catch {
         _ =>
@@ -189,10 +178,14 @@ fn encrypt_secret_map(
   secrets.each((k, v) => obj[k] = @json.Json::string(v))
   let plain = @json.Json::object(obj).stringify()
   let env = keyring.encrypt_text(plain[:], aad=aad[:]) catch {
-    err =>
-      raise @ciallo.HttpError::internal(
-        "failed to encrypt service center secrets: \{Repr(err)}",
+    err => {
+      println(
+        "[WARN] service_center: failed to encrypt secrets (aad=\{aad}): \{Repr(err)}",
       )
+      raise @ciallo.HttpError::internal(
+        "failed to encrypt service center secrets",
+      )
+    }
   }
   Some(env)
 }
@@ -252,10 +245,14 @@ pub async fn save_auth_credential_token(
 ) -> Unit raise Error {
   let aad = auth_credential_aad(auth_service_id, auth_revision)
   let ct = sc_ctx.keyring.encrypt_text(token[:], aad=aad[:]) catch {
-    err =>
-      raise @ciallo.HttpError::internal(
-        "failed to encrypt auth credential token: \{Repr(err)}",
+    err => {
+      println(
+        "[WARN] service_center: failed to encrypt auth credential token (aad=\{aad}): \{Repr(err)}",
       )
+      raise @ciallo.HttpError::internal(
+        "failed to encrypt auth credential token",
+      )
+    }
   }
   let now_ms = sc_ctx.clock.now_ms()
   let existing : Array[@orm_schema.SqlRow] = @orm_query.raw_query(

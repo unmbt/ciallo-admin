@@ -123,10 +123,29 @@ async test "job-server SQLite E2E: DB sync, built-in handlers, audit logs, inter
   )
   let client = @testing.TestClient::TestClient(app)
 
-  // 1. Health & info & jobs endpoints
+  // 1. Health & unauthenticated query endpoints reject missing X-Job-Token with 401
   let ready_resp = client.get("/readyz")
   assert_eq(ready_resp.status, 200)
-  let info_resp = client.get("/api/v1/jobs/info")
+  assert_eq(client.get("/api/v1/jobs").status, 401)
+  assert_eq(client.get("/api/v1/jobs/info").status, 401)
+  assert_eq(client.get("/api/v1/jobs/logs?jobCode=heartbeat_1").status, 401)
+  assert_eq(
+    client.post_json(
+      "/api/v1/jobs/cron/preview",
+      Json::object(Map([("cronExpr", Json::string("*/10 * * * * *"))])),
+    ).status,
+    401,
+  )
+
+  let auth_headers = @http.Headers::Headers()
+  auth_headers.set("x-job-token", "top-secret-token")
+  let info_resp = client.request(
+    @http.Request::Request(
+      meth=@http.Method::Get,
+      url="/api/v1/jobs/info",
+      headers=auth_headers,
+    ),
+  )
   assert_eq(info_resp.status, 200)
   assert_true(
     info_resp.body.read_all_text().contains("\"dbDialect\":\"sqlite\""),
@@ -142,8 +161,6 @@ async test "job-server SQLite E2E: DB sync, built-in handlers, audit logs, inter
   assert_eq(unauth.status, 401)
 
   // 3. Valid trigger executes heartbeat_1, session_cleanup, ping_ok, ping_bad and logs to sys_job_log
-  let auth_headers = @http.Headers::Headers()
-  auth_headers.set("x-job-token", "top-secret-token")
 
   let r_hb = client.request(
     @http.Request::Request(
@@ -234,24 +251,59 @@ async test "job-server SQLite E2E: DB sync, built-in handlers, audit logs, inter
   assert_eq(sync2.removed, 1)
   assert_true(runtime.runner.get_job("ping_bad") is None)
 
-  // 6. Logs HTTP endpoint & Cron preview endpoint
-  let logs_resp = client.get("/api/v1/jobs/logs?jobCode=heartbeat_1&limit=10")
+  // 6. Logs HTTP endpoint & Cron preview endpoint (with X-Job-Token)
+  let logs_resp = client.request(
+    @http.Request::Request(
+      meth=@http.Method::Get,
+      url="/api/v1/jobs/logs?jobCode=heartbeat_1&limit=10",
+      headers=auth_headers,
+    ),
+  )
   assert_eq(logs_resp.status, 200)
   assert_true(
     logs_resp.body.read_all_text().contains("\"jobCode\":\"heartbeat_1\""),
   )
 
-  let preview_resp = client.post_json(
-    "/api/v1/jobs/cron/preview",
-    Json::object(
-      Map([
-        ("cronExpr", Json::string("*/10 * * * * *")),
-        ("count", Json::number(4.0)),
-      ]),
+  let preview_headers = @http.Headers::Headers()
+  preview_headers.set("x-job-token", "top-secret-token")
+  preview_headers.set("content-type", "application/json")
+  let preview_resp = client.request(
+    @http.Request::Request(
+      meth=@http.Method::Post,
+      url="/api/v1/jobs/cron/preview",
+      headers=preview_headers,
+      body=@http.Body::Text(
+        Json::object(
+          Map([
+            ("cronExpr", Json::string("*/10 * * * * *")),
+            ("count", Json::number(4.0)),
+          ]),
+        ).stringify(),
+      ),
     ),
   )
   assert_eq(preview_resp.status, 200)
   assert_true(preview_resp.body.read_all_text().contains("\"valid\":true"))
+
+  // 7. CA-04: http.ping blocks loopback/metadata SSRF target URLs
+  ignore(
+    db.driver.execute(
+      "INSERT INTO sys_job (id, job_code, job_name, job_group, handler_key, cron_expr, tz_offset_mins, payload_json, disallow_concurrent, timeout_ms, status, remark, version, deleted, created_at, updated_at) VALUES (13, 'ping_ssrf', 'Ping SSRF', 'DEMO', 'http.ping', '0 * * * *', 480, '{\"url\":\"http://169.254.169.254/latest/meta-data\"}', 1, 5000, 1, 'test', 1, 0, 1000, 1000)",
+      [],
+    ),
+  )
+  ignore(runtime.syncer.sync_once())
+  let ssrf_status = runtime.runner.trigger_now("ping_ssrf")
+  match ssrf_status {
+    @queue.CronJobStatus::Failed(_) => ()
+    _ => fail("expected http.ping SSRF job to fail")
+  }
+  let ssrf_logs = runtime.log_writer.list_recent(job_code="ping_ssrf", limit=1)
+  assert_eq(ssrf_logs.length(), 1)
+  assert_eq(ssrf_logs[0].status, "FAILURE")
+  assert_true(
+    ssrf_logs[0].error_detail.unwrap_or("").contains("SSRF protection"),
+  )
 }
 
 ///|

@@ -106,6 +106,8 @@ export interface AdminApiClientOptions {
   onRequest?: RequestHook
   onResponse?: ResponseHook
   onUnauthorized?: (ctx: ErrorContext) => void | Promise<void>
+  /** Suppress `onError` / `onErrorMessage` after `onUnauthorized` handles a 401 (default: true). */
+  suppressOnErrorWhenUnauthorized?: boolean
   /** Broadcast 401 events to `onAdminUnauthorized` listeners (default: true). */
   broadcastUnauthorized?: boolean
   onSafeAuthRequired?: (ctx: ErrorContext) => Promise<boolean>
@@ -159,19 +161,26 @@ export function createAdminApiClient(
         ? opts.shouldRetry(ctx)
         : false
     },
-    onError: async (ctx) => {
-      if (ctx.status === 401 && ctx.request.meta?.skipUnauthorized !== true) {
-        if (opts.onUnauthorized) {
-          await opts.onUnauthorized(ctx)
-        }
-        if (opts.broadcastUnauthorized !== false) {
-          broadcastAdminUnauthorized(ctx)
-        }
+    onUnauthorized: async (ctx) => {
+      if (ctx.request.meta?.skipUnauthorized === true) {
+        return
       }
+      if (opts.onUnauthorized) {
+        await opts.onUnauthorized(ctx)
+      }
+      if (opts.broadcastUnauthorized !== false) {
+        broadcastAdminUnauthorized(ctx)
+      }
+      if (opts.suppressOnErrorWhenUnauthorized !== false) {
+        ctx.handled = true
+      }
+    },
+    suppressOnErrorWhenUnauthorized: false,
+    onError: async (ctx) => {
       if (opts.onError) {
         await opts.onError(ctx)
       }
-      if (ctx.request.meta?.silent === true) {
+      if (ctx.handled || ctx.request.meta?.silent === true) {
         return
       }
       if (opts.onErrorMessage) {

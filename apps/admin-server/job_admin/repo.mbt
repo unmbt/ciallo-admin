@@ -15,6 +15,7 @@ pub struct JobAdminContext {
   job_server_url : String?
   internal_token : String?
   require_auth : Bool
+  repeat_guard : (async (@ciallo.Context) -> @http.Response?)?
 }
 
 ///|
@@ -26,20 +27,23 @@ pub fn JobAdminContext::JobAdminContext(
   job_server_url? : String,
   internal_token? : String,
   require_auth~ : Bool = true,
+  repeat_guard? : async (@ciallo.Context) -> @http.Response?,
 ) -> JobAdminContext {
-  { db, ids, clock, http_client, job_server_url, internal_token, require_auth, }
+  {
+    db,
+    ids,
+    clock,
+    http_client,
+    job_server_url,
+    internal_token,
+    require_auth,
+    repeat_guard,
+  }
 }
 
 ///|
 fn resolve_actor_id(ctx : @ciallo.Context) -> String {
-  match ctx.get(@security.token_session_key) {
-    Some(sess) if !sess.subject.is_empty() => sess.subject
-    _ =>
-      match ctx.get_state(@security.principal_key) {
-        Some(p) if !p.subject.is_empty() => p.subject
-        _ => "system"
-      }
-  }
+  @common.current_actor_id(ctx)
 }
 
 ///|
@@ -91,9 +95,14 @@ fn validate_cron_or_400(raw : String) -> String raise @ciallo.HttpError {
   let trimmed = raw.trim().to_owned()
   ignore(
     parse_cron_expr(trimmed[:]) catch {
-      err =>
+      @queue.QueueError::InvalidCron(msg) =>
         raise @common.err_bad_request(
-          "invalid cron expression: \{Repr(err)}",
+          "invalid cron expression: \{msg}",
+          code="INVALID_CRON",
+        )
+      _ =>
+        raise @common.err_bad_request(
+          "invalid cron expression",
           code="INVALID_CRON",
         )
     },

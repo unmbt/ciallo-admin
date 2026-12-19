@@ -2159,6 +2159,7 @@ export interface ErrorContext {
   response?: Response;
   error: unknown;
   attempt: number;
+  handled?: boolean;
 }
 
 export type RequestHook = (ctx: RequestContext) => void | Promise<void>;
@@ -2184,6 +2185,8 @@ export interface ClientOptions {
   getCsrfToken?: () => string | null | undefined | Promise<string | null | undefined>;
   onRequest?: RequestHook;
   onResponse?: ResponseHook;
+  onUnauthorized?: ErrorHook;
+  suppressOnErrorWhenUnauthorized?: boolean;
   onError?: ErrorHook;
   shouldRetry?: RetryHook;
 }
@@ -2474,7 +2477,7 @@ export function createClient(options: ClientOptions) {
           if (retryAllowed && !(reqOpts?.signal?.aborted) && options.shouldRetry && (await options.shouldRetry(errCtx))) {
             continue;
           }
-          if (options.onError) {
+          if (options.onError && !errCtx.handled) {
             await options.onError(errCtx);
           }
           throw err;
@@ -2489,7 +2492,13 @@ export function createClient(options: ClientOptions) {
           if (retryAllowed && !(reqOpts?.signal?.aborted) && options.shouldRetry && (await options.shouldRetry(errCtx))) {
             continue;
           }
-          if (options.onError) {
+          if (resp.status === 401 && options.onUnauthorized) {
+            await options.onUnauthorized(errCtx);
+            if (options.suppressOnErrorWhenUnauthorized !== false) {
+              errCtx.handled = true;
+            }
+          }
+          if (options.onError && !errCtx.handled) {
             await options.onError(errCtx);
           }
           throw httpErr;

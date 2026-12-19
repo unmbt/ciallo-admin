@@ -8,6 +8,7 @@ import {
   "unmbt/ciallo",
   "unmbt/ciallo/core" @ciallo_core,
   "unmbt/ciallo/runtime",
+  "unmbt/ciallo/schema",
   "unmbt/ciallo-data/codec",
   "unmbt/ciallo-orm/driver",
   "unmbt/ciallo-orm/plugin" @orm_plugin,

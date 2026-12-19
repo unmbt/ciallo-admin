@@ -114,7 +114,7 @@ fn mount_authz_routes(
             }
             let list_params = base_params.copy()
             list_params.push(("lim", @orm_schema.SqlValue::Int32(pg.page_size)))
-            list_params.push(("off", @orm_schema.SqlValue::Int32(pg.offset)))
+            list_params.push(("off", @orm_schema.SqlValue::Int64(pg.offset)))
             let rows : Array[@orm_schema.SqlRow] = @orm_query.raw_query(
               auth_ctx.db,
               list_sql,

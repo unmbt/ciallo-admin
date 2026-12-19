@@ -3,20 +3,26 @@ import { ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { showSuccessToast } from 'vant'
 import { extractProblemMessage } from '@ciallo-admin/api-client'
+import { sanitizeRedirect } from '@web/common'
 import { useAuthStore } from '../store/auth'
 
 const route = useRoute()
 const router = useRouter()
 const authStore = useAuthStore()
+const devDemoCreds = import.meta.env.DEV
+  ? { userName: 'admin', password: 'admin123' }
+  : null
 
-const userName = ref<string>('admin')
-const password = ref<string>('admin123')
+const userName = ref<string>(devDemoCreds?.userName ?? '')
+const password = ref<string>(devDemoCreds?.password ?? '')
 const submitting = ref<boolean>(false)
 const errorMsg = ref<string>('')
 
 function fillDemoAccount(): void {
-  userName.value = 'admin'
-  password.value = 'admin123'
+  if (!devDemoCreds)
+    return
+  userName.value = devDemoCreds.userName
+  password.value = devDemoCreds.password
   errorMsg.value = ''
 }
 
@@ -30,12 +36,7 @@ async function handleSubmit(): Promise<void> {
   try {
     await authStore.login(userName.value, password.value)
     showSuccessToast('Signed in')
-    const redirect
-      = typeof route.query.redirect === 'string'
-        && route.query.redirect.startsWith('/')
-        && route.query.redirect !== '/login'
-        ? route.query.redirect
-        : '/home'
+    const redirect = sanitizeRedirect(route.query.redirect, '/home')
     await router.replace(redirect)
   }
   catch (err) {
@@ -107,10 +108,13 @@ async function handleSubmit(): Promise<void> {
         </van-form>
       </div>
 
-      <div class="mt-4 rounded-xl bg-white/80 border border-slate-200/70 px-4 py-3 flex items-center justify-between">
+      <div
+        v-if="devDemoCreds"
+        class="mt-4 rounded-xl bg-white/80 border border-slate-200/70 px-4 py-3 flex items-center justify-between"
+      >
         <div class="text-xs text-slate-500">
           Dev account:
-          <span class="h5-mono font-semibold text-slate-700">admin / admin123</span>
+          <span class="h5-mono font-semibold text-slate-700">{{ devDemoCreds.userName }} / {{ devDemoCreds.password }}</span>
         </div>
         <van-button size="mini" plain type="primary" @click="fillDemoAccount">
           Fill

@@ -129,7 +129,10 @@ pub fn mount_job_admin_routes(
               operation_id="system_job_create",
               summary="Create a scheduled job",
               bearer_auth=req_auth,
-              before_handle=@common.perm_guards("system:job:create", req_auth),
+              before_handle=@common.with_optional_guard(
+                @common.perm_guards("system:job:create", req_auth),
+                job_ctx.repeat_guard,
+              ),
             ),
           ),
         )
@@ -395,12 +398,16 @@ pub fn mount_job_admin_routes(
                       total_timeout_ms=5000,
                     ),
                   ) catch {
-                    err =>
+                    err => {
+                      println(
+                        "[WARN] job_admin: failed to forward job trigger (traceId=\{trace_id}): \{Repr(err)}",
+                      )
                       raise @ciallo.HttpError::custom(
                         status=502,
                         code="JOB_SERVER_UNREACHABLE",
-                        message="failed to forward job trigger: \{Repr(err)}",
+                        message="failed to forward job trigger (traceId=\{trace_id})",
                       )
+                    }
                   }
                   @common.TriggerJobResp::{
                     job_code,
@@ -454,7 +461,10 @@ pub fn mount_job_admin_routes(
                 (None : @common.TriggerJobResp?),
               ),
               bearer_auth=req_auth,
-              before_handle=@common.perm_guards("system:job:trigger", req_auth),
+              before_handle=@common.with_optional_guard(
+                @common.perm_guards("system:job:trigger", req_auth),
+                job_ctx.repeat_guard,
+              ),
             ),
           ),
         )

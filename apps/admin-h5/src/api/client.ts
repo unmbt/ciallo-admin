@@ -21,7 +21,7 @@ export function setUnauthorizedHandler(handler: UnauthorizedHandler): void {
 }
 
 const sharedClientOptions: AdminApiClientOptions = {
-  baseUrl: '',
+  baseUrl: import.meta.env.VITE_API_BASE_URL || '',
   getAuthToken: () => tokenManager.getToken(),
   onUnauthorized: async (ctx) => {
     tokenManager.clearToken()

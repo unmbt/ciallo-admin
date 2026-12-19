@@ -15,6 +15,7 @@ pub struct AuthContext {
   clock : &@runtime.Clock
   safe_ttl_secs : Int32
   session_ttl_secs : Int32
+  repeat_guard : (async (@ciallo.Context) -> @ciallo.Response?)?
 }
 
 ///|
@@ -25,8 +26,9 @@ pub fn AuthContext::AuthContext(
   clock~ : &@runtime.Clock = @runtime.SystemClock::SystemClock(),
   safe_ttl_secs~ : Int32 = 300,
   session_ttl_secs~ : Int32 = 7200,
+  repeat_guard? : async (@ciallo.Context) -> @ciallo.Response?,
 ) -> AuthContext {
-  { db, sessions, ids, clock, safe_ttl_secs, session_ttl_secs, }
+  { db, sessions, ids, clock, safe_ttl_secs, session_ttl_secs, repeat_guard, }
 }
 
 ///|
@@ -78,14 +80,7 @@ pub fn verify_password(password : String, stored_hash : String) -> Bool {
 
 ///|
 pub fn current_actor_id(ctx : @ciallo.Context) -> String {
-  match ctx.get(@security.token_session_key) {
-    Some(s) if !s.subject.is_empty() => s.subject
-    _ =>
-      match ctx.get_state(@security.principal_key) {
-        Some(p) if !p.subject.is_empty() => p.subject
-        _ => "system"
-      }
-  }
+  @common.current_actor_id(ctx)
 }
 
 ///|
@@ -114,18 +109,7 @@ pub fn has_session_permission(
   session : @security.TokenSessionRecord,
   perm : String,
 ) -> Bool {
-  for granted in session.permissions {
-    if granted == perm || granted == "*" || granted == "*:*:*" {
-      return true
-    }
-    if granted.has_suffix(":*") {
-      let prefix = granted[:granted.length() - 1]
-      if perm.has_prefix(prefix) {
-        return true
-      }
-    }
-  }
-  false
+  @common.has_session_permission(session, perm)
 }
 
 ///|

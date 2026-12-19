@@ -199,3 +199,74 @@ test "NavMenuItem self-referential camelCase round-trip" {
   let back : @auth.NavMenuItem = @json.from_json(j)
   assert_eq(back, root)
 }
+
+///|
+async test "CA-12: login updates last_login_at via without_audit() without overwriting updated_at" {
+  let handle = @common.open_database(":memory:")
+  defer (@async.protect_from_cancel(() => handle.close()) catch { _ => () })
+  let seed_ts = 1_750_000_000_000L
+  ignore(
+    @common.migrate_and_seed(
+      handle,
+      admin_init_password="admin123",
+      now_ms=seed_ts,
+    ),
+  )
+  // Run migrate_and_seed a second time: seeds already applied -> 0 seeds executed (lazy Argon2id)
+  let rep2 = @common.migrate_and_seed(
+    handle,
+    admin_init_password="admin123",
+    now_ms=seed_ts + 1000L,
+  )
+  assert_eq(rep2.applied_seeds.length(), 0)
+
+  let login_ts = seed_ts + 60_000L
+  let clock = @runtime.FixedClock::FixedClock(start_micros=login_ts * 1000L)
+  let stores = @common.open_runtime_stores(clock~)
+  defer (@async.protect_from_cancel(() => stores.close()) catch { _ => () })
+  let sessions = @security.TokenSessionManager::TokenSessionManager(
+    kv=stores.kv,
+    clock~,
+  )
+  let ids = @common.IdFactory::IdFactory(worker_id=1, now_ms=() => {
+    @runtime.Clock::now_ms(clock)
+  })
+  let auth_ctx = @auth.AuthContext::AuthContext(
+    db=handle.db,
+    sessions~,
+    ids~,
+    clock~,
+  )
+  let app = @ciallo.App::App(clock~)
+    .on_error(@orm_plugin.data_error_mapper)
+    .use_bundle(@auth.build_token_session_bundle(db=handle.db, sessions~))
+  let api = @ciallo.App::App(clock~)
+  @auth.mount_auth_routes(api, auth_ctx)
+  let mounted = app.mount("/api/v1", api)
+
+  let before_rows : Array[@orm_schema.SqlRow] = @orm_query.raw_query(
+    handle.db,
+    "SELECT updated_at FROM sys_user WHERE user_name = 'admin' LIMIT 1",
+  )
+  let updated_before : Int64 = before_rows[0].decode_by_name("updated_at")
+
+  let resp = @testing.TestClient::TestClient(mounted).post_json(
+    "/api/v1/auth/login",
+    Json::object(
+      Map([
+        ("userName", Json::string("admin")),
+        ("password", Json::string("admin123")),
+      ]),
+    ),
+  )
+  assert_eq(resp.status, 200)
+
+  let after_rows : Array[@orm_schema.SqlRow] = @orm_query.raw_query(
+    handle.db,
+    "SELECT last_login_at, updated_at FROM sys_user WHERE user_name = 'admin' LIMIT 1",
+  )
+  let last_login_at : Int64? = after_rows[0].decode_by_name("last_login_at")
+  let updated_after : Int64 = after_rows[0].decode_by_name("updated_at")
+  assert_eq(last_login_at, Some(login_ts))
+  assert_eq(updated_after, updated_before)
+}

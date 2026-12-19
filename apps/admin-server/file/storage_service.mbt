@@ -10,6 +10,7 @@ pub struct StorageService {
   keyring : @security.AeadKeyRing
   http_client : &@runtime.HttpClient?
   registry : @blob.BlobRegistry
+  priv local_default_root : String?
   priv memory_stores : Map[String, @blob.MemoryBlobStore]
 }
 
@@ -21,10 +22,22 @@ pub fn StorageService::StorageService(
   keyring~ : @security.AeadKeyRing,
   http_client? : &@runtime.HttpClient,
   registry? : @blob.BlobRegistry,
+  local_default_root? : String,
 ) -> StorageService {
   let reg = match registry {
     Some(r) => r
     None => @blob.BlobRegistry::BlobRegistry()
+  }
+  let normalized_override : String? = match local_default_root {
+    Some(r) => {
+      let trimmed = r.trim().to_owned()
+      if trimmed.is_empty() || trimmed == "./data/uploads" {
+        None
+      } else {
+        Some(trimmed)
+      }
+    }
+    None => None
   }
   {
     db,
@@ -33,6 +46,7 @@ pub fn StorageService::StorageService(
     keyring,
     http_client,
     registry: reg,
+    local_default_root: normalized_override,
     memory_stores: Map([]),
   }
 }
@@ -209,7 +223,14 @@ fn StorageService::build_store_from_row(
         }
       }
     "LOCAL" => {
-      let root_dir = json_opt_string(cfg, "rootDir").unwrap_or("./data/uploads")
+      let root_dir = if storage_id == "local-default" {
+        match self.local_default_root {
+          Some(r) => r
+          None => json_opt_string(cfg, "rootDir").unwrap_or("./data/uploads")
+        }
+      } else {
+        json_opt_string(cfg, "rootDir").unwrap_or("./data/uploads")
+      }
       @blob.FsBlobStore::FsBlobStore(root_dir~, max_bytes?) as &@blob.BlobStore
     }
     "S3" => {
@@ -462,7 +483,7 @@ pub async fn StorageService::upsert_instance(
 
   let existing_rows : Array[@orm_schema.SqlRow] = @orm_query.raw_query(
     self.db,
-    "SELECT id, is_default, secrets_ciphertext FROM sys_storage_instance WHERE storage_id = :sid AND deleted = 0 LIMIT 1",
+    "SELECT id, is_default, secrets_ciphertext, remark FROM sys_storage_instance WHERE storage_id = :sid AND deleted = 0 LIMIT 1",
     params=[("sid", @orm_schema.SqlValue::Text(storage_id))],
   )
 
@@ -470,6 +491,11 @@ pub async fn StorageService::upsert_instance(
     None
   } else {
     existing_rows[0].decode_by_name("secrets_ciphertext")
+  }
+  let existing_remark : String? = if existing_rows.is_empty() {
+    None
+  } else {
+    existing_rows[0].decode_by_name("remark")
   }
   let final_ct : String? = match req.secret_access_key {
     Some(secret) if !secret.trim().is_empty() => {
@@ -507,10 +533,7 @@ pub async fn StorageService::upsert_instance(
   }
 
   let now_ms = self.clock.now_ms()
-  let remark_val = match req.remark {
-    Some(r) => @orm_schema.SqlValue::Text(r)
-    None => @orm_schema.SqlValue::Null
-  }
+  let remark_val = @common.merge_opt_text(req.remark, existing_remark)
   let ct_val = match final_ct {
     Some(c) => @orm_schema.SqlValue::Text(c)
     None => @orm_schema.SqlValue::Null
@@ -667,49 +690,51 @@ pub async fn StorageService::delete_instance(
   actor : String,
 ) -> Unit raise Error {
   let storage_id = validate_storage_id(raw_storage_id)
-  let rows : Array[@orm_schema.SqlRow] = @orm_query.raw_query(
-    self.db,
-    "SELECT id, is_default FROM sys_storage_instance WHERE storage_id = :sid AND deleted = 0 LIMIT 1",
-    params=[("sid", @orm_schema.SqlValue::Text(storage_id))],
-  )
-  if rows.is_empty() {
-    raise @common.err_not_found("storage instance '\{storage_id}' not found")
-  }
-  let id : Int64 = rows[0].decode_by_name("id")
-  let is_def : Int32 = rows[0].decode_by_name("is_default")
-  if is_def == 1 {
-    raise @common.err_conflict(
-      "cannot delete the active default storage instance",
-    )
-  }
-  let refs : Array[@orm_schema.SqlRow] = @orm_query.raw_query(
-    self.db,
-    "SELECT COUNT(*) AS cnt FROM sys_file WHERE storage_id = :sid AND deleted = 0",
-    params=[("sid", @orm_schema.SqlValue::Text(storage_id))],
-  )
-  let ref_count : Int64 = if refs.is_empty() {
-    0L
-  } else {
-    refs[0].decode_by_name("cnt")
-  }
-  if ref_count > 0L {
-    raise @common.err_reference_exists(
-      "storage instance '\{storage_id}' still owns \{ref_count} active file(s)",
-    )
-  }
   let now_ms = self.clock.now_ms()
-  ignore(
-    @orm_query.raw_exec(
-      self.db,
-      "UPDATE sys_storage_instance SET deleted = :del, updated_at = :ts, updated_by = :actor WHERE id = :id AND deleted = 0",
-      params=[
-        ("del", @orm_schema.SqlValue::Int64(id)),
-        ("ts", @orm_schema.SqlValue::Int64(now_ms)),
-        ("actor", @orm_schema.SqlValue::Text(actor)),
-        ("id", @orm_schema.SqlValue::Int64(id)),
-      ],
-    ),
-  )
+  self.db.transaction(tx => {
+    let rows : Array[@orm_schema.SqlRow] = @orm_query.raw_query(
+      tx,
+      "SELECT id, is_default FROM sys_storage_instance WHERE storage_id = :sid AND deleted = 0 LIMIT 1",
+      params=[("sid", @orm_schema.SqlValue::Text(storage_id))],
+    )
+    if rows.is_empty() {
+      raise @common.err_not_found("storage instance '\{storage_id}' not found")
+    }
+    let id : Int64 = rows[0].decode_by_name("id")
+    let is_def : Int32 = rows[0].decode_by_name("is_default")
+    if is_def == 1 {
+      raise @common.err_conflict(
+        "cannot delete the active default storage instance",
+      )
+    }
+    let refs : Array[@orm_schema.SqlRow] = @orm_query.raw_query(
+      tx,
+      "SELECT COUNT(*) AS cnt FROM sys_file WHERE storage_id = :sid AND deleted = 0",
+      params=[("sid", @orm_schema.SqlValue::Text(storage_id))],
+    )
+    let ref_count : Int64 = if refs.is_empty() {
+      0L
+    } else {
+      refs[0].decode_by_name("cnt")
+    }
+    if ref_count > 0L {
+      raise @common.err_reference_exists(
+        "storage instance '\{storage_id}' still owns \{ref_count} active file(s)",
+      )
+    }
+    ignore(
+      @orm_query.raw_exec(
+        tx,
+        "UPDATE sys_storage_instance SET deleted = :del, updated_at = :ts, updated_by = :actor WHERE id = :id AND deleted = 0",
+        params=[
+          ("del", @orm_schema.SqlValue::Int64(id)),
+          ("ts", @orm_schema.SqlValue::Int64(now_ms)),
+          ("actor", @orm_schema.SqlValue::Text(actor)),
+          ("id", @orm_schema.SqlValue::Int64(id)),
+        ],
+      ),
+    )
+  })
   self.memory_stores.remove(storage_id)
   ignore(self.registry.unregister(storage_id))
 }

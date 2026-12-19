@@ -34,11 +34,7 @@ fn trigger_type_str(trigger : @queue.CronTriggerKind) -> String {
 
 ///|
 fn truncate_str(raw : String, max_len : Int32) -> String {
-  if raw.length() <= max_len {
-    raw
-  } else {
-    raw[:max_len].to_owned()
-  }
+  @common.truncate_codepoints(raw, max_len)
 }
 
 ///|
@@ -74,9 +70,7 @@ pub async fn JobLogWriter::record_start(
   job : @common.SysJobItem,
   ctx : @queue.CronJobContext,
 ) -> Int64 raise @codec.DataError {
-  let log_id = self.id_factory.next_id() catch {
-    _ => ctx.started_at_ms * 1000L + 1L
-  }
+  let log_id = self.id_factory.next_id_or_fallback(ctx.started_at_ms)
   self.active_log_ids[ctx.trace_id] = log_id
   ignore(
     self.driver.execute(
@@ -147,9 +141,7 @@ pub async fn JobLogWriter::record_finish(
     None =>
       match job {
         Some(j) => {
-          let log_id = self.id_factory.next_id() catch {
-            _ => ev.finished_at_ms * 1000L + 1L
-          }
+          let log_id = self.id_factory.next_id_or_fallback(ev.finished_at_ms)
           ignore(
             self.driver.execute(
               "INSERT INTO sys_job_log (id, job_id, job_code, job_name, handler_key, trigger_type, trace_id, node_id, status, started_at, finished_at, duration_ms, message, error_detail) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",

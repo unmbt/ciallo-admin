@@ -350,3 +350,181 @@ async test "service_center: CRUD, AEAD secret slot rotation, auth_credential AAD
   assert_eq(dbg.service_code, "erp-svc")
   assert_eq(dbg.interface_code, "list-orders")
 }
+
+///|
+async test "CA-03 & CA-05: proxy skips caching 4xx, enforces minimal header allowlist, and prevents cache key poisoning" {
+  let handle = @common.open_database(":memory:")
+  defer (@async.protect_from_cancel(() => handle.close()) catch { _ => () })
+  ignore(
+    @common.migrate_and_seed(
+      handle,
+      admin_init_password="admin123",
+      now_ms=1_750_000_000_000L,
+    ),
+  )
+  let clock = @runtime.FixedClock::FixedClock(
+    start_micros=1_750_000_000_000_000L,
+  )
+  let ids = @common.IdFactory::IdFactory(worker_id=1, now_ms=() => {
+    @runtime.Clock::now_ms(clock)
+  })
+  let ring = @security.AeadKeyRing::AeadKeyRing(
+    primary_key_id="k1",
+    primary_key=@config.Secret::Secret(Bytes::make(32, b'\x11')),
+  )
+
+  let ok_calls : Ref[Int32] = { val: 0, }
+  let err_calls : Ref[Int32] = { val: 0, }
+  let saw_spam_header : Ref[Bool] = { val: false, }
+  let saw_ua_header : Ref[Bool] = { val: false, }
+
+  let mock_http = @runtime.MockHttpClient::MockHttpClient(req => {
+    if req.headers.has("x-spam-poison") {
+      saw_spam_header.val = true
+    }
+    if req.headers.has("user-agent") {
+      saw_ua_header.val = true
+    }
+    if req.url.path == "/v1/flaky-404" {
+      err_calls.val = err_calls.val + 1
+      @http.Response::text("missing-\{err_calls.val}", status=404)
+    } else {
+      ok_calls.val = ok_calls.val + 1
+      @http.Response::Response(
+        status=200,
+        headers=@http.Headers::Headers(entries=[
+          ("content-type", "application/json"),
+        ]),
+        body=@http.Body::Text("{\"call\":\{ok_calls.val}}"),
+      )
+    }
+  })
+
+  let kv = @runtime.MemoryKv::MemoryKv(clock~)
+  let sessions = @security.TokenSessionManager::TokenSessionManager(kv~, clock~)
+  let (admin_tok, _) = sessions.issue(subject="1", roles=["ROLE_SUPER_ADMIN"], permissions=[
+    "*",
+  ])
+  let sc_ctx = @service_center.ServiceCenterContext::ServiceCenterContext(
+    db=handle.db,
+    ids~,
+    clock~,
+    keyring=ring,
+    http_client=mock_http,
+    require_auth=true,
+  )
+  let app = @ciallo.App::App(clock~)
+    .on_error(@orm_plugin.data_error_mapper)
+    .use_bundle(
+      @security.TokenSessionBundle::TokenSessionBundle(manager=sessions),
+    )
+  let api = @ciallo.App::App(clock~)
+  @service_center.mount_service_center_routes(api, sc_ctx)
+  let mounted = app.mount("/api/v1", api)
+  let admin = @testing.TestClient::TestClient(mounted).with_bearer(admin_tok)
+
+  // CA-03: non-standard IPv4 & expanded IPv6 SSRF rejected at service creation
+  for
+    bad_url in [
+      "http://2130706433", "http://0x7f000001", "http://0177.0.0.1", "http://127.1",
+      "http://[0:0:0:0:0:ffff:7f00:1]", "http://[0000::1]",
+    ] {
+    let r = admin.post_json(
+      "/api/v1/service-center/services",
+      @json.Json::object(
+        Map([
+          ("serviceCode", @json.Json::string("bad-svc")),
+          ("serviceName", @json.Json::string("Bad")),
+          ("serviceType", @json.Json::string("BUSINESS")),
+          ("baseUrl", @json.Json::string(bad_url)),
+        ]),
+      ),
+    )
+    assert_eq(r.status, 400)
+  }
+
+  let svc_resp = admin.post_json(
+    "/api/v1/service-center/services",
+    @json.parse(
+      "{\"serviceCode\":\"cache-svc\",\"serviceName\":\"Cache Svc\",\"serviceType\":\"BUSINESS\",\"baseUrl\":\"https://api.example.com\"}",
+    ),
+  )
+  assert_eq(svc_resp.status, 201)
+  let svc : @service_center.ProxyServiceDetail = @json.from_json(
+    @json.parse(svc_resp.body.read_all_text()),
+  )
+
+  assert_eq(
+    admin.post_json(
+      "/api/v1/service-center/endpoints",
+      @json.parse(
+        "{\"serviceId\":\"\{svc.id}\",\"interfaceCode\":\"ok-ep\",\"interfaceName\":\"OK\",\"httpMethod\":\"GET\",\"routePath\":\"/ok\",\"upstreamPath\":\"/v1/ok\",\"responseMode\":\"RAW\",\"invokePermission\":\"cache:read\",\"cachePolicyJson\":\"{\\\"enabled\\\":true,\\\"ttlMs\\\":60000}\"}",
+      ),
+    ).status,
+    201,
+  )
+  assert_eq(
+    admin.post_json(
+      "/api/v1/service-center/endpoints",
+      @json.parse(
+        "{\"serviceId\":\"\{svc.id}\",\"interfaceCode\":\"err-ep\",\"interfaceName\":\"404\",\"httpMethod\":\"GET\",\"routePath\":\"/flaky\",\"upstreamPath\":\"/v1/flaky-404\",\"responseMode\":\"RAW\",\"invokePermission\":\"cache:read\",\"cachePolicyJson\":\"{\\\"enabled\\\":true,\\\"ttlMs\\\":60000}\"}",
+      ),
+    ).status,
+    201,
+  )
+
+  // CA-05: 404 MUST NOT be cached; two requests hit upstream twice with BYPASS
+  let r404_1 = mounted.fetch(
+    @http.Request::Request(
+      meth=@http.Method::Get,
+      url="http://localhost/api/v1/service-proxy/cache-svc/by-key/err-ep",
+      headers=@http.Headers::Headers(entries=[
+        ("authorization", "Bearer \{admin_tok}"),
+      ]),
+    ),
+  )
+  assert_eq(r404_1.status, 404)
+  assert_eq(r404_1.headers.get("x-proxy-cache"), Some("BYPASS"))
+  let r404_2 = mounted.fetch(
+    @http.Request::Request(
+      meth=@http.Method::Get,
+      url="http://localhost/api/v1/service-proxy/cache-svc/by-key/err-ep",
+      headers=@http.Headers::Headers(entries=[
+        ("authorization", "Bearer \{admin_tok}"),
+      ]),
+    ),
+  )
+  assert_eq(r404_2.status, 404)
+  assert_eq(err_calls.val, 2)
+
+  // CA-05: Varying User-Agent and X-Spam-Poison neither forward upstream nor poison cache key
+  let ok1 = mounted.fetch(
+    @http.Request::Request(
+      meth=@http.Method::Get,
+      url="http://localhost/api/v1/service-proxy/cache-svc/by-key/ok-ep",
+      headers=@http.Headers::Headers(entries=[
+        ("authorization", "Bearer \{admin_tok}"),
+        ("user-agent", "Bot-A"),
+        ("x-spam-poison", "one"),
+      ]),
+    ),
+  )
+  assert_eq(ok1.status, 200)
+  assert_eq(ok1.headers.get("x-proxy-cache"), Some("MISS"))
+  let ok2 = mounted.fetch(
+    @http.Request::Request(
+      meth=@http.Method::Get,
+      url="http://localhost/api/v1/service-proxy/cache-svc/by-key/ok-ep",
+      headers=@http.Headers::Headers(entries=[
+        ("authorization", "Bearer \{admin_tok}"),
+        ("user-agent", "Bot-B"),
+        ("x-spam-poison", "two"),
+      ]),
+    ),
+  )
+  assert_eq(ok2.status, 200)
+  assert_eq(ok2.headers.get("x-proxy-cache"), Some("HIT"))
+  assert_eq(ok_calls.val, 1)
+  assert_false(saw_spam_header.val)
+  assert_false(saw_ua_header.val)
+}

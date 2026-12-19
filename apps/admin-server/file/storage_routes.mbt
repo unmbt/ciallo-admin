@@ -16,7 +16,6 @@ fn mount_storage_and_upload_routes(
         operation_id="system_file_list_storages",
         summary="List configured blob storage instances without exposing secret credentials",
         tags=["system-storage"],
-        bearer_auth=true,
         before_handle=[
           @security.require_permission("system:file:storage:query"),
         ],
@@ -36,7 +35,6 @@ fn mount_storage_and_upload_routes(
         operation_id="system_file_upsert_storage",
         summary="Create or update a blob storage instance (encrypts S3 secret at rest)",
         tags=["system-storage"],
-        bearer_auth=true,
         before_handle=[
           @security.require_permission("system:file:storage:manage"),
           @security.require_safe_once(scope=@auth.default_safe_scope),
@@ -58,9 +56,9 @@ fn mount_storage_and_upload_routes(
         operation_id="system_file_set_default_storage",
         summary="Switch the active default storage instance for new file uploads",
         tags=["system-storage"],
-        bearer_auth=true,
         before_handle=[
           @security.require_permission("system:file:storage:manage"),
+          @security.require_safe_once(scope=@auth.default_safe_scope),
         ],
       ),
     ),
@@ -79,7 +77,6 @@ fn mount_storage_and_upload_routes(
         operation_id="system_file_delete_storage",
         summary="Soft-delete an unused non-default storage instance",
         tags=["system-storage"],
-        bearer_auth=true,
         before_handle=[
           @security.require_permission("system:file:storage:manage"),
           @security.require_safe_once(scope=@auth.default_safe_scope),
@@ -258,7 +255,6 @@ fn mount_storage_and_upload_routes(
         operation_id="system_file_upload",
         summary="Upload a file via streaming multipart/form-data to the active or specified storage instance",
         tags=["system-file"],
-        bearer_auth=true,
         before_handle=[@security.require_permission("system:file:upload")],
       ),
     ),

@@ -79,7 +79,7 @@ export default defineConfig(({ command }) => ({
     },
   },
   server: {
-    host: '0.0.0.0',
+    host: process.env.VITE_DEV_HOST || 'localhost',
     port: 5173,
     proxy: {
       '/api': {

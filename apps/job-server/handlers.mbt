@@ -182,15 +182,25 @@ async fn handle_heartbeat(ctx : JobExecutionContext) -> String {
 ///|
 async fn handle_http_ping(ctx : JobExecutionContext) -> String {
   let payload = parse_payload_object(ctx.job.payload_json)
-  let url = match payload_string(payload, "url") {
+  let raw_url = match payload_string(payload, "url") {
     Some(u) => u
     None => return "http.ping skipped: payload.url not configured"
+  }
+  let url = @common.validate_upstream_url(raw_url) catch {
+    @ciallo_core.HttpError::BadRequest(msg, ..) =>
+      fail("http.ping rejected target URL: \{msg}")
+    @ciallo_core.HttpError::Custom(message~, ..) =>
+      fail("http.ping rejected target URL: \{message}")
+    _ => fail("http.ping rejected target URL (SSRF protection)")
   }
   match ctx.http_client {
     None => "http.ping skipped: no http_client attached (\{url})"
     Some(client) => {
       let req = @http.Request::Request(meth=@http.Method::Get, url~)
-      let resp = client.send(req)
+      let resp = client.send_with_options(
+        req,
+        @runtime.HttpSendOptions::HttpSendOptions(follow_redirects=false),
+      )
       if resp.status >= 400 {
         fail("http.ping failed for \{url}: status=\{resp.status}")
       }

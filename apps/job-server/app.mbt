@@ -48,8 +48,12 @@ pub fn preview_cron_runs(
   try @queue.CronExpr::parse_auto(expr) catch {
     @queue.QueueError::InvalidCron(msg) =>
       { valid: false, error_message: Some(msg), next_runs_ms: [], }
-    err =>
-      { valid: false, error_message: Some("\{Repr(err)}"), next_runs_ms: [], }
+    _ =>
+      {
+        valid: false,
+        error_message: Some("invalid cron expression"),
+        next_runs_ms: [],
+      }
   } noraise {
     parsed => {
       let runs = parsed.next_n_runs_ms(
@@ -245,7 +249,12 @@ pub fn build_job_app_with_runtime(
   ignore(
     app.get_typed(
       "/api/v1/jobs",
-      _ctx => {
+      ctx => {
+        verify_internal_token(
+          ctx,
+          runtime.config.internal_token,
+          allow_insecure_dev=runtime.config.allow_insecure_dev,
+        )
         let synced = runtime.syncer.list_jobs()
         if synced.is_empty() {
           default_jobs()
@@ -269,11 +278,18 @@ pub fn build_job_app_with_runtime(
   ignore(
     app.get_typed(
       "/api/v1/jobs/info",
-      _ctx => @common.SystemInfoResp::{
-        app_name: "ciallo-job-server",
-        runtime_target: "\{runtime_target}/\{runtime.stores.mode_name}",
-        db_dialect: runtime.db.dialect_name,
-        server_time_ms: clock.now_ms(),
+      ctx => {
+        verify_internal_token(
+          ctx,
+          runtime.config.internal_token,
+          allow_insecure_dev=runtime.config.allow_insecure_dev,
+        )
+        @common.SystemInfoResp::{
+          app_name: "ciallo-job-server",
+          runtime_target: "\{runtime_target}/\{runtime.stores.mode_name}",
+          db_dialect: runtime.db.dialect_name,
+          server_time_ms: clock.now_ms(),
+        }
       },
       options=@ciallo.RouteOptions::RouteOptions(
         operation_id="job_server_info",
@@ -287,16 +303,23 @@ pub fn build_job_app_with_runtime(
     app.get_typed(
       "/api/v1/jobs/logs",
       ctx => {
+        verify_internal_token(
+          ctx,
+          runtime.config.internal_token,
+          allow_insecure_dev=runtime.config.allow_insecure_dev,
+        )
         let job_code = ctx.query("jobCode")
         let limit : Int32 = match ctx.query("limit") {
           Some(s) => @string.parse_int(s.trim()) catch { _ => 20 }
           None => 20
         }
         runtime.log_writer.list_recent(job_code?, limit~) catch {
-          err =>
-            raise @ciallo_core.HttpError::internal(
-              "failed to query job logs: \{err.summary()}",
+          err => {
+            println(
+              "[WARN] job-server: failed to query job logs: \{err.summary()}",
             )
+            raise @ciallo_core.HttpError::internal("failed to query job logs")
+          }
         }
       },
       options=@ciallo.RouteOptions::RouteOptions(
@@ -310,7 +333,12 @@ pub fn build_job_app_with_runtime(
   ignore(
     app.post_typed(
       "/api/v1/jobs/cron/preview",
-      (_ctx, req : @common.CronPreviewReq) => {
+      (ctx, req : @common.CronPreviewReq) => {
+        verify_internal_token(
+          ctx,
+          runtime.config.internal_token,
+          allow_insecure_dev=runtime.config.allow_insecure_dev,
+        )
         preview_cron_runs(
           req.cron_expr,
           after_ms=clock.now_ms(),
@@ -353,10 +381,14 @@ pub fn build_job_app_with_runtime(
         let status = runtime.runner.trigger_now(code) catch {
           @queue.QueueError::JobNotFound(_) =>
             raise @common.err_not_found("job not found: \{code}")
-          err =>
-            raise @ciallo_core.HttpError::internal(
-              "failed to trigger job \{code}: \{Repr(err)}",
+          err => {
+            println(
+              "[WARN] job-server: failed to trigger job '\{code}': \{Repr(err)}",
             )
+            raise @ciallo_core.HttpError::internal(
+              "failed to trigger job \{code}",
+            )
+          }
         }
         let latest_logs = runtime.log_writer.list_recent(job_code=code, limit=1) catch {
           err => {

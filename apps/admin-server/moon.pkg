@@ -3,6 +3,7 @@ import {
   "moonbitlang/core/encoding/utf8",
   "unmbt/ciallo",
   "unmbt/ciallo/runtime",
+  "unmbt/ciallo/schema",
   "unmbt/ciallo-actuator" @actuator,
   "unmbt/ciallo-blob" @blob,
   "unmbt/ciallo-config" @config,

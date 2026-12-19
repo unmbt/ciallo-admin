@@ -207,8 +207,9 @@ fn mount_structure_crud_routes(
         operation_id="service_center_structure_create",
         summary="Create a proxy response structure",
         bearer_auth=req_auth,
-        before_handle=@common.perm_guards(
-          "service-center:structure:create", req_auth,
+        before_handle=@common.with_optional_guard(
+          @common.perm_guards("service-center:structure:create", req_auth),
+          sc_ctx.repeat_guard,
         ),
       ),
     ),
@@ -297,8 +298,9 @@ fn mount_structure_crud_routes(
         operation_id="service_center_structure_update",
         summary="Update a proxy response structure",
         bearer_auth=req_auth,
-        before_handle=@common.perm_guards(
-          "service-center:structure:update", req_auth,
+        before_handle=@common.with_optional_guard(
+          @common.perm_guards("service-center:structure:update", req_auth),
+          sc_ctx.repeat_guard,
         ),
       ),
     ),

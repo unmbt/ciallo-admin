@@ -16,7 +16,7 @@ pub fn mount_file_routes(
         ignore(
           api.post_typed(
             "/system/files/batch",
-            (_ctx, req : @common.BatchIdsReq) => {
+            (ctx, req : @common.BatchIdsReq) => {
               if req.ids.length() > 100 {
                 raise @common.err_bad_request(
                   "batch ids cannot exceed 100 items",
@@ -33,7 +33,10 @@ pub fn mount_file_routes(
                 }
                 seen[id] = true
                 match load_file_record(file_ctx.db, id) {
-                  Some(r) => out.push(r.to_resp())
+                  Some(r) => {
+                    ensure_file_read_access(ctx, r)
+                    out.push(r.to_resp())
+                  }
                   None => raise @common.err_not_found("file \{id} not found")
                 }
               }
@@ -43,8 +46,6 @@ pub fn mount_file_routes(
               operation_id="system_file_batch",
               summary="Batch query file metadata by IDs",
               tags=["system-file"],
-              bearer_auth=true,
-              before_handle=[@security.require_authenticated()],
             ),
           ),
         )
@@ -148,7 +149,6 @@ pub fn mount_file_routes(
               operation_id="system_file_page",
               summary="List uploaded files with pagination and filters",
               tags=["system-file"],
-              bearer_auth=true,
               before_handle=[@security.require_permission("system:file:query")],
             ).with_query((None : FilePageQuery?)),
           ),
@@ -163,8 +163,6 @@ pub fn mount_file_routes(
               operation_id="system_file_preview",
               summary="Stream inline file preview with RFC 9110 Range (206/416) and ETag (304) support",
               tags=["system-file"],
-              bearer_auth=true,
-              before_handle=[@security.require_authenticated()],
             ),
           ),
         )
@@ -178,8 +176,6 @@ pub fn mount_file_routes(
               operation_id="system_file_download",
               summary="Stream file attachment download with RFC 9110 Range (206/416) and ETag (304) support",
               tags=["system-file"],
-              bearer_auth=true,
-              before_handle=[@security.require_authenticated()],
             ),
           ),
         )
@@ -193,7 +189,10 @@ pub fn mount_file_routes(
                 ctx.param("id").unwrap_or(""),
               )
               match load_file_record(file_ctx.db, file_id) {
-                Some(r) => r.to_resp()
+                Some(r) => {
+                  ensure_file_read_access(ctx, r)
+                  r.to_resp()
+                }
                 None => raise @common.err_not_found("file not found")
               }
             },
@@ -201,8 +200,6 @@ pub fn mount_file_routes(
               operation_id="system_file_get",
               summary="Get file metadata by ID",
               tags=["system-file"],
-              bearer_auth=true,
-              before_handle=[@security.require_authenticated()],
             ),
           ),
         )
@@ -243,7 +240,6 @@ pub fn mount_file_routes(
               operation_id="system_file_delete",
               summary="Soft-delete a file record and remove its underlying blob from its recorded storage instance",
               tags=["system-file"],
-              bearer_auth=true,
               before_handle=[@security.require_permission("system:file:delete")],
             ),
           ),

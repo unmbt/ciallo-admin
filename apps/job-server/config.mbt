@@ -73,6 +73,7 @@ pub fn JobServerConfig::JobServerConfig(
 }
 
 ///|
+#ciallo.schema
 #derive(FromJson)
 priv struct RawJobConfig {
   app_env : String?
@@ -88,31 +89,6 @@ priv struct RawJobConfig {
   job_max_concurrent : Int32?
   job_shutdown_drain_ms : Int32?
   job_lock_ttl_ms : Int64?
-}
-
-///|
-impl @ciallo.Schema for RawJobConfig with fn schema_node(_proxy) -> @ciallo.SchemaNode {
-  let opt = (name : String, node : @ciallo.SchemaNode) => {
-    @ciallo.ObjectField::ObjectField(name, node, required=false)
-  }
-  let str = @ciallo.SchemaNode::string()
-  let int_ = @ciallo.SchemaNode::integer()
-  let bool_ = @ciallo.SchemaNode::boolean()
-  @ciallo.SchemaNode::object([
-    opt("app_env", str),
-    opt("allow_insecure_dev", bool_),
-    opt("job_host", str),
-    opt("job_port", int_),
-    opt("worker_id", int_),
-    opt("db_url", str),
-    opt("redis_url", str),
-    opt("job_internal_token", str),
-    opt("job_node_id", str),
-    opt("job_sync_interval_ms", int_),
-    opt("job_max_concurrent", int_),
-    opt("job_shutdown_drain_ms", int_),
-    opt("job_lock_ttl_ms", int_),
-  ])
 }
 
 ///|

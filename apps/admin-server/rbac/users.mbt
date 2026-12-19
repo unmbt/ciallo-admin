@@ -102,7 +102,10 @@ async fn load_user_detail(
 async fn replace_user_roles_tx(
   tx : @orm_query.DbTx,
   auth_ctx : @auth.AuthContext,
+  actor_uid : Int64,
+  actor_snap : @auth.UserAuthzSnapshot,
   user_id : Int64,
+  target_user_is_admin : Bool,
   role_ids : Array[Int64],
 ) -> Unit raise Error {
   // Deduplicate and batch-verify all target roles exist & are not deleted (avoids N+1)
@@ -138,6 +141,23 @@ async fn replace_user_roles_tx(
       }
     }
   }
+  if !actor_snap.is_super_admin {
+    let cur_rows : Array[@orm_schema.SqlRow] = @orm_query.raw_query(
+      tx,
+      "SELECT role_id FROM sys_user_role WHERE user_id = :uid",
+      params=[("uid", @orm_schema.SqlValue::Int64(user_id))],
+    )
+    let cur_role_ids : Array[Int64] = []
+    for r in cur_rows {
+      cur_role_ids.push(r.decode_by_name("role_id"))
+    }
+    ensure_operator_can_assign_roles_tx(
+      tx, actor_uid, actor_snap, target_user_is_admin, cur_role_ids,
+    )
+  }
+  ensure_operator_can_assign_roles_tx(
+    tx, actor_uid, actor_snap, target_user_is_admin, unique_ids,
+  )
   ignore(
     @orm_query.raw_exec(tx, "DELETE FROM sys_user_role WHERE user_id = :uid", params=[
       ("uid", @orm_schema.SqlValue::Int64(user_id)),
@@ -172,11 +192,16 @@ async fn replace_user_roles_tx(
 ///|
 async fn replace_user_roles(
   auth_ctx : @auth.AuthContext,
+  actor_uid : Int64,
+  actor_snap : @auth.UserAuthzSnapshot,
   user_id : Int64,
+  target_user_is_admin : Bool,
   role_ids : Array[Int64],
 ) -> Unit raise Error {
   auth_ctx.db.transaction(tx => {
-    replace_user_roles_tx(tx, auth_ctx, user_id, role_ids)
+    replace_user_roles_tx(
+      tx, auth_ctx, actor_uid, actor_snap, user_id, target_user_is_admin, role_ids,
+    )
   })
 }
 
@@ -327,6 +352,9 @@ fn mount_user_routes(
         if uname.is_empty() || nick.is_empty() {
           raise @common.err_bad_request("userName and nickName cannot be blank")
         }
+        if req.password.trim().is_empty() {
+          raise @common.err_bad_request("password cannot be blank")
+        }
         let dept_val = match req.dept_id {
           Some(d) => @orm_schema.SqlValue::Int64(d)
           None => @orm_schema.SqlValue::Null
@@ -353,7 +381,14 @@ fn mount_user_routes(
                 ],
               ],
             ),
-          ),
+          ) catch {
+            @codec.DataError::UniqueViolation(..) =>
+              raise @common.err_conflict(
+                "userName '\{uname}' already exists",
+                code="USER_NAME_EXISTS",
+              )
+            err => raise err
+          },
         )
         let rows : Array[@orm_schema.SqlRow] = conn.find_all(
           @orm_ast.SelectAst::SelectAst(
@@ -377,7 +412,10 @@ fn mount_user_routes(
         operation_id="system_user_create",
         summary="Create a new system user",
         bearer_auth=true,
-        before_handle=[@security.require_permission("system:user:create")],
+        before_handle=@common.with_optional_guard(
+          [@security.require_permission("system:user:create")],
+          auth_ctx.repeat_guard,
+        ),
       ),
     ),
   )
@@ -390,9 +428,15 @@ fn mount_user_routes(
         let uid = @common.parse_id_param(ctx.param("id").unwrap_or(""))
         let sess = @auth.current_session(ctx)
         let actor_id = @auth.current_actor_id(ctx)
+        let (actor_uid, actor_snap) = load_operator_authz(auth_ctx.db, ctx)
         let existing = match load_user_detail(auth_ctx.db, uid) {
           Some(u) => u
           None => raise @common.err_not_found("user not found")
+        }
+        if existing.is_admin && !actor_snap.is_super_admin {
+          raise @common.err_forbidden(
+            "only super administrator can modify super administrator account",
+          )
         }
         let mut status_changed_to_disabled = false
         let next_status = match req.status {
@@ -415,6 +459,10 @@ fn mount_user_routes(
           }
           _ => existing.status
         }
+        let next_nick = req.nick_name.trim().to_owned()
+        if next_nick.is_empty() {
+          raise @common.err_bad_request("nickName cannot be blank")
+        }
         match req.role_ids {
           Some(_) =>
             if !@auth.has_session_permission(sess, "system:user:assignRole") {
@@ -424,25 +472,8 @@ fn mount_user_routes(
             }
           None => ()
         }
-        if status_changed_to_disabled {
-          let consumed = auth_ctx.sessions.consume_safe_token(
-            sess.token_id[:],
-            scope=@auth.default_safe_scope,
-          ) catch {
-            _ => false
-          }
-          if !consumed {
-            raise @common.err_safe_auth_required()
-          }
-        }
         let now_ms = auth_ctx.clock.now_ms()
         let conn = @common.db_with_actor(auth_ctx.db, actor_id, now_ms~)
-        let opt_str = fn(v : String?) -> @orm_schema.SqlValue {
-          match v {
-            Some(s) => @orm_schema.SqlValue::Text(s)
-            None => @orm_schema.SqlValue::Null
-          }
-        }
         let dept_val = match req.dept_id {
           Some(d) => @orm_schema.SqlValue::Int64(d)
           None =>
@@ -457,17 +488,19 @@ fn mount_user_routes(
               @orm_ast.UpdateAst::UpdateAst(
                 table="sys_user",
                 assignments=[
+                  ("nick_name", p_val(@orm_schema.SqlValue::Text(next_nick))),
                   (
-                    "nick_name",
-                    p_val(
-                      @orm_schema.SqlValue::Text(
-                        req.nick_name.trim().to_owned(),
-                      ),
-                    ),
+                    "avatar",
+                    p_val(@common.merge_opt_text(req.avatar, existing.avatar)),
                   ),
-                  ("avatar", p_val(opt_str(req.avatar))),
-                  ("phone", p_val(opt_str(req.phone))),
-                  ("email", p_val(opt_str(req.email))),
+                  (
+                    "phone",
+                    p_val(@common.merge_opt_text(req.phone, existing.phone)),
+                  ),
+                  (
+                    "email",
+                    p_val(@common.merge_opt_text(req.email, existing.email)),
+                  ),
                   (
                     "gender",
                     p_val(
@@ -478,15 +511,40 @@ fn mount_user_routes(
                   ),
                   ("status", p_val(@orm_schema.SqlValue::Int32(next_status))),
                   ("dept_id", p_val(dept_val)),
-                  ("remark", p_val(opt_str(req.remark))),
+                  (
+                    "remark",
+                    p_val(@common.merge_opt_text(req.remark, existing.remark)),
+                  ),
                 ],
                 where_clause=eq_id_not_deleted("sys_user", uid),
               ),
             ),
           )
           match req.role_ids {
-            Some(rids) => replace_user_roles_tx(tx, auth_ctx, uid, rids)
+            Some(rids) =>
+              replace_user_roles_tx(
+                tx,
+                auth_ctx,
+                actor_uid,
+                actor_snap,
+                uid,
+                existing.is_admin,
+                rids,
+              )
             None => ()
+          }
+          // Consume one-time SafeAuth token only after all DB checks & mutations succeed;
+          // raising here rolls back the SQL transaction atomically.
+          if status_changed_to_disabled {
+            let consumed = auth_ctx.sessions.consume_safe_token(
+              sess.token_id[:],
+              scope=@auth.default_safe_scope,
+            ) catch {
+              _ => false
+            }
+            if !consumed {
+              raise @common.err_safe_auth_required()
+            }
           }
         })
         if status_changed_to_disabled {
@@ -653,8 +711,18 @@ fn mount_user_routes(
       (ctx, req : ResetPasswordReq) => {
         let uid = @common.parse_id_param(ctx.param("id").unwrap_or(""))
         let actor_id = @auth.current_actor_id(ctx)
-        if load_user_detail(auth_ctx.db, uid) is None {
-          raise @common.err_not_found("user not found")
+        let (_, actor_snap) = load_operator_authz(auth_ctx.db, ctx)
+        let existing = match load_user_detail(auth_ctx.db, uid) {
+          Some(u) => u
+          None => raise @common.err_not_found("user not found")
+        }
+        if existing.is_admin && !actor_snap.is_super_admin {
+          raise @common.err_forbidden(
+            "only super administrator can reset super administrator password",
+          )
+        }
+        if req.new_password.trim().is_empty() {
+          raise @common.err_bad_request("newPassword cannot be blank")
         }
         let pw_hash = @auth.hash_password(req.new_password)
         let conn = @common.db_with_actor(
@@ -698,10 +766,19 @@ fn mount_user_routes(
       "/system/users/:id/roles",
       (ctx, req : AssignRolesReq) => {
         let uid = @common.parse_id_param(ctx.param("id").unwrap_or(""))
-        if load_user_detail(auth_ctx.db, uid) is None {
-          raise @common.err_not_found("user not found")
+        let (actor_uid, actor_snap) = load_operator_authz(auth_ctx.db, ctx)
+        let existing = match load_user_detail(auth_ctx.db, uid) {
+          Some(u) => u
+          None => raise @common.err_not_found("user not found")
         }
-        replace_user_roles(auth_ctx, uid, req.role_ids)
+        replace_user_roles(
+          auth_ctx,
+          actor_uid,
+          actor_snap,
+          uid,
+          existing.is_admin,
+          req.role_ids,
+        )
       },
       options=@ciallo.RouteOptions::RouteOptions(
         operation_id="system_user_assign_roles",

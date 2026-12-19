@@ -3,14 +3,7 @@
 
 ///|
 fn resolve_actor_id(ctx : @ciallo.Context) -> String {
-  match ctx.get(@security.token_session_key) {
-    Some(sess) if !sess.subject.is_empty() => sess.subject
-    _ =>
-      match ctx.get_state(@security.principal_key) {
-        Some(p) if !p.subject.is_empty() => p.subject
-        _ => "system"
-      }
-  }
+  @common.current_actor_id(ctx)
 }
 
 ///|
@@ -145,13 +138,14 @@ fn[T] slice_page(
 ) -> @common.PageResult[T] {
   let total = all.length().to_int64()
   let records : Array[T] = []
-  let start = page.offset
-  let end = if start + page.page_size > all.length() {
-    all.length()
-  } else {
-    start + page.page_size
-  }
-  if start < all.length() {
+  let start64 = page.offset
+  if start64 >= 0L && start64 < total {
+    let start = start64.to_int()
+    let end = if start + page.page_size > all.length() {
+      all.length()
+    } else {
+      start + page.page_size
+    }
     for i in start..<end {
       records.push(all[i])
     }

@@ -71,5 +71,6 @@ export {
   isValidSafeRoutePath,
   isValidUsername,
   matchesFileAccept,
+  sanitizeRedirect,
   validateUploadFiles,
 } from './validation'
