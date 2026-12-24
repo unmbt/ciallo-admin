@@ -216,6 +216,50 @@ fn eq_id_not_deleted(table : String, id : Int64) -> @orm_ast.Expr {
 }
 
 ///|
+fn validate_user_status(status : Int32) -> Unit raise @ciallo.HttpError {
+  if status != 0 && status != 1 {
+    raise @ciallo.HttpError::custom(
+      status=422,
+      code="INVALID_STATUS",
+      message="status must be 0 (disabled) or 1 (enabled)",
+    )
+  }
+}
+
+///|
+fn ensure_can_change_user_status(
+  is_admin~ : Bool,
+  uid : Int64,
+  actor_uid : Int64,
+  next_status : Int32,
+) -> Bool raise @ciallo.HttpError {
+  validate_user_status(next_status)
+  let is_disabling = next_status != 1
+  if is_disabling && (is_admin || uid == actor_uid) {
+    raise @common.err_bad_request(
+      "cannot disable built-in super administrator or current user",
+    )
+  }
+  is_disabling
+}
+
+///|
+async fn consume_safe_auth_or_raise(
+  auth_ctx : @auth.AuthContext,
+  sess : @security.TokenSessionRecord,
+) -> Unit raise @ciallo.HttpError {
+  let consumed = auth_ctx.sessions.consume_safe_token(
+    sess.token_id[:],
+    scope=@auth.default_safe_scope,
+  ) catch {
+    _ => false
+  }
+  if !consumed {
+    raise @common.err_safe_auth_required()
+  }
+}
+
+///|
 fn mount_user_routes(
   api : @ciallo.App,
   auth_ctx : @auth.AuthContext,
@@ -298,7 +342,7 @@ fn mount_user_routes(
       options=@ciallo.RouteOptions::RouteOptions(
         operation_id="system_user_page",
         summary="List system users with pagination and filters",
-        bearer_auth=true,
+        security=[@ciallo.bearer_security()],
         before_handle=[@security.require_permission("system:user:query")],
       ).with_query((None : UserPageQuery?)),
     ),
@@ -318,7 +362,7 @@ fn mount_user_routes(
       options=@ciallo.RouteOptions::RouteOptions(
         operation_id="system_user_get",
         summary="Get system user detail including assigned role IDs",
-        bearer_auth=true,
+        security=[@ciallo.bearer_security()],
         before_handle=[@security.require_permission("system:user:query")],
       ),
     ),
@@ -400,7 +444,7 @@ fn mount_user_routes(
       options=@ciallo.RouteOptions::RouteOptions(
         operation_id="system_user_create",
         summary="Create a new system user",
-        bearer_auth=true,
+        security=[@ciallo.bearer_security()],
         before_handle=@common.with_optional_guard(
           [@security.require_permission("system:user:create")],
           auth_ctx.repeat_guard,
@@ -429,24 +473,28 @@ fn mount_user_routes(
         }
         let mut status_changed_to_disabled = false
         let next_status = match req.status {
-          Some(st) if st != existing.status => {
-            if !@auth.has_session_permission(sess, "system:user:changeStatus") {
-              raise @common.err_forbidden(
-                "missing required permission: system:user:changeStatus",
-              )
+          Some(st) => {
+            validate_user_status(st)
+            if st != existing.status {
+              if !@auth.has_session_permission(sess, "system:user:changeStatus") {
+                raise @common.err_forbidden(
+                  "missing required permission: system:user:changeStatus",
+                )
+              }
+              if ensure_can_change_user_status(
+                  is_admin=existing.is_admin,
+                  uid,
+                  actor_uid,
+                  st,
+                ) {
+                status_changed_to_disabled = true
+              }
+              st
+            } else {
+              existing.status
             }
-            if st == 0 &&
-              (existing.is_admin || uid == @auth.current_user_id(ctx)) {
-              raise @common.err_bad_request(
-                "cannot disable super administrator or current user",
-              )
-            }
-            if st == 0 {
-              status_changed_to_disabled = true
-            }
-            st
           }
-          _ => existing.status
+          None => existing.status
         }
         let next_nick = req.nick_name.trim().to_owned()
         if next_nick.is_empty() {
@@ -532,15 +580,7 @@ fn mount_user_routes(
           // Consume one-time SafeAuth token only after all DB checks & mutations succeed;
           // raising here rolls back the SQL transaction atomically.
           if status_changed_to_disabled {
-            let consumed = auth_ctx.sessions.consume_safe_token(
-              sess.token_id[:],
-              scope=@auth.default_safe_scope,
-            ) catch {
-              _ => false
-            }
-            if !consumed {
-              raise @common.err_safe_auth_required()
-            }
+            consume_safe_auth_or_raise(auth_ctx, sess)
           }
         })
         if status_changed_to_disabled {
@@ -572,7 +612,7 @@ fn mount_user_routes(
       options=@ciallo.RouteOptions::RouteOptions(
         operation_id="system_user_update",
         summary="Update an existing system user",
-        bearer_auth=true,
+        security=[@ciallo.bearer_security()],
         before_handle=[@security.require_permission("system:user:update")],
       ),
     ),
@@ -637,6 +677,7 @@ fn mount_user_routes(
             ),
           )
           ignore(@auth.bump_rbac_revision(tx))
+          consume_safe_auth_or_raise(auth_ctx, @auth.current_session(ctx))
           res.rows_affected
         })
         ignore(deleted_rows)
@@ -650,21 +691,19 @@ fn mount_user_routes(
       options=@ciallo.RouteOptions::RouteOptions(
         operation_id="system_user_delete",
         summary="Soft-delete a system user (SafeAuth required)",
-        bearer_auth=true,
-        before_handle=[
-          @security.require_permission("system:user:delete"),
-          @security.require_safe_once(scope=@auth.default_safe_scope),
-        ],
+        security=[@ciallo.bearer_security()],
+        before_handle=[@security.require_permission("system:user:delete")],
       ),
     ),
   )
 
   // PUT /system/users/:id/status (SafeAuth + kick sessions on disable)
   ignore(
-    api.put_no_content(
+    api.put_no_content_typed(
       "/system/users/:id/status",
       (ctx, req : @common.ChangeStatusReq) => {
         let uid = @common.parse_id_param(ctx.param("id").unwrap_or(""))
+        let sess = @auth.current_session(ctx)
         let (actor_uid, actor_snap) = load_operator_authz(auth_ctx.db, ctx)
         let existing = match load_user_detail(auth_ctx.db, uid) {
           Some(u) => u
@@ -675,11 +714,12 @@ fn mount_user_routes(
             "only super administrator can manage super administrator account",
           )
         }
-        if req.status == 0 && (existing.is_admin || uid == actor_uid) {
-          raise @common.err_bad_request(
-            "cannot disable built-in super administrator or current user",
-          )
-        }
+        let is_disabling = ensure_can_change_user_status(
+          is_admin=existing.is_admin,
+          uid,
+          actor_uid,
+          req.status,
+        )
         let conn = @common.db_with_actor(
           auth_ctx.db,
           actor_uid.to_string(),
@@ -704,8 +744,9 @@ fn mount_user_routes(
               ),
             ),
           )
+          consume_safe_auth_or_raise(auth_ctx, sess)
         })
-        if req.status == 0 {
+        if is_disabling {
           auth_ctx.sessions.revoke_subject(uid.to_string()[:]) catch {
             err =>
               println(
@@ -717,21 +758,19 @@ fn mount_user_routes(
       options=@ciallo.RouteOptions::RouteOptions(
         operation_id="system_user_change_status",
         summary="Enable or disable a system user (SafeAuth required)",
-        bearer_auth=true,
-        before_handle=[
-          @security.require_permission("system:user:changeStatus"),
-          @security.require_safe_once(scope=@auth.default_safe_scope),
-        ],
+        security=[@ciallo.bearer_security()],
+        before_handle=[@security.require_permission("system:user:changeStatus")],
       ),
     ),
   )
 
   // PUT /system/users/:id/reset-password (SafeAuth + revoke sessions)
   ignore(
-    api.put_no_content(
+    api.put_no_content_typed(
       "/system/users/:id/reset-password",
       (ctx, req : ResetPasswordReq) => {
         let uid = @common.parse_id_param(ctx.param("id").unwrap_or(""))
+        let sess = @auth.current_session(ctx)
         let actor_id = @auth.current_actor_id(ctx)
         let (actor_uid, actor_snap) = load_operator_authz(auth_ctx.db, ctx)
         let existing = match load_user_detail(auth_ctx.db, uid) {
@@ -743,10 +782,13 @@ fn mount_user_routes(
             "only super administrator can reset super administrator password",
           )
         }
-        if req.new_password.trim().is_empty() {
-          raise @common.err_bad_request("newPassword cannot be blank")
+        let pwd = req.new_password
+        if pwd.trim().is_empty() || pwd.length() < 8 || pwd.length() > 128 {
+          raise @common.err_bad_request(
+            "newPassword must be between 8 and 128 non-blank characters",
+          )
         }
-        let pw_hash = @auth.hash_password(req.new_password)
+        let pw_hash = @auth.hash_password(pwd)
         let conn = @common.db_with_actor(
           auth_ctx.db,
           actor_id,
@@ -771,6 +813,7 @@ fn mount_user_routes(
               ),
             ),
           )
+          consume_safe_auth_or_raise(auth_ctx, sess)
         })
         auth_ctx.sessions.revoke_subject(uid.to_string()[:]) catch {
           err =>
@@ -782,18 +825,15 @@ fn mount_user_routes(
       options=@ciallo.RouteOptions::RouteOptions(
         operation_id="system_user_reset_password",
         summary="Reset a system user's password and revoke active sessions (SafeAuth required)",
-        bearer_auth=true,
-        before_handle=[
-          @security.require_permission("system:user:resetPwd"),
-          @security.require_safe_once(scope=@auth.default_safe_scope),
-        ],
+        security=[@ciallo.bearer_security()],
+        before_handle=[@security.require_permission("system:user:resetPwd")],
       ),
     ),
   )
 
   // PUT /system/users/:id/roles
   ignore(
-    api.put_no_content(
+    api.put_no_content_typed(
       "/system/users/:id/roles",
       (ctx, req : AssignRolesReq) => {
         let uid = @common.parse_id_param(ctx.param("id").unwrap_or(""))
@@ -814,7 +854,7 @@ fn mount_user_routes(
       options=@ciallo.RouteOptions::RouteOptions(
         operation_id="system_user_assign_roles",
         summary="Replace role assignments for a system user",
-        bearer_auth=true,
+        security=[@ciallo.bearer_security()],
         before_handle=[@security.require_permission("system:user:assignRole")],
       ),
     ),

@@ -52,7 +52,7 @@ fn mount_authz_routes(
       options=@ciallo.RouteOptions::RouteOptions(
         operation_id="system_authz_menus",
         summary="Get grantable menu & permission tree for current operator",
-        bearer_auth=true,
+        security=[@ciallo.bearer_security()],
         before_handle=[@security.require_permission("system:role:assignMenus")],
       ),
     ),
@@ -66,7 +66,7 @@ fn mount_authz_routes(
       options=@ciallo.RouteOptions::RouteOptions(
         operation_id="system_authz_roles",
         summary="Get assignable roles (including disabled roles for edit echo)",
-        bearer_auth=true,
+        security=[@ciallo.bearer_security()],
         before_handle=[@security.require_permission("system:user:assignRole")],
       ),
     ),
@@ -192,7 +192,7 @@ fn mount_authz_routes(
       options=@ciallo.RouteOptions::RouteOptions(
         operation_id="system_authz_users",
         summary="List manageable users or current members of a role",
-        bearer_auth=true,
+        security=[@ciallo.bearer_security()],
         before_handle=[@security.require_permission("system:role:assignUsers")],
       ).with_query((None : AuthzUserPageQuery?)),
     ),

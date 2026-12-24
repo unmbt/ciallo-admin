@@ -100,7 +100,7 @@ fn mount_dict_item_write_routes(
         operation_id="system_dict_item_create",
         summary="Create a new dictionary item",
         tags=["system-dict-item"],
-        bearer_auth=require_auth,
+        security=if require_auth { [@ciallo.bearer_security()] } else { [] },
         before_handle=@common.with_optional_guard(
           @common.perm_guards("system:dict-item:create", require_auth),
           repeat_guard,
@@ -200,7 +200,7 @@ fn mount_dict_item_write_routes(
         operation_id="system_dict_item_update",
         summary="Update a dictionary item with optimistic lock",
         tags=["system-dict-item"],
-        bearer_auth=require_auth,
+        security=if require_auth { [@ciallo.bearer_security()] } else { [] },
         before_handle=@common.perm_guards(
           "system:dict-item:update", require_auth,
         ),
@@ -292,7 +292,7 @@ fn mount_dict_item_write_routes(
         operation_id="system_dict_item_change_status",
         summary="Enable or disable a dictionary item",
         tags=["system-dict-item"],
-        bearer_auth=require_auth,
+        security=if require_auth { [@ciallo.bearer_security()] } else { [] },
         before_handle=@common.perm_guards(
           "system:dict-item:changeStatus", require_auth,
         ),
@@ -411,7 +411,7 @@ fn mount_dict_item_write_routes(
         operation_id="system_dict_item_move",
         summary="Move a TREE dictionary item to a new parent",
         tags=["system-dict-item"],
-        bearer_auth=require_auth,
+        security=if require_auth { [@ciallo.bearer_security()] } else { [] },
         before_handle=@common.perm_guards("system:dict-item:move", require_auth),
       ),
     ),

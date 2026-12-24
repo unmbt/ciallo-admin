@@ -42,7 +42,7 @@ fn mount_dict_type_routes(
         operation_id="system_dict_type_list",
         summary="List all dictionary types ordered by sortOrder",
         tags=["system-dict-type"],
-        bearer_auth=require_auth,
+        security=if require_auth { [@ciallo.bearer_security()] } else { [] },
         before_handle=@common.perm_guards(
           "system:dict-type:query", require_auth,
         ),
@@ -137,7 +137,7 @@ fn mount_dict_type_routes(
         operation_id="system_dict_type_page",
         summary="Page dictionary types",
         tags=["system-dict-type"],
-        bearer_auth=require_auth,
+        security=if require_auth { [@ciallo.bearer_security()] } else { [] },
         before_handle=@common.perm_guards(
           "system:dict-type:query", require_auth,
         ),
@@ -172,7 +172,7 @@ fn mount_dict_type_routes(
         operation_id="system_dict_type_get",
         summary="Get dictionary type detail by ID",
         tags=["system-dict-type"],
-        bearer_auth=require_auth,
+        security=if require_auth { [@ciallo.bearer_security()] } else { [] },
         before_handle=@common.perm_guards(
           "system:dict-type:query", require_auth,
         ),
@@ -243,7 +243,7 @@ fn mount_dict_type_routes(
         operation_id="system_dict_type_create",
         summary="Create a new dictionary type",
         tags=["system-dict-type"],
-        bearer_auth=require_auth,
+        security=if require_auth { [@ciallo.bearer_security()] } else { [] },
         before_handle=@common.with_optional_guard(
           @common.perm_guards("system:dict-type:create", require_auth),
           repeat_guard,
@@ -324,7 +324,7 @@ fn mount_dict_type_routes(
         operation_id="system_dict_type_update",
         summary="Update dictionary type metadata with optimistic lock",
         tags=["system-dict-type"],
-        bearer_auth=require_auth,
+        security=if require_auth { [@ciallo.bearer_security()] } else { [] },
         before_handle=@common.perm_guards(
           "system:dict-type:update", require_auth,
         ),
@@ -387,7 +387,7 @@ fn mount_dict_type_routes(
         operation_id="system_dict_type_change_status",
         summary="Enable or disable a dictionary type",
         tags=["system-dict-type"],
-        bearer_auth=require_auth,
+        security=if require_auth { [@ciallo.bearer_security()] } else { [] },
         before_handle=@common.perm_guards(
           "system:dict-type:changeStatus", require_auth,
         ),
@@ -485,7 +485,7 @@ fn mount_dict_type_routes(
         operation_id="system_dict_type_delete",
         summary="Soft-delete an unreferenced dictionary type",
         tags=["system-dict-type"],
-        bearer_auth=require_auth,
+        security=if require_auth { [@ciallo.bearer_security()] } else { [] },
         before_handle=@common.perm_guards(
           "system:dict-type:delete", require_auth,
         ),

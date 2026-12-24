@@ -241,7 +241,7 @@ fn mount_menu_routes(
       options=@ciallo.RouteOptions::RouteOptions(
         operation_id="system_menu_tree",
         summary="Get full menu and button permission tree",
-        bearer_auth=true,
+        security=[@ciallo.bearer_security()],
         before_handle=[@security.require_permission("system:menu:query")],
       ).with_query((None : MenuFilterQuery?)),
     ),
@@ -258,7 +258,7 @@ fn mount_menu_routes(
       options=@ciallo.RouteOptions::RouteOptions(
         operation_id="system_menu_select_tree",
         summary="Get directory/menu tree for parent selection",
-        bearer_auth=true,
+        security=[@ciallo.bearer_security()],
         before_handle=[@security.require_permission("system:menu:query")],
       ),
     ),
@@ -278,7 +278,7 @@ fn mount_menu_routes(
       options=@ciallo.RouteOptions::RouteOptions(
         operation_id="system_menu_get",
         summary="Get menu or permission point detail",
-        bearer_auth=true,
+        security=[@ciallo.bearer_security()],
         before_handle=[@security.require_permission("system:menu:query")],
       ),
     ),
@@ -362,7 +362,7 @@ fn mount_menu_routes(
       options=@ciallo.RouteOptions::RouteOptions(
         operation_id="system_menu_create",
         summary="Create a directory, menu, or button permission point",
-        bearer_auth=true,
+        security=[@ciallo.bearer_security()],
         before_handle=@common.with_optional_guard(
           [@security.require_permission("system:menu:create")],
           auth_ctx.repeat_guard,
@@ -497,7 +497,7 @@ fn mount_menu_routes(
       options=@ciallo.RouteOptions::RouteOptions(
         operation_id="system_menu_update",
         summary="Update a directory, menu, or button permission point",
-        bearer_auth=true,
+        security=[@ciallo.bearer_security()],
         before_handle=[@security.require_permission("system:menu:update")],
       ),
     ),
@@ -557,7 +557,7 @@ fn mount_menu_routes(
       options=@ciallo.RouteOptions::RouteOptions(
         operation_id="system_menu_delete",
         summary="Soft-delete a menu node (blocked if children exist)",
-        bearer_auth=true,
+        security=[@ciallo.bearer_security()],
         before_handle=[@security.require_permission("system:menu:delete")],
       ),
     ),

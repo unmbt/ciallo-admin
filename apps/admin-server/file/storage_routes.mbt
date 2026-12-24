@@ -1,4 +1,28 @@
 ///|
+/// Consumes the one-time SafeAuth grant for `session` after request validation has passed.
+async fn consume_safe_auth_or_raise(
+  ctx : @ciallo.Context,
+  session : @security.TokenSessionRecord,
+) -> Unit raise @ciallo.HttpError {
+  let mgr = match ctx.get_state(@security.token_session_manager_key) {
+    Some(m) => m
+    None =>
+      raise @ciallo.HttpError::internal(
+        "TokenSessionBundle is not installed (missing token_session_manager_key provider)",
+      )
+  }
+  let consumed = mgr.consume_safe_token(
+    session.token_id[:],
+    scope=@auth.default_safe_scope,
+  ) catch {
+    _ => false
+  }
+  if !consumed {
+    raise @common.err_safe_auth_required()
+  }
+}
+
+///|
 fn mount_storage_and_upload_routes(
   api : @ciallo.App,
   file_ctx : FileContext,
@@ -29,6 +53,10 @@ fn mount_storage_and_upload_routes(
       "/system/files/storages",
       (ctx, req : UpsertStorageReq) => {
         let session = ctx.require(@security.token_session_key)
+        if req.storage_id.trim().is_empty() {
+          raise @common.err_bad_request("storageId cannot be blank")
+        }
+        consume_safe_auth_or_raise(ctx, session)
         file_ctx.storage.upsert_instance(req, session.subject)
       },
       options=@ciallo.RouteOptions::RouteOptions(
@@ -37,7 +65,6 @@ fn mount_storage_and_upload_routes(
         tags=["system-storage"],
         before_handle=[
           @security.require_permission("system:file:storage:manage"),
-          @security.require_safe_once(scope=@auth.default_safe_scope),
         ],
       ),
     ),
@@ -47,9 +74,13 @@ fn mount_storage_and_upload_routes(
   ignore(
     api.put_no_content(
       "/system/files/storages/:storage_id/default",
-      (ctx, _ : @ciallo.NoContent) => {
+      ctx => {
         let session = ctx.require(@security.token_session_key)
         let storage_id = ctx.param("storage_id").unwrap_or("")
+        if storage_id.trim().is_empty() {
+          raise @common.err_bad_request("storageId cannot be blank")
+        }
+        consume_safe_auth_or_raise(ctx, session)
         file_ctx.storage.set_default(storage_id, session.subject)
       },
       options=@ciallo.RouteOptions::RouteOptions(
@@ -58,7 +89,6 @@ fn mount_storage_and_upload_routes(
         tags=["system-storage"],
         before_handle=[
           @security.require_permission("system:file:storage:manage"),
-          @security.require_safe_once(scope=@auth.default_safe_scope),
         ],
       ),
     ),
@@ -71,6 +101,10 @@ fn mount_storage_and_upload_routes(
       ctx => {
         let session = ctx.require(@security.token_session_key)
         let storage_id = ctx.param("storage_id").unwrap_or("")
+        if storage_id.trim().is_empty() {
+          raise @common.err_bad_request("storageId cannot be blank")
+        }
+        consume_safe_auth_or_raise(ctx, session)
         file_ctx.storage.delete_instance(storage_id, session.subject)
       },
       options=@ciallo.RouteOptions::RouteOptions(
@@ -79,7 +113,6 @@ fn mount_storage_and_upload_routes(
         tags=["system-storage"],
         before_handle=[
           @security.require_permission("system:file:storage:manage"),
-          @security.require_safe_once(scope=@auth.default_safe_scope),
         ],
       ),
     ),
@@ -136,6 +169,11 @@ fn mount_storage_and_upload_routes(
             None => break
             Some(part) =>
               if part.name == "storageId" || part.name == "storage_id" {
+                if uploaded_resp is Some(_) {
+                  raise @common.err_bad_request(
+                    "multipart field 'storageId' must appear before 'file' (or pass ?storageId= query parameter)",
+                  )
+                }
                 let raw_sid = part.read_all_text(max_bytes=128L) catch {
                   _ => ""
                 }

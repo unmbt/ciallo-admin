@@ -12,7 +12,7 @@ pub fn mount_job_admin_routes(
   }
   ignore(
     api.guard_group(
-      bearer_auth=req_auth,
+      security=if req_auth { [@ciallo.bearer_security()] } else { [] },
       before_handle=guards,
       tags=["system-job"],
       api => {
@@ -32,7 +32,7 @@ pub fn mount_job_admin_routes(
             options=@ciallo.RouteOptions::RouteOptions(
               operation_id="system_job_get",
               summary="Get scheduled job detail",
-              bearer_auth=req_auth,
+              security=if req_auth { [@ciallo.bearer_security()] } else { [] },
               before_handle=@common.perm_guards("system:job:query", req_auth),
             ),
           ),
@@ -137,7 +137,7 @@ pub fn mount_job_admin_routes(
             options=@ciallo.RouteOptions::RouteOptions(
               operation_id="system_job_create",
               summary="Create a scheduled job",
-              bearer_auth=req_auth,
+              security=if req_auth { [@ciallo.bearer_security()] } else { [] },
               before_handle=@common.with_optional_guard(
                 @common.perm_guards("system:job:create", req_auth),
                 job_ctx.repeat_guard,
@@ -264,7 +264,7 @@ pub fn mount_job_admin_routes(
             options=@ciallo.RouteOptions::RouteOptions(
               operation_id="system_job_update",
               summary="Update a scheduled job",
-              bearer_auth=req_auth,
+              security=if req_auth { [@ciallo.bearer_security()] } else { [] },
               before_handle=@common.perm_guards("system:job:update", req_auth),
             ),
           ),
@@ -314,7 +314,7 @@ pub fn mount_job_admin_routes(
             options=@ciallo.RouteOptions::RouteOptions(
               operation_id="system_job_change_status",
               summary="Pause or resume a scheduled job",
-              bearer_auth=req_auth,
+              security=if req_auth { [@ciallo.bearer_security()] } else { [] },
               before_handle=@common.perm_guards(
                 "system:job:changeStatus", req_auth,
               ),
@@ -375,7 +375,7 @@ pub fn mount_job_admin_routes(
             options=@ciallo.RouteOptions::RouteOptions(
               operation_id="system_job_delete",
               summary="Soft-delete a scheduled job",
-              bearer_auth=req_auth,
+              security=if req_auth { [@ciallo.bearer_security()] } else { [] },
               before_handle=@common.perm_guards("system:job:delete", req_auth),
             ),
           ),
@@ -411,9 +411,10 @@ pub fn mount_job_admin_routes(
                       headers.set("x-job-token", tok.trim())
                     _ => ()
                   }
+                  let encoded_code = @url.percent_encode(job_code[:])
                   let req = @http.Request::Request(
                     meth=@http.Method::Post,
-                    url="\{clean_base}/api/v1/internal/jobs/\{job_code}/trigger",
+                    url="\{clean_base}/api/v1/internal/jobs/\{encoded_code}/trigger",
                     headers~,
                     body=@http.Body::Empty,
                   )
@@ -486,7 +487,7 @@ pub fn mount_job_admin_routes(
               response_schema=@schema.Schema::schema_node(
                 (None : @common.TriggerJobResp?),
               ),
-              bearer_auth=req_auth,
+              security=if req_auth { [@ciallo.bearer_security()] } else { [] },
               before_handle=@common.with_optional_guard(
                 @common.perm_guards("system:job:trigger", req_auth),
                 job_ctx.repeat_guard,

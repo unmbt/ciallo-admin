@@ -107,6 +107,9 @@ fn trim_job_opt(v : String?) -> String? {
 }
 
 ///|
+pub let default_dev_job_internal_token : String = "ciallo-job-internal-secret"
+
+///|
 /// Validates `JobServerConfig` safety constraints (worker ID range and production fail-fast).
 pub fn validate_job_config(
   config : JobServerConfig,
@@ -122,9 +125,12 @@ pub fn validate_job_config(
         "production startup rejected: ALLOW_INSECURE_DEV cannot be true",
       )
     }
-    if config.internal_token.expose().trim().is_empty() {
+    let tok = config.internal_token.expose().trim().to_owned()
+    if tok.is_empty() ||
+      tok == default_dev_job_internal_token ||
+      tok.length() < 16 {
       raise @config.ConfigError::DecodeFailed(
-        "production startup rejected: JOB_INTERNAL_TOKEN must not be empty",
+        "production startup rejected: JOB_INTERNAL_TOKEN must be set to a strong non-default value (>= 16 chars)",
       )
     }
   }

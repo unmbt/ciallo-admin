@@ -609,7 +609,10 @@ pub fn op_log_around_hook(
             ),
           ),
         ) catch {
-          _ => ()
+          err =>
+            println(
+              "[WARN] op_log: failed to persist audit log (\{meth} \{path}, traceId=\{trace_id}): \{Repr(err)}",
+            )
         }
         resp
       }
@@ -660,7 +663,10 @@ pub fn op_log_around_hook(
             ),
           ),
         ) catch {
-          _ => ()
+          log_err =>
+            println(
+              "[WARN] op_log: failed to persist failure audit log (\{meth} \{path}, traceId=\{trace_id}): \{Repr(log_err)}",
+            )
         }
         raise err
       }

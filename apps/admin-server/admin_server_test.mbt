@@ -37,7 +37,7 @@ test "admin-server config loads .env defaults overridden by env vars" {
     ("PORT", "8088"),
     ("REDIS_URL", ""),
     ("JOB_SERVER_URL", "http://127.0.0.1:8082"),
-    ("JOB_SERVER_TOKEN", "job-secret"),
+    ("JOB_INTERNAL_TOKEN", "job-secret-12345678"),
   ])
   let cfg = @admin_server.load_admin_config(env_vars, dotenv_content=dotenv)
   assert_eq(cfg.host, "0.0.0.0")
@@ -45,9 +45,12 @@ test "admin-server config loads .env defaults overridden by env vars" {
   assert_eq(cfg.db_url, "mysql://demo:123456@127.0.0.1:3306/demo")
   assert_eq(cfg.redis_url, None)
   assert_eq(cfg.job_server_url, Some("http://127.0.0.1:8082"))
-  assert_eq(cfg.job_server_token.map(s => s.expose()), Some("job-secret"))
+  assert_eq(
+    cfg.job_internal_token.map(s => s.expose()),
+    Some("job-secret-12345678"),
+  )
   // Secret fields must never appear in Debug output (CA-03)
-  assert_false("\{Repr(cfg)}".contains("job-secret"))
+  assert_false("\{Repr(cfg)}".contains("job-secret-12345678"))
   assert_eq(cfg.cors_allowed_origins.length(), 2)
   assert_eq(cfg.cors_allow_localhost_any_port, false)
   assert_eq(cfg.max_concurrent_requests, 128)

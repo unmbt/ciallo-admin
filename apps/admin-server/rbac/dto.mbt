@@ -61,7 +61,7 @@ pub(all) struct UpdateUserReq {
 #ciallo.serde(rename_all="camelCase")
 #derive(Debug, Eq)
 pub(all) struct ResetPasswordReq {
-  /// #ciallo.string(min_len=6, max_len=128)
+  /// #ciallo.string(min_len=8, max_len=128)
   new_password : String
 }
 

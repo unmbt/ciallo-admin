@@ -89,14 +89,15 @@ pub fn build_job_runtime(
   registry? : HandlerRegistry,
   clock~ : &@ciallo.Clock = @ciallo.SystemClock::SystemClock(),
   http_client? : &@ciallo.HttpClient,
-) -> JobRuntime {
+) -> JobRuntime raise @ciallo.AppBuildError {
   let reg = registry.unwrap_or(HandlerRegistry::with_defaults())
   let id_factory = @common.IdFactory::IdFactory(worker_id=config.worker_id, now_ms=() => {
     clock.now_ms()
   }) catch {
     err =>
-      abort(
-        "job-server: failed to initialize Snowflake IdFactory (worker_id=\{config.worker_id}): \{Repr(err)}",
+      raise @ciallo.AppBuildError::InvalidGuardConfig(
+        reason="job-server: failed to initialize Snowflake IdFactory (worker_id=\{config.worker_id}): \{Repr(err)}",
+        loc=None,
       )
   }
   let log_writer = JobLogWriter::JobLogWriter(
@@ -188,31 +189,37 @@ pub fn build_job_runtime(
 }
 
 ///|
-fn verify_internal_token(
-  ctx : @ciallo_core.Context,
+fn internal_token_guard(
   expected_secret : @config.Secret[String],
   allow_insecure_dev~ : Bool = false,
-) -> Unit raise @ciallo_core.HttpError {
-  let expected = expected_secret.expose().trim().to_owned()
-  if expected.is_empty() {
-    if allow_insecure_dev {
-      return
+) -> @ciallo_core.EarlyHook {
+  ctx => {
+    let expected = expected_secret.expose().trim().to_owned()
+    if expected.is_empty() {
+      if allow_insecure_dev {
+        return None
+      }
+      return Some(
+        @ciallo_core.HttpError::custom(
+          status=503,
+          code="JOB_TOKEN_NOT_CONFIGURED",
+          message="JOB_INTERNAL_TOKEN is not configured; set it or enable ALLOW_INSECURE_DEV=true for local development",
+        ).to_response(trace_id=ctx.trace_id(), instance=ctx.request().url.path),
+      )
     }
-    raise @ciallo_core.HttpError::custom(
-      status=503,
-      code="JOB_TOKEN_NOT_CONFIGURED",
-      message="JOB_INTERNAL_TOKEN is not configured; set it or enable ALLOW_INSECURE_DEV=true for local development",
-    )
-  }
-  let provided = ctx.header("x-job-token").unwrap_or("").trim().to_owned()
-  if !@crypto.constant_time_equal(
-      @utf8.encode(provided)[:],
-      @utf8.encode(expected)[:],
-    ) {
-    raise @common.err_unauthorized(
-      "invalid or missing X-Job-Token",
-      code="JOB_TOKEN_INVALID",
-    )
+    let provided = ctx.header("x-job-token").unwrap_or("").trim().to_owned()
+    if !@crypto.constant_time_equal(
+        @utf8.encode(provided)[:],
+        @utf8.encode(expected)[:],
+      ) {
+      return Some(
+        @common.err_unauthorized(
+          "invalid or missing X-Job-Token",
+          code="JOB_TOKEN_INVALID",
+        ).to_response(trace_id=ctx.trace_id(), instance=ctx.request().url.path),
+      )
+    }
+    None
   }
 }
 
@@ -246,213 +253,189 @@ pub fn build_job_app_with_runtime(
     ignore(app.register_lifecycle(runtime.stores.lifecycle()))
   }
 
-  ignore(
-    app.get_typed(
-      "/api/v1/jobs",
-      ctx => {
-        verify_internal_token(
-          ctx,
-          runtime.config.internal_token,
-          allow_insecure_dev=runtime.config.allow_insecure_dev,
-        )
-        let synced = runtime.syncer.list_jobs()
-        if synced.is_empty() {
-          default_jobs()
-        } else {
-          synced.map(j => @common.JobStatusItem::{
-            job_code: j.job_code,
-            job_name: j.job_name,
-            cron_expr: j.cron_expr,
-            enabled: j.status == 1,
-          })
-        }
-      },
-      options=@ciallo.RouteOptions::RouteOptions(
-        operation_id="job_list",
-        summary="List configured scheduled jobs",
-        tags=["job"],
-      ),
-    ),
+  let auth_guard = internal_token_guard(
+    runtime.config.internal_token,
+    allow_insecure_dev=runtime.config.allow_insecure_dev,
   )
 
   ignore(
-    app.get_typed(
-      "/api/v1/jobs/info",
-      ctx => {
-        verify_internal_token(
-          ctx,
-          runtime.config.internal_token,
-          allow_insecure_dev=runtime.config.allow_insecure_dev,
-        )
-        @common.SystemInfoResp::{
-          app_name: "ciallo-job-server",
-          runtime_target: "\{runtime_target}/\{runtime.stores.mode_name}",
-          db_dialect: runtime.db.dialect_name,
-          server_time_ms: clock.now_ms(),
-        }
-      },
-      options=@ciallo.RouteOptions::RouteOptions(
-        operation_id="job_server_info",
-        summary="Job server runtime metadata",
-        tags=["job"],
-      ),
-    ),
-  )
+    app.guard_group(before_handle=[auth_guard], tags=["job"], sub => {
+      ignore(
+        sub.get_typed(
+          "/api/v1/jobs",
+          _ctx => {
+            let synced = runtime.syncer.list_jobs()
+            if synced.is_empty() {
+              default_jobs()
+            } else {
+              synced.map(j => @common.JobStatusItem::{
+                job_code: j.job_code,
+                job_name: j.job_name,
+                cron_expr: j.cron_expr,
+                enabled: j.status == 1,
+              })
+            }
+          },
+          options=@ciallo.RouteOptions::RouteOptions(
+            operation_id="job_list",
+            summary="List configured scheduled jobs",
+          ),
+        ),
+      )
 
-  ignore(
-    app.get_typed(
-      "/api/v1/jobs/logs",
-      ctx => {
-        verify_internal_token(
-          ctx,
-          runtime.config.internal_token,
-          allow_insecure_dev=runtime.config.allow_insecure_dev,
-        )
-        let job_code = ctx.query("jobCode")
-        let limit : Int32 = match ctx.query("limit") {
-          Some(s) => @string.parse_int(s.trim()) catch { _ => 20 }
-          None => 20
-        }
-        runtime.log_writer.list_recent(job_code?, limit~) catch {
-          err => {
-            println(
-              "[WARN] job-server: failed to query job logs: \{err.summary()}",
-            )
-            raise @ciallo_core.HttpError::internal("failed to query job logs")
-          }
-        }
-      },
-      options=@ciallo.RouteOptions::RouteOptions(
-        operation_id="job_logs_recent",
-        summary="List recent scheduled job execution logs",
-        tags=["job"],
-      ),
-    ),
-  )
+      ignore(
+        sub.get_typed(
+          "/api/v1/jobs/info",
+          _ctx => @common.SystemInfoResp::{
+            app_name: "ciallo-job-server",
+            runtime_target: "\{runtime_target}/\{runtime.stores.mode_name}",
+            db_dialect: runtime.db.dialect_name,
+            server_time_ms: clock.now_ms(),
+          },
+          options=@ciallo.RouteOptions::RouteOptions(
+            operation_id="job_server_info",
+            summary="Job server runtime metadata",
+          ),
+        ),
+      )
 
-  ignore(
-    app.post_typed(
-      "/api/v1/jobs/cron/preview",
-      (ctx, req : @common.CronPreviewReq) => {
-        verify_internal_token(
-          ctx,
-          runtime.config.internal_token,
-          allow_insecure_dev=runtime.config.allow_insecure_dev,
-        )
-        preview_cron_runs(
-          req.cron_expr,
-          after_ms=clock.now_ms(),
-          count=req.count.unwrap_or(5),
-          tz_offset_mins=req.tz_offset_mins.unwrap_or(480),
-        )
-      },
-      options=@ciallo.RouteOptions::RouteOptions(
-        operation_id="job_cron_preview",
-        summary="Validate Cron expression and preview next execution times",
-        tags=["job"],
-      ),
-    ),
-  )
+      ignore(
+        sub.get_typed(
+          "/api/v1/jobs/logs",
+          ctx => {
+            let job_code = ctx.query("jobCode")
+            let limit : Int32 = match ctx.query("limit") {
+              Some(s) => @string.parse_int(s.trim()) catch { _ => 20 }
+              None => 20
+            }
+            runtime.log_writer.list_recent(job_code?, limit~) catch {
+              err => {
+                println(
+                  "[WARN] job-server: failed to query job logs: \{err.summary()}",
+                )
+                raise @ciallo_core.HttpError::internal(
+                  "failed to query job logs",
+                )
+              }
+            }
+          },
+          options=@ciallo.RouteOptions::RouteOptions(
+            operation_id="job_logs_recent",
+            summary="List recent scheduled job execution logs",
+          ),
+        ),
+      )
 
-  ignore(
-    app.post(
-      "/api/v1/internal/jobs/:code/trigger",
-      ctx => {
-        verify_internal_token(
-          ctx,
-          runtime.config.internal_token,
-          allow_insecure_dev=runtime.config.allow_insecure_dev,
-        )
-        let code = ctx.param("code").unwrap_or("").trim().to_owned()
-        if code.is_empty() {
-          raise @common.err_bad_request("missing job code")
-        }
-        if runtime.runner.get_job(code) is None {
-          ignore(runtime.syncer.sync_once()) catch {
-            err =>
-              println(
-                "[WARN] job-server: pre-trigger sync failed for '\{code}': \{Repr(err)}",
-              )
-          }
-        }
-        if runtime.runner.get_job(code) is None {
-          raise @common.err_not_found("job not found: \{code}")
-        }
-        let status = runtime.runner.trigger_now(code) catch {
-          @queue.QueueError::JobNotFound(_) =>
-            raise @common.err_not_found("job not found: \{code}")
-          err => {
-            println(
-              "[WARN] job-server: failed to trigger job '\{code}': \{Repr(err)}",
+      ignore(
+        sub.post_typed(
+          "/api/v1/jobs/cron/preview",
+          (_ctx, req : @common.CronPreviewReq) => {
+            preview_cron_runs(
+              req.cron_expr,
+              after_ms=clock.now_ms(),
+              count=req.count.unwrap_or(5),
+              tz_offset_mins=req.tz_offset_mins.unwrap_or(480),
             )
-            raise @ciallo_core.HttpError::internal(
-              "failed to trigger job \{code}",
-            )
-          }
-        }
-        let latest_logs = runtime.log_writer.list_recent(job_code=code, limit=1) catch {
-          err => {
-            println(
-              "[WARN] job-server: failed to read latest log for '\{code}': \{Repr(err)}",
-            )
-            []
-          }
-        }
-        let trace_id = if !latest_logs.is_empty() {
-          latest_logs[0].trace_id.unwrap_or("")
-        } else {
-          ""
-        }
-        let accepted = match status {
-          @queue.CronJobStatus::Succeeded | @queue.CronJobStatus::Failed(_) =>
-            true
-          _ => false
-        }
-        let resp = @common.TriggerJobResp::{
-          job_code: code,
-          trace_id,
-          accepted,
-        }
-        @http.Response::json(resp.to_json())
-      },
-      options=@ciallo.RouteOptions::RouteOptions(
-        operation_id="job_internal_trigger",
-        summary="Immediately trigger a scheduled job by code",
-        tags=["job"],
-      ),
-    ),
-  )
+          },
+          options=@ciallo.RouteOptions::RouteOptions(
+            operation_id="job_cron_preview",
+            summary="Validate Cron expression and preview next execution times",
+          ),
+        ),
+      )
 
-  ignore(
-    app.post(
-      "/api/v1/internal/jobs/sync",
-      ctx => {
-        verify_internal_token(
-          ctx,
-          runtime.config.internal_token,
-          allow_insecure_dev=runtime.config.allow_insecure_dev,
-        )
-        let report = runtime.syncer.sync_once() catch {
-          err =>
-            raise @ciallo_core.HttpError::internal(
-              "job sync failed: \{err.summary()}",
-            )
-        }
-        let resp = @common.JobSyncResp::{
-          ok: report.invalid.is_empty(),
-          synced: report.synced,
-          added: report.added,
-          updated: report.updated,
-          removed: report.removed,
-        }
-        @http.Response::json(resp.to_json())
-      },
-      options=@ciallo.RouteOptions::RouteOptions(
-        operation_id="job_internal_sync",
-        summary="Force immediate DB-to-CronRunner job reconciliation",
-        tags=["job"],
-      ),
-    ),
+      ignore(
+        sub.post(
+          "/api/v1/internal/jobs/:code/trigger",
+          ctx => {
+            let code = ctx.param("code").unwrap_or("").trim().to_owned()
+            if code.is_empty() {
+              raise @common.err_bad_request("missing job code")
+            }
+            if runtime.runner.get_job(code) is None {
+              ignore(runtime.syncer.sync_once()) catch {
+                err =>
+                  println(
+                    "[WARN] job-server: pre-trigger sync failed for '\{code}': \{Repr(err)}",
+                  )
+              }
+            }
+            if runtime.runner.get_job(code) is None {
+              raise @common.err_not_found("job not found: \{code}")
+            }
+            let status = runtime.runner.trigger_now(code) catch {
+              @queue.QueueError::JobNotFound(_) =>
+                raise @common.err_not_found("job not found: \{code}")
+              err => {
+                println(
+                  "[WARN] job-server: failed to trigger job '\{code}': \{Repr(err)}",
+                )
+                raise @ciallo_core.HttpError::internal(
+                  "failed to trigger job \{code}",
+                )
+              }
+            }
+            let latest_logs = runtime.log_writer.list_recent(
+              job_code=code,
+              limit=1,
+            ) catch {
+              err => {
+                println(
+                  "[WARN] job-server: failed to read latest log for '\{code}': \{Repr(err)}",
+                )
+                []
+              }
+            }
+            let trace_id = if !latest_logs.is_empty() {
+              latest_logs[0].trace_id.unwrap_or("")
+            } else {
+              ""
+            }
+            let accepted = match status {
+              @queue.CronJobStatus::Succeeded
+              | @queue.CronJobStatus::Failed(_) => true
+              _ => false
+            }
+            let resp = @common.TriggerJobResp::{
+              job_code: code,
+              trace_id,
+              accepted,
+            }
+            @http.Response::json(resp.to_json())
+          },
+          options=@ciallo.RouteOptions::RouteOptions(
+            operation_id="job_internal_trigger",
+            summary="Immediately trigger a scheduled job by code",
+          ),
+        ),
+      )
+
+      ignore(
+        sub.post(
+          "/api/v1/internal/jobs/sync",
+          _ctx => {
+            let report = runtime.syncer.sync_once() catch {
+              err =>
+                raise @ciallo_core.HttpError::internal(
+                  "job sync failed: \{err.summary()}",
+                )
+            }
+            let resp = @common.JobSyncResp::{
+              ok: report.invalid.is_empty(),
+              synced: report.synced,
+              added: report.added,
+              updated: report.updated,
+              removed: report.removed,
+            }
+            @http.Response::json(resp.to_json())
+          },
+          options=@ciallo.RouteOptions::RouteOptions(
+            operation_id="job_internal_sync",
+            summary="Force immediate DB-to-CronRunner job reconciliation",
+          ),
+        ),
+      )
+    }),
   )
 
   app

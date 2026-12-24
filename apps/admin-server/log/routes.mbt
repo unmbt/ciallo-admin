@@ -264,7 +264,7 @@ pub fn mount_log_routes(
   }
   ignore(
     api.guard_group(
-      bearer_auth=require_auth,
+      security=if require_auth { [@ciallo.bearer_security()] } else { [] },
       before_handle=guards,
       tags=["system-log"],
       api => {
@@ -391,7 +391,11 @@ pub fn mount_log_routes(
             options=@ciallo.RouteOptions::RouteOptions(
               operation_id="system_log_op_page",
               summary="Page operation audit logs",
-              bearer_auth=require_auth,
+              security=if require_auth {
+                [@ciallo.bearer_security()]
+              } else {
+                []
+              },
               before_handle=@common.perm_guards(
                 "system:operateLog:query", require_auth,
               ),
@@ -422,7 +426,11 @@ pub fn mount_log_routes(
             options=@ciallo.RouteOptions::RouteOptions(
               operation_id="system_log_op_get",
               summary="Get operation audit log detail including masked request params",
-              bearer_auth=require_auth,
+              security=if require_auth {
+                [@ciallo.bearer_security()]
+              } else {
+                []
+              },
               before_handle=@common.perm_guards(
                 "system:operateLog:query", require_auth,
               ),
@@ -520,7 +528,11 @@ pub fn mount_log_routes(
             options=@ciallo.RouteOptions::RouteOptions(
               operation_id="system_log_login_page",
               summary="Page login audit logs",
-              bearer_auth=require_auth,
+              security=if require_auth {
+                [@ciallo.bearer_security()]
+              } else {
+                []
+              },
               before_handle=@common.perm_guards(
                 "system:loginLog:query", require_auth,
               ),
@@ -551,7 +563,11 @@ pub fn mount_log_routes(
             options=@ciallo.RouteOptions::RouteOptions(
               operation_id="system_log_login_get",
               summary="Get login audit log detail",
-              bearer_auth=require_auth,
+              security=if require_auth {
+                [@ciallo.bearer_security()]
+              } else {
+                []
+              },
               before_handle=@common.perm_guards(
                 "system:loginLog:query", require_auth,
               ),
@@ -572,7 +588,11 @@ pub fn mount_log_routes(
             options=@ciallo.RouteOptions::RouteOptions(
               operation_id="system_log_action_events",
               summary="Ingest batch of 1..50 client behavior/action events with idempotent deduplication",
-              bearer_auth=require_auth,
+              security=if require_auth {
+                [@ciallo.bearer_security()]
+              } else {
+                []
+              },
               before_handle=[],
             ),
           ),
@@ -607,7 +627,11 @@ pub fn mount_log_routes(
               operation_id="system_log_action_beacon",
               status=202,
               summary="Ingest client action events via fetch keepalive or navigator.sendBeacon",
-              bearer_auth=require_auth,
+              security=if require_auth {
+                [@ciallo.bearer_security()]
+              } else {
+                []
+              },
               before_handle=[],
             ),
           ),
@@ -708,7 +732,11 @@ pub fn mount_log_routes(
             options=@ciallo.RouteOptions::RouteOptions(
               operation_id="system_log_action_page",
               summary="Page user action/behavior logs",
-              bearer_auth=require_auth,
+              security=if require_auth {
+                [@ciallo.bearer_security()]
+              } else {
+                []
+              },
               before_handle=@common.perm_guards(
                 "system:behaviorLog:query", require_auth,
               ),
@@ -739,7 +767,11 @@ pub fn mount_log_routes(
             options=@ciallo.RouteOptions::RouteOptions(
               operation_id="system_log_action_get",
               summary="Get user action/behavior log detail",
-              bearer_auth=require_auth,
+              security=if require_auth {
+                [@ciallo.bearer_security()]
+              } else {
+                []
+              },
               before_handle=@common.perm_guards(
                 "system:behaviorLog:query", require_auth,
               ),

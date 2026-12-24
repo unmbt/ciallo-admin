@@ -138,6 +138,8 @@ fn resolve_cache_policy(raw : String) -> CachePolicy {
 }
 
 ///|
+/// Single-pass secret placeholder substitution (`${secret:<slot>}`).
+/// Substituted values are never re-scanned, preventing chained secret exfiltration.
 fn substitute_secret_placeholders(
   template : String,
   secrets : Map[String, String],
@@ -145,15 +147,41 @@ fn substitute_secret_placeholders(
   if !template.contains("${secret:") {
     return template
   }
-  let mut cur = template
-  for entry in secrets {
-    let (slot, val) = entry
-    let token = "${secret:\{slot}}"
-    if cur.contains(token) {
-      cur = cur.replace_all(old=token[:], new=val[:])
+  let buf = StringBuilder()
+  let marker = "${secret:"
+  let marker_len = marker.length()
+  let mut rest : StringView = template[:]
+  while true {
+    match rest.find(marker[:]) {
+      None => {
+        buf.write_stringview(rest)
+        break
+      }
+      Some(idx) => {
+        buf.write_stringview(rest[:idx])
+        let after_marker = rest[idx + marker_len:]
+        match after_marker.find("}"[:]) {
+          None => {
+            buf.write_stringview(rest[idx:])
+            break
+          }
+          Some(end_idx) => {
+            let slot = after_marker[:end_idx].to_owned()
+            match secrets.get(slot) {
+              Some(val) => buf.write_string(val)
+              None => {
+                buf.write_string(marker)
+                buf.write_string(slot)
+                buf.write_char('}')
+              }
+            }
+            rest = after_marker[end_idx + 1:]
+          }
+        }
+      }
     }
   }
-  cur
+  buf.to_string()
 }
 
 ///|
@@ -217,6 +245,35 @@ fn apply_structure_extraction(
 }
 
 ///|
+fn encode_caller_query_parts(raw_query : String, out : Array[String]) -> Unit {
+  for seg in raw_query.split("&") {
+    let s = seg.to_owned()
+    if s.is_empty() {
+      continue
+    }
+    match s.find("="[:]) {
+      Some(eq_idx) => {
+        let raw_k = s[:eq_idx]
+        let raw_v = s[eq_idx + 1:]
+        let dec_k = @url.decode_query_component(raw_k) catch {
+          _ => raw_k.to_owned()
+        }
+        let dec_v = @url.decode_query_component(raw_v) catch {
+          _ => raw_v.to_owned()
+        }
+        let enc_k = @url.encode_query_component(dec_k[:])
+        let enc_v = @url.encode_query_component(dec_v[:])
+        out.push("\{enc_k}=\{enc_v}")
+      }
+      None => {
+        let dec_k = @url.decode_query_component(s[:]) catch { _ => s }
+        out.push(@url.encode_query_component(dec_k[:]))
+      }
+    }
+  }
+}
+
+///|
 fn join_upstream_url(
   base_url : String,
   upstream_path : String,
@@ -233,10 +290,13 @@ fn join_upstream_url(
   let query_parts : Array[String] = []
   preset_params.each((k, v) => {
     let resolved = substitute_secret_placeholders(v, secrets)
-    query_parts.push("\{k}=\{resolved}")
+    let enc_k = @url.encode_query_component(k[:])
+    let enc_v = @url.encode_query_component(resolved[:])
+    query_parts.push("\{enc_k}=\{enc_v}")
   })
   match caller_query {
-    Some(q) if !q.trim().is_empty() => query_parts.push(q.trim().to_owned())
+    Some(q) if !q.trim().is_empty() =>
+      encode_caller_query_parts(q.trim().to_owned(), query_parts)
     _ => ()
   }
   if query_parts.is_empty() {
@@ -256,6 +316,7 @@ priv suberror NonCacheableProxyResponse {
 ///|
 fn build_proxy_cache_key(
   config_rev : Int64,
+  session_subject : String,
   service_code : String,
   interface_code : String,
   mode : String,
@@ -283,7 +344,7 @@ fn build_proxy_cache_key(
   }
   hdr_parts.sort()
   let joined = hdr_parts.join("&")
-  "rev:\{config_rev}|\{service_code}|\{interface_code}|\{mode}|\{upstream_url}|\{joined}"
+  "rev:\{config_rev}|subj:\{session_subject}|\{service_code}|\{interface_code}|\{mode}|\{upstream_url}|\{joined}"
 }
 
 ///|
@@ -614,8 +675,13 @@ async fn dispatch_proxy_request(
 
   // 1. Cacheable GET path via WeightedCache + SingleFlight (2xx responses only)
   if is_cacheable {
+    let session_subject = match ctx.get(@security.token_session_key) {
+      Some(s) => s.subject
+      None => "anon"
+    }
     let cache_key = build_proxy_cache_key(
       config_rev,
+      session_subject,
       service_code,
       ep.interface_code,
       response_mode,

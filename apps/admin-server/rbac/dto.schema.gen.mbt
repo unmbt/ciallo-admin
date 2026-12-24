@@ -198,7 +198,7 @@ pub impl @schema.Schema for ResetPasswordReq with fn schema_id(_proxy) -> String
 pub impl @schema.Schema for ResetPasswordReq with fn schema_node(_proxy) -> @schema.SchemaNode {
   @schema.SchemaNode::object(
     [
-      @schema.ObjectField::ObjectField("newPassword", @schema.SchemaNode::string(min_len=6, max_len=128)),
+      @schema.ObjectField::ObjectField("newPassword", @schema.SchemaNode::string(min_len=8, max_len=128)),
     ],
     schema_id?=@schema.Schema::schema_id((None : ResetPasswordReq?)),
   )

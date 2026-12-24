@@ -7,7 +7,7 @@ pub fn mount_file_routes(
 ) -> Unit raise @ciallo.AppBuildError {
   ignore(
     api.guard_group(
-      bearer_auth=true,
+      security=[@ciallo.bearer_security()],
       before_handle=[@security.require_authenticated()],
       api => {
         mount_storage_and_upload_routes(api, file_ctx)
@@ -233,7 +233,10 @@ pub fn mount_file_routes(
               )
               let store = file_ctx.storage.resolve_store(row.storage_id)
               store.delete(key=row.object_id) catch {
-                _ => ()
+                err =>
+                  println(
+                    "[WARN] file: failed to delete blob (orphan candidate) storage=\{row.storage_id} key=\{row.object_id} file_id=\{file_id}: \{Repr(err)}",
+                  )
               }
             },
             options=@ciallo.RouteOptions::RouteOptions(

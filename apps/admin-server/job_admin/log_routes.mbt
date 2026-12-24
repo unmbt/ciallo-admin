@@ -73,7 +73,7 @@ fn mount_job_log_routes(
       options=@ciallo.RouteOptions::RouteOptions(
         operation_id="system_job_page",
         summary="Page scheduled jobs",
-        bearer_auth=req_auth,
+        security=if req_auth { [@ciallo.bearer_security()] } else { [] },
         before_handle=@common.perm_guards("system:job:query", req_auth),
       ).with_query((None : JobPageQuery?)),
     ),
@@ -191,7 +191,7 @@ fn mount_job_log_routes(
       options=@ciallo.RouteOptions::RouteOptions(
         operation_id="system_job_log_page",
         summary="Page scheduled job execution logs",
-        bearer_auth=req_auth,
+        security=if req_auth { [@ciallo.bearer_security()] } else { [] },
         before_handle=@common.perm_guards("system:job:query", req_auth),
       ).with_query((None : JobLogPageQuery?)),
     ),
@@ -223,7 +223,7 @@ fn mount_job_log_routes(
       options=@ciallo.RouteOptions::RouteOptions(
         operation_id="system_job_log_get",
         summary="Get scheduled job execution log detail",
-        bearer_auth=req_auth,
+        security=if req_auth { [@ciallo.bearer_security()] } else { [] },
         before_handle=@common.perm_guards("system:job:query", req_auth),
       ),
     ),
@@ -277,7 +277,7 @@ fn mount_job_log_routes(
       options=@ciallo.RouteOptions::RouteOptions(
         operation_id="system_job_preview_cron",
         summary="Validate Cron expression and preview next execution timestamps",
-        bearer_auth=req_auth,
+        security=if req_auth { [@ciallo.bearer_security()] } else { [] },
         before_handle=@common.perm_guards("system:job:query", req_auth),
       ),
     ),

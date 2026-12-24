@@ -12,9 +12,15 @@ pub struct AuthContext {
   db : @orm_query.Db
   sessions : @security.TokenSessionManager
   ids : @common.IdFactory
+  kv : &@runtime.KvStore
   clock : &@runtime.Clock
   safe_ttl_secs : Int32
   session_ttl_secs : Int32
+  login_ip_limit : Int32
+  login_user_limit : Int32
+  safe_auth_limit : Int32
+  rate_limit_window_ms : Int64
+  application_name : String
   repeat_guard : (async (@ciallo.Context) -> @ciallo.Response?)?
 }
 
@@ -23,12 +29,36 @@ pub fn AuthContext::AuthContext(
   db~ : @orm_query.Db,
   sessions~ : @security.TokenSessionManager,
   ids~ : @common.IdFactory,
+  kv? : &@runtime.KvStore,
   clock~ : &@runtime.Clock = @runtime.SystemClock::SystemClock(),
   safe_ttl_secs~ : Int32 = 300,
   session_ttl_secs~ : Int32 = 7200,
+  login_ip_limit~ : Int32 = 30,
+  login_user_limit~ : Int32 = 10,
+  safe_auth_limit~ : Int32 = 10,
+  rate_limit_window_ms~ : Int64 = 60_000L,
+  application_name~ : String = "ciallo-admin-server",
   repeat_guard? : async (@ciallo.Context) -> @ciallo.Response?,
 ) -> AuthContext {
-  { db, sessions, ids, clock, safe_ttl_secs, session_ttl_secs, repeat_guard, }
+  let effective_kv : &@runtime.KvStore = match kv {
+    Some(k) => k
+    None => @runtime.MemoryKv::MemoryKv(clock~) as &@runtime.KvStore
+  }
+  {
+    db,
+    sessions,
+    ids,
+    kv: effective_kv,
+    clock,
+    safe_ttl_secs,
+    session_ttl_secs,
+    login_ip_limit,
+    login_user_limit,
+    safe_auth_limit,
+    rate_limit_window_ms,
+    application_name,
+    repeat_guard,
+  }
 }
 
 ///|
@@ -71,10 +101,44 @@ pub fn hash_password(password : String) -> String raise @ciallo.HttpError {
 }
 
 ///|
+/// Precomputed valid Argon2id PHC hash used for constant-cost verification when a username does not exist.
+let dummy_password_hash : String = "$argon2id$v=19$m=19456,t=2,p=1$Y2lhbGxvLWR1bW15LXNhbHQ$9H5t7nK4mR2xV8qL1wZ6pJ3cF0yB5sA9uE4gN2kM8hI"
+
+///|
 pub fn verify_password(password : String, stored_hash : String) -> Bool {
   let hasher = @security.Argon2idHasher::Argon2idHasher()
   hasher.verify_password(password, stored_hash) catch {
     _ => false
+  }
+}
+
+///|
+async fn enforce_auth_rate_limit(
+  auth_ctx : AuthContext,
+  key_prefix~ : String,
+  key~ : String,
+  limit~ : Int32,
+) -> Unit raise @ciallo.HttpError {
+  if limit <= 0 {
+    return
+  }
+  let limiter = @resilience.RateLimiter::RateLimiter(
+    kv=auth_ctx.kv,
+    clock=auth_ctx.clock,
+    config=@resilience.RateLimitConfig::RateLimitConfig(
+      algorithm=@resilience.RateLimitAlgorithm::SlidingWindow,
+      limit~,
+      window_ms=auth_ctx.rate_limit_window_ms,
+      key_prefix~,
+    ),
+  )
+  let decision = limiter.check(key) catch { _ => return }
+  if !decision.allowed {
+    raise @ciallo.HttpError::custom(
+      status=429,
+      code="TOO_MANY_REQUESTS",
+      message="too many authentication attempts, please retry later",
+    )
   }
 }
 
@@ -375,14 +439,16 @@ pub async fn record_login_log(
       None => @orm_schema.SqlValue::Null
     }
   }
+  let append_db = @common.db_append_only(auth_ctx.db)
+  let app_name = @common.truncate_codepoints(auth_ctx.application_name, 64)
   ignore(
     @orm_query.raw_exec(
-      auth_ctx.db,
+      append_db,
       "INSERT INTO sys_login_log (id, login_at, application_name, operator_id, operator_name, operator_nickname, attempted_username, login_method, status, failure_reason, error_code, duration_ms, client_ip, user_agent, trace_id) VALUES (:id, :login_at, :app, :op_id, :op_name, :op_nick, :attempt, :meth, :status, :fail_reason, :err_code, :dur, :ip, :ua, :tid)",
       params=[
         ("id", @orm_schema.SqlValue::Int64(id)),
         ("login_at", @orm_schema.SqlValue::Int64(now_ms)),
-        ("app", @orm_schema.SqlValue::Text("ciallo-admin-server")),
+        ("app", @orm_schema.SqlValue::Text(app_name)),
         ("op_id", op_id_val),
         ("op_name", opt_text(operator_name)),
         ("op_nick", opt_text(operator_nickname)),
@@ -398,6 +464,9 @@ pub async fn record_login_log(
       ],
     ),
   ) catch {
-    _ => ()
+    err =>
+      println(
+        "[WARN] auth: failed to persist sys_login_log (method=\{login_method}, status=\{status}): \{Repr(err)}",
+      )
   }
 }

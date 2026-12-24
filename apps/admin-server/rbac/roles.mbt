@@ -443,7 +443,7 @@ fn mount_role_routes(
       options=@ciallo.RouteOptions::RouteOptions(
         operation_id="system_role_tree",
         summary="Get display-only role hierarchy tree with ancestor-preserving filter",
-        bearer_auth=true,
+        security=[@ciallo.bearer_security()],
         before_handle=[@security.require_permission("system:role:query")],
       ).with_query((None : RoleFilterQuery?)),
     ),
@@ -457,7 +457,7 @@ fn mount_role_routes(
       options=@ciallo.RouteOptions::RouteOptions(
         operation_id="system_role_list",
         summary="List all non-deleted roles",
-        bearer_auth=true,
+        security=[@ciallo.bearer_security()],
         before_handle=[@security.require_permission("system:role:query")],
       ),
     ),
@@ -534,7 +534,7 @@ fn mount_role_routes(
       options=@ciallo.RouteOptions::RouteOptions(
         operation_id="system_role_page",
         summary="List roles with pagination",
-        bearer_auth=true,
+        security=[@ciallo.bearer_security()],
         before_handle=[@security.require_permission("system:role:query")],
       ).with_query((None : RolePageQuery?)),
     ),
@@ -554,7 +554,7 @@ fn mount_role_routes(
       options=@ciallo.RouteOptions::RouteOptions(
         operation_id="system_role_get",
         summary="Get role detail",
-        bearer_auth=true,
+        security=[@ciallo.bearer_security()],
         before_handle=[@security.require_permission("system:role:query")],
       ),
     ),
@@ -624,7 +624,7 @@ fn mount_role_routes(
       options=@ciallo.RouteOptions::RouteOptions(
         operation_id="system_role_create",
         summary="Create a new role",
-        bearer_auth=true,
+        security=[@ciallo.bearer_security()],
         before_handle=@common.with_optional_guard(
           [@security.require_permission("system:role:create")],
           auth_ctx.repeat_guard,
@@ -721,7 +721,7 @@ fn mount_role_routes(
       options=@ciallo.RouteOptions::RouteOptions(
         operation_id="system_role_update",
         summary="Update role details and display hierarchy parent",
-        bearer_auth=true,
+        security=[@ciallo.bearer_security()],
         before_handle=[@security.require_permission("system:role:update")],
       ),
     ),
@@ -808,7 +808,7 @@ fn mount_role_routes(
       options=@ciallo.RouteOptions::RouteOptions(
         operation_id="system_role_delete",
         summary="Soft-delete a role (blocked if child roles exist)",
-        bearer_auth=true,
+        security=[@ciallo.bearer_security()],
         before_handle=[@security.require_permission("system:role:delete")],
       ),
     ),
@@ -837,7 +837,7 @@ fn mount_role_routes(
       options=@ciallo.RouteOptions::RouteOptions(
         operation_id="system_role_menu_ids",
         summary="Get assigned menu and permission node IDs for a role",
-        bearer_auth=true,
+        security=[@ciallo.bearer_security()],
         before_handle=[@security.require_permission("system:role:assignMenus")],
       ),
     ),
@@ -845,7 +845,7 @@ fn mount_role_routes(
 
   // PUT /system/roles/:id/menus
   ignore(
-    api.put_no_content(
+    api.put_no_content_typed(
       "/system/roles/:id/menus",
       (ctx, req : AssignMenusReq) => {
         let rid = @common.parse_id_param(ctx.param("id").unwrap_or(""))
@@ -926,7 +926,7 @@ fn mount_role_routes(
       options=@ciallo.RouteOptions::RouteOptions(
         operation_id="system_role_assign_menus",
         summary="Replace menu and button permissions granted to a role",
-        bearer_auth=true,
+        security=[@ciallo.bearer_security()],
         before_handle=[@security.require_permission("system:role:assignMenus")],
       ),
     ),
@@ -934,7 +934,7 @@ fn mount_role_routes(
 
   // POST /system/roles/:id/users
   ignore(
-    api.post_no_content(
+    api.post_no_content_typed(
       "/system/roles/:id/users",
       (ctx, req : BatchUserIdsReq) => {
         let rid = @common.parse_id_param(ctx.param("id").unwrap_or(""))
@@ -1028,7 +1028,7 @@ fn mount_role_routes(
       options=@ciallo.RouteOptions::RouteOptions(
         operation_id="system_role_add_users",
         summary="Batch add users to a role",
-        bearer_auth=true,
+        security=[@ciallo.bearer_security()],
         before_handle=[@security.require_permission("system:role:assignUsers")],
       ),
     ),
@@ -1076,7 +1076,7 @@ fn mount_role_routes(
       options=@ciallo.RouteOptions::RouteOptions(
         operation_id="system_role_remove_user",
         summary="Remove a user from a role",
-        bearer_auth=true,
+        security=[@ciallo.bearer_security()],
         before_handle=[@security.require_permission("system:role:assignUsers")],
       ),
     ),

@@ -76,7 +76,7 @@ fn mount_endpoint_crud_routes(
       options=@ciallo.RouteOptions::RouteOptions(
         operation_id="service_center_endpoint_list",
         summary="List proxy endpoint options",
-        bearer_auth=req_auth,
+        security=if req_auth { [@ciallo.bearer_security()] } else { [] },
         before_handle=@common.perm_guards(
           "service-center:interface:query", req_auth,
         ),
@@ -176,7 +176,7 @@ fn mount_endpoint_crud_routes(
       options=@ciallo.RouteOptions::RouteOptions(
         operation_id="service_center_endpoint_page",
         summary="Page proxy endpoints",
-        bearer_auth=req_auth,
+        security=if req_auth { [@ciallo.bearer_security()] } else { [] },
         before_handle=@common.perm_guards(
           "service-center:interface:query", req_auth,
         ),
@@ -227,7 +227,7 @@ fn mount_endpoint_crud_routes(
       options=@ciallo.RouteOptions::RouteOptions(
         operation_id="service_center_endpoint_debug_context",
         summary="Inspect proxy endpoint debug context",
-        bearer_auth=req_auth,
+        security=if req_auth { [@ciallo.bearer_security()] } else { [] },
         before_handle=if req_auth {
           [
             @security.require_all_permissions([
@@ -255,7 +255,7 @@ fn mount_endpoint_crud_routes(
       options=@ciallo.RouteOptions::RouteOptions(
         operation_id="service_center_endpoint_get",
         summary="Get proxy endpoint detail",
-        bearer_auth=req_auth,
+        security=if req_auth { [@ciallo.bearer_security()] } else { [] },
         before_handle=@common.perm_guards(
           "service-center:interface:query", req_auth,
         ),

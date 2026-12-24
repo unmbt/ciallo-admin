@@ -1,6 +1,6 @@
 # unmbt/ciallo-admin
 
-Enterprise full-stack administration monorepo (**MoonBit + pnpm workspace**) built on [`unmbt/ciallo`](../ciallo) `v0.5` (Waves 1–5, ADR-001 ~ ADR-025).
+Enterprise full-stack administration monorepo (**MoonBit + pnpm workspace**) built on [`unmbt/ciallo`](../ciallo) `v0.6` (ADR-001 ~ ADR-028).
 
 ## Architecture Overview
 
@@ -96,16 +96,16 @@ pnpm gen:check    # CI drift gate (fails if any generated artifact is stale)
 
 ```bash
 # Admin Backend (http://127.0.0.1:8080, OpenAPI UI: http://127.0.0.1:8080/docs)
-pnpm dev:admin-server        # Native binary runtime
-pnpm dev:admin-server:js     # Node.js / Bun runtime
+pnpm dev:admin:server        # Native binary runtime
+pnpm dev:admin:server:js     # Node.js / Bun runtime
 
 # Independent Job Scheduler (http://127.0.0.1:8082)
-pnpm dev:job-server          # Native binary runtime
-pnpm dev:job-server:js       # Node.js / Bun runtime
+pnpm dev:job:server          # Native binary runtime
+pnpm dev:job:server:js       # Node.js / Bun runtime
 
 # Frontends (Vite dev server proxies /api, /healthz, /readyz -> http://127.0.0.1:8080)
-pnpm dev:pc                  # Admin PC (http://localhost:5173)
-pnpm dev:h5                  # Admin H5 (http://localhost:5174)
+pnpm dev:admin:pc            # Admin PC (http://localhost:5173)
+pnpm dev:admin:h5            # Admin H5 (http://localhost:5174)
 ```
 
 ### 4. Production Builds

@@ -10,7 +10,7 @@
 原审计对 `ciallo-admin` 的结论整体可靠，需修正/补充以下三点：
 
 1. **`has_session_permission` 的 `":*"` 边界误匹配（原 P2 项）不成立**：`packages/server-common/helpers.mbt:296-300` 中 `prefix = granted[:granted.length() - 1]` 保留末尾冒号（如 `sys:user:*` → `sys:user:`），再以 `perm.has_prefix(prefix)` 匹配，已天然带 `:` 边界，不存在 `sys:user` 误配 `sys:user2` 的问题。该项降级为非缺陷，可补单测固化即可。
-2. **「README 标注 ciallo v0.5，但 moon.mod 实为 0.4.0」口径需精确**：仓库根目录没有 `moon.mod`，`apps/admin-server/moon.mod`、`apps/job-server/moon.mod` 等依赖声明为 `unmbt/ciallo@0.4.0`（`moon.work` 实际走本地 `../ciallo/packages/*` 路径）。应表述为「README 宣称 v0.5，但应用清单仍锁定 `@0.4.0`」。
+2. **「README 标注 ciallo v0.5，但 moon.mod 实为 0.4.0」口径需精确**：仓库根目录没有 `moon.mod`，`apps/admin-server/moon.mod`、`apps/job-server/moon.mod` 等依赖声明仍为旧版本（`unmbt/ciallo@0.4.0` 等，`moon.work` 实际走本地 `../ciallo/packages/*` 路径）。现上游 `ciallo` 已推进至 `v0.6`（含 Round 6 Breaking 收口与 v0.6 Breaking 变更），本轮应统一迁移 Breaking API 并对齐 `moon.mod` 与 README 至 `ciallo v0.6`（其中 `unmbt/ciallo` 等 v0.6 变更包目标 `v0.6.0`，其余未发新版的子包保持 `v0.5.0`）。
 3. **`job-server` 环境变量失配细节补充**：`.env.example:46` 的 `JOB_SERVER_TOKEN` 同时被 `admin-server` 使用（`validate_admin_config` 校验非空并转发给 job-server），而 `job-server/config.mbt` 读取 `JOB_INTERNAL_TOKEN`。即不仅名字不一致，`admin-server` 与 `job-server` 对同一内部令牌使用了两个 env 名，修名时必须统一为同一个变量并同步转发逻辑。
 
 ---
@@ -55,7 +55,19 @@
 修复：
 
 - 短期：在 `ciallo-admin` 侧只把 `require_safe_once` 放在已完成全部业务校验后的最末守卫，或改为在 handler 事务成功提交前手动 `consume_safe_token`（参照 `rbac/users.mbt` 中已有的「事务成功后 consume」写法）。
-- 长期：由 `ciallo v0.5.x` 提供 `peek + commit` 两阶段 API 后统一切换。见 `ciallo/docs/next-plan.md` 第 3 节第 6 项。
+- 长期：由 `ciallo v0.6.x` 提供 `peek + commit` 两阶段 API 后统一切换。
+
+### P0-4 适配 `ciallo v0.6` Breaking API 变更
+
+核验事实：上游 `ciallo`（`../ciallo`）已落地 Round 6（ADR-028）与 `v0.6` Breaking 变更，导致当前 `ciallo-admin` 编译报错：
+
+- `RouteOptions.bearer_auth` / `guard_group(bearer_auth=...)` 已移除，统一改用 `security=[@ciallo.bearer_security()]`（条件鉴权按 `if cond { [@ciallo.bearer_security()] } else { [] }`）。
+- `App::post_no_content_unit` 已收敛为 `App::post_no_content`（无 body），带 body 的 NoContent 路由统一为 `post_no_content_typed` / `put_no_content_typed` / `patch_no_content_typed`。
+- `ContextKey::new` 已移除，统一使用 `ContextKey::ContextKey`。
+- `JsServeOptions.idle_timeout_seconds` 已更名为 `keep_alive_timeout_ms`。
+- `TestClient::{get, delete, post_json, put_json, patch_json, ws}` 改为 `raise Error`（不再 `abort()`）。
+
+修复：全仓迁移上述 API，同步更新 `apps/*/moon.mod`、`packages/server-common/moon.mod` 依赖版本与 README 中的 `ciallo v0.6` 标注，确保 native + js 双端 `moon check --deny-warn` 与 `moon test` 全通。
 
 ---
 
@@ -103,7 +115,7 @@
 ### 3.1 文档与脚本漂移
 
 - `README.md:99-100` 使用 `pnpm dev:admin-server` / `dev:admin-server:js`，而 `package.json` 实际脚本为 `dev:admin:server` / `dev:admin:server:js`（还有 `dev:job:server` 等）。统一 README 为实际脚本名，并核对 job-server 启动命令。
-- `README.md:3` 称 `ciallo v0.5`，应用 `moon.mod` 依赖仍为 `@0.4.0`；在 Round 6 发版后统一升级到 `@0.5.0` 并同步 README。
+- `README.md:3` 称 `ciallo v0.5`，应用 `moon.mod` 依赖仍为旧版本；本轮统一迁移并同步 README 至 `ciallo v0.6`。
 
 ### 3.2 代码重复与职责不清
 

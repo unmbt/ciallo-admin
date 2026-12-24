@@ -7013,7 +7013,7 @@
         "properties": {
           "newPassword": {
             "type": "string",
-            "minLength": 6,
+            "minLength": 8,
             "maxLength": 128
           }
         },

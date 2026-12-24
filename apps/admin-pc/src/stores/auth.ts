@@ -84,7 +84,12 @@ export const useAuthStore = defineStore('auth', () => {
   }
 
   async function login(payload: LoginReq): Promise<void> {
-    const resp = await api.auth.login({ body: payload })
+    const resp = await api.auth.login(
+      { body: payload },
+      {
+        meta: { skipUnauthorized: true },
+      },
+    )
     setTokenValue(resp.token, resp.expiresAt)
     userInfo.value = resp.userInfo
     initialized.value = false

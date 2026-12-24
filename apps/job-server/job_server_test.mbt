@@ -50,6 +50,23 @@ test "load_job_config layers .env below process env vars" {
 }
 
 ///|
+test "validate_job_config rejects default weak JOB_INTERNAL_TOKEN in production" {
+  let weak = @job_server.JobServerConfig::JobServerConfig(
+    app_env="production",
+    internal_token=@config.Secret::Secret(
+      @job_server.default_dev_job_internal_token,
+    ),
+  )
+  let failed = try {
+    @job_server.validate_job_config(weak)
+    false
+  } catch {
+    _ => true
+  }
+  assert_true(failed)
+}
+
+///|
 async test "job-server SQLite E2E: DB sync, built-in handlers, audit logs, internal auth, and DB lease contention" {
   let db = @common.open_database(":memory:")
   defer (@async.protect_from_cancel(() => db.close()) catch { _ => () })

@@ -153,7 +153,7 @@ fn mount_endpoint_write_routes(
       options=@ciallo.RouteOptions::RouteOptions(
         operation_id="service_center_endpoint_create",
         summary="Create a proxy endpoint",
-        bearer_auth=req_auth,
+        security=if req_auth { [@ciallo.bearer_security()] } else { [] },
         before_handle=@common.with_optional_guard(
           @common.perm_guards("service-center:interface:create", req_auth),
           sc_ctx.repeat_guard,
@@ -358,7 +358,7 @@ fn mount_endpoint_write_routes(
       options=@ciallo.RouteOptions::RouteOptions(
         operation_id="service_center_endpoint_update",
         summary="Update a proxy endpoint",
-        bearer_auth=req_auth,
+        security=if req_auth { [@ciallo.bearer_security()] } else { [] },
         before_handle=@common.with_optional_guard(
           @common.perm_guards("service-center:interface:update", req_auth),
           sc_ctx.repeat_guard,
@@ -405,7 +405,7 @@ fn mount_endpoint_write_routes(
       options=@ciallo.RouteOptions::RouteOptions(
         operation_id="service_center_endpoint_change_status",
         summary="Enable or disable a proxy endpoint",
-        bearer_auth=req_auth,
+        security=if req_auth { [@ciallo.bearer_security()] } else { [] },
         before_handle=@common.perm_guards(
           "service-center:interface:changeStatus", req_auth,
         ),
@@ -445,7 +445,7 @@ fn mount_endpoint_write_routes(
       options=@ciallo.RouteOptions::RouteOptions(
         operation_id="service_center_endpoint_delete",
         summary="Soft-delete a proxy endpoint",
-        bearer_auth=req_auth,
+        security=if req_auth { [@ciallo.bearer_security()] } else { [] },
         before_handle=@common.perm_guards(
           "service-center:interface:delete", req_auth,
         ),

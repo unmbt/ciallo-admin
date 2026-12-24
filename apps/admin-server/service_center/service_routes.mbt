@@ -77,7 +77,7 @@ fn mount_service_crud_routes(
       options=@ciallo.RouteOptions::RouteOptions(
         operation_id="service_center_service_list",
         summary="List proxy service options",
-        bearer_auth=req_auth,
+        security=if req_auth { [@ciallo.bearer_security()] } else { [] },
         before_handle=@common.perm_guards(
           "service-center:service:query", req_auth,
         ),
@@ -179,7 +179,7 @@ fn mount_service_crud_routes(
       options=@ciallo.RouteOptions::RouteOptions(
         operation_id="service_center_service_page",
         summary="Page proxy services",
-        bearer_auth=req_auth,
+        security=if req_auth { [@ciallo.bearer_security()] } else { [] },
         before_handle=@common.perm_guards(
           "service-center:service:query", req_auth,
         ),
@@ -201,7 +201,7 @@ fn mount_service_crud_routes(
       options=@ciallo.RouteOptions::RouteOptions(
         operation_id="service_center_service_get",
         summary="Get proxy service detail",
-        bearer_auth=req_auth,
+        security=if req_auth { [@ciallo.bearer_security()] } else { [] },
         before_handle=@common.perm_guards(
           "service-center:service:query", req_auth,
         ),
@@ -301,7 +301,7 @@ fn mount_service_crud_routes(
       options=@ciallo.RouteOptions::RouteOptions(
         operation_id="service_center_service_create",
         summary="Create a proxy service",
-        bearer_auth=req_auth,
+        security=if req_auth { [@ciallo.bearer_security()] } else { [] },
         before_handle=@common.with_optional_guard(
           @common.perm_guards("service-center:service:create", req_auth),
           sc_ctx.repeat_guard,
@@ -401,7 +401,7 @@ fn mount_service_crud_routes(
       options=@ciallo.RouteOptions::RouteOptions(
         operation_id="service_center_service_update",
         summary="Update a proxy service",
-        bearer_auth=req_auth,
+        security=if req_auth { [@ciallo.bearer_security()] } else { [] },
         before_handle=@common.with_optional_guard(
           @common.perm_guards("service-center:service:update", req_auth),
           sc_ctx.repeat_guard,
@@ -448,7 +448,7 @@ fn mount_service_crud_routes(
       options=@ciallo.RouteOptions::RouteOptions(
         operation_id="service_center_service_change_status",
         summary="Enable or disable a proxy service",
-        bearer_auth=req_auth,
+        security=if req_auth { [@ciallo.bearer_security()] } else { [] },
         before_handle=@common.perm_guards(
           "service-center:service:changeStatus", req_auth,
         ),
@@ -516,7 +516,7 @@ fn mount_service_crud_routes(
       options=@ciallo.RouteOptions::RouteOptions(
         operation_id="service_center_service_delete",
         summary="Soft-delete a proxy service",
-        bearer_auth=req_auth,
+        security=if req_auth { [@ciallo.bearer_security()] } else { [] },
         before_handle=@common.perm_guards(
           "service-center:service:delete", req_auth,
         ),

@@ -14,6 +14,9 @@ pub let default_dev_aead_master_key : String = "ciallo-admin-dev-aead-master-key
 pub let default_dev_admin_password : String = "admin123"
 
 ///|
+pub let default_dev_job_internal_token : String = "ciallo-job-internal-secret"
+
+///|
 /// Runtime configuration for `apps/admin-server`, loaded via `@config.ConfigLoader`
 /// supporting `.env` defaults overridden by process environment variables.
 #derive(Debug, Eq)
@@ -28,7 +31,7 @@ pub(all) struct AdminServerConfig {
   aead_key_id : String
   storage_local_root : String
   job_server_url : String?
-  job_server_token : @config.Secret[String]?
+  job_internal_token : @config.Secret[String]?
   cors_allowed_origins : Array[String]
   cors_allow_localhost_any_port : Bool
   trust_proxy : Bool
@@ -62,7 +65,7 @@ pub fn AdminServerConfig::AdminServerConfig(
   aead_key_id~ : String = "k1",
   storage_local_root~ : String = "./data/uploads",
   job_server_url? : String,
-  job_server_token? : @config.Secret[String],
+  job_internal_token? : @config.Secret[String],
   cors_allowed_origins~ : Array[String] = default_cors_origins(),
   cors_allow_localhost_any_port~ : Bool = true,
   trust_proxy~ : Bool = false,
@@ -116,7 +119,7 @@ pub fn AdminServerConfig::AdminServerConfig(
       storage_local_root.trim().to_owned()
     },
     job_server_url,
-    job_server_token,
+    job_internal_token,
     cors_allowed_origins,
     cors_allow_localhost_any_port,
     trust_proxy,
@@ -149,7 +152,7 @@ pub fn AdminServerConfig::AdminServerConfig(
 ///|
 /// Validates runtime configuration safety constraints.
 /// Fails fast when `worker_id` is outside Snowflake's `0..=1023` range, or when
-/// `APP_ENV=production` still uses default weak secrets, missing `JOB_SERVER_TOKEN`
+/// `APP_ENV=production` still uses default weak secrets, missing/weak `JOB_INTERNAL_TOKEN`
 /// (with `JOB_SERVER_URL` configured), or `cors_allow_localhost_any_port=true`.
 pub fn validate_admin_config(
   config : AdminServerConfig,
@@ -174,13 +177,18 @@ pub fn validate_admin_config(
     }
     match config.job_server_url {
       Some(u) if !u.trim().is_empty() => {
-        let tok_ok = match config.job_server_token {
-          Some(t) => !t.expose().trim().is_empty()
+        let tok_ok = match config.job_internal_token {
+          Some(t) => {
+            let v = t.expose().trim().to_owned()
+            !v.is_empty() &&
+            v != default_dev_job_internal_token &&
+            v.length() >= 16
+          }
           None => false
         }
         if !tok_ok {
           raise @config.ConfigError::DecodeFailed(
-            "production startup rejected: JOB_SERVER_TOKEN is required when JOB_SERVER_URL is set",
+            "production startup rejected: JOB_INTERNAL_TOKEN must be set to a strong non-default value (>= 16 chars) when JOB_SERVER_URL is set",
           )
         }
       }
@@ -208,7 +216,7 @@ priv struct RawAdminConfig {
   aead_key_id : String?
   storage_local_root : String?
   job_server_url : String?
-  job_server_token : @config.Secret[String]?
+  job_internal_token : @config.Secret[String]?
   cors_allowed_origins : Array[String]?
   cors_allow_localhost_any_port : Bool?
   trust_proxy : Bool?
@@ -253,7 +261,7 @@ pub fn load_admin_config(
     Some(arr) if !arr.is_empty() => arr
     _ => default_cors_origins()
   }
-  let job_server_token = match raw.job_server_token {
+  let job_internal_token = match raw.job_internal_token {
     Some(s) =>
       trim_opt_non_empty(Some(s.expose())).map(v => @config.Secret::Secret(v))
     None => None
@@ -269,7 +277,7 @@ pub fn load_admin_config(
     aead_key_id?=trim_opt_non_empty(raw.aead_key_id),
     storage_local_root?=trim_opt_non_empty(raw.storage_local_root),
     job_server_url?=trim_opt_non_empty(raw.job_server_url),
-    job_server_token?,
+    job_internal_token?,
     cors_allowed_origins~,
     cors_allow_localhost_any_port?=raw.cors_allow_localhost_any_port,
     trust_proxy?=raw.trust_proxy,
@@ -318,6 +326,8 @@ pub async fn init_admin_database(
 ///|
 priv struct StorageSyncLifecycle {
   storage : @file.StorageService
+  mut degraded : Bool
+  mut last_error : String?
 }
 
 ///|
@@ -328,16 +338,46 @@ impl @runtime.Lifecycle for StorageSyncLifecycle with fn lifecycle_name(_self) -
 ///|
 impl @runtime.Lifecycle for StorageSyncLifecycle with fn on_start(self) -> Unit {
   self.storage.sync_from_db() catch {
-    err =>
+    err => {
+      let msg = (err : Error).to_string()
+      self.degraded = true
+      self.last_error = Some(msg)
       println(
-        "[ERROR] admin-server: failed to sync storage instances from DB on start: \{(err : Error).to_string()}",
+        "[ERROR] admin-server: failed to sync storage instances from DB on start (marking degraded): \{msg}",
       )
+    }
   }
 }
 
 ///|
 impl @runtime.Lifecycle for StorageSyncLifecycle with fn on_stop(_self) -> Unit {
   ()
+}
+
+///|
+impl @runtime.HealthCheck for StorageSyncLifecycle with fn check_name(_self) -> String {
+  "storage-sync"
+}
+
+///|
+impl @runtime.HealthCheck for StorageSyncLifecycle with fn check(self) -> @runtime.HealthStatus {
+  if self.degraded {
+    @runtime.HealthStatus::{
+      name: "storage-sync",
+      ok: false,
+      detail: Some(
+        self.last_error.unwrap_or("storage sync from DB failed on startup"),
+      ),
+      elapsed_micros: 0L,
+    }
+  } else {
+    @runtime.HealthStatus::{
+      name: "storage-sync",
+      ok: true,
+      detail: None,
+      elapsed_micros: 0L,
+    }
+  }
 }
 
 ///|
@@ -434,9 +474,11 @@ pub fn build_admin_app(
     db~,
     sessions~,
     ids~,
+    kv=effective_kv,
     clock~,
     safe_ttl_secs=config.safe_auth_ttl_secs,
     session_ttl_secs=config.session_ttl_secs,
+    application_name=config.application_name,
     repeat_guard~,
   )
   let file_ctx = @file.FileContext::FileContext(db~, ids~, clock~, storage~)
@@ -456,7 +498,7 @@ pub fn build_admin_app(
     clock~,
     http_client?,
     job_server_url?=config.job_server_url,
-    internal_token?=config.job_server_token.map(s => s.expose()),
+    internal_token?=config.job_internal_token.map(s => s.expose()),
     require_auth=true,
     repeat_guard~,
   )
@@ -542,12 +584,14 @@ pub fn build_admin_app(
       }
     None => ()
   }
+  let storage_sync = StorageSyncLifecycle::{
+    storage,
+    degraded: false,
+    last_error: None,
+  }
+  ignore(app.register_health_check(storage_sync as &@runtime.HealthCheck))
   ignore(@actuator.mount_actuator(app))
-  ignore(
-    app.register_lifecycle(
-      StorageSyncLifecycle::{ storage, } as &@runtime.Lifecycle,
-    ),
-  )
+  ignore(app.register_lifecycle(storage_sync as &@runtime.Lifecycle))
   if manage_resource_lifecycles {
     match stores {
       Some(s) => ignore(app.register_lifecycle(s.lifecycle()))

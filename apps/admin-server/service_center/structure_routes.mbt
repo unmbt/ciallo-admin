@@ -53,7 +53,7 @@ fn mount_structure_crud_routes(
       options=@ciallo.RouteOptions::RouteOptions(
         operation_id="service_center_structure_list",
         summary="List proxy response structure options",
-        bearer_auth=req_auth,
+        security=if req_auth { [@ciallo.bearer_security()] } else { [] },
         before_handle=@common.perm_guards(
           "service-center:structure:query", req_auth,
         ),
@@ -109,7 +109,7 @@ fn mount_structure_crud_routes(
       options=@ciallo.RouteOptions::RouteOptions(
         operation_id="service_center_structure_page",
         summary="Page proxy response structures",
-        bearer_auth=req_auth,
+        security=if req_auth { [@ciallo.bearer_security()] } else { [] },
         before_handle=@common.perm_guards(
           "service-center:structure:query", req_auth,
         ),
@@ -131,7 +131,7 @@ fn mount_structure_crud_routes(
       options=@ciallo.RouteOptions::RouteOptions(
         operation_id="service_center_structure_get",
         summary="Get proxy response structure detail",
-        bearer_auth=req_auth,
+        security=if req_auth { [@ciallo.bearer_security()] } else { [] },
         before_handle=@common.perm_guards(
           "service-center:structure:query", req_auth,
         ),
@@ -206,7 +206,7 @@ fn mount_structure_crud_routes(
       options=@ciallo.RouteOptions::RouteOptions(
         operation_id="service_center_structure_create",
         summary="Create a proxy response structure",
-        bearer_auth=req_auth,
+        security=if req_auth { [@ciallo.bearer_security()] } else { [] },
         before_handle=@common.with_optional_guard(
           @common.perm_guards("service-center:structure:create", req_auth),
           sc_ctx.repeat_guard,
@@ -297,7 +297,7 @@ fn mount_structure_crud_routes(
       options=@ciallo.RouteOptions::RouteOptions(
         operation_id="service_center_structure_update",
         summary="Update a proxy response structure",
-        bearer_auth=req_auth,
+        security=if req_auth { [@ciallo.bearer_security()] } else { [] },
         before_handle=@common.with_optional_guard(
           @common.perm_guards("service-center:structure:update", req_auth),
           sc_ctx.repeat_guard,
@@ -344,7 +344,7 @@ fn mount_structure_crud_routes(
       options=@ciallo.RouteOptions::RouteOptions(
         operation_id="service_center_structure_change_status",
         summary="Enable or disable a proxy response structure",
-        bearer_auth=req_auth,
+        security=if req_auth { [@ciallo.bearer_security()] } else { [] },
         before_handle=@common.perm_guards(
           "service-center:structure:changeStatus", req_auth,
         ),
@@ -405,7 +405,7 @@ fn mount_structure_crud_routes(
       options=@ciallo.RouteOptions::RouteOptions(
         operation_id="service_center_structure_delete",
         summary="Soft-delete a proxy response structure",
-        bearer_auth=req_auth,
+        security=if req_auth { [@ciallo.bearer_security()] } else { [] },
         before_handle=@common.perm_guards(
           "service-center:structure:delete", req_auth,
         ),

@@ -15,8 +15,21 @@ pub fn mount_auth_routes(
         let started_ms = auth_ctx.clock.now_ms()
         let uname = req.user_name.trim().to_owned()
         let ip = ctx.client_ip()
+        let ip_key = ip.unwrap_or("unknown")
         let ua = ctx.header("user-agent")
         let tid = ctx.trace_id()
+        enforce_auth_rate_limit(
+          auth_ctx,
+          key_prefix="ciallo-admin:rl:login:ip:",
+          key=ip_key,
+          limit=auth_ctx.login_ip_limit,
+        )
+        enforce_auth_rate_limit(
+          auth_ctx,
+          key_prefix="ciallo-admin:rl:login:user:",
+          key=uname.to_lower(),
+          limit=auth_ctx.login_user_limit,
+        )
         let rows : Array[@orm_schema.SqlRow] = auth_ctx.db.find_all(
           @orm_ast.SelectAst::SelectAst(
             from_table="sys_user",
@@ -26,6 +39,7 @@ pub fn mount_auth_routes(
           ),
         )
         if rows.is_empty() {
+          ignore(verify_password(req.password, dummy_password_hash))
           record_login_log(
             auth_ctx,
             attempted_username=uname,
@@ -47,27 +61,7 @@ pub fn mount_auth_routes(
         let stored_hash : String = rows[0].decode_by_name("password_hash")
         let nick : String = rows[0].decode_by_name("nick_name")
         let status : Int32 = rows[0].decode_by_name("status")
-        if status != 1 {
-          record_login_log(
-            auth_ctx,
-            operator_id=uid,
-            operator_name=uname,
-            operator_nickname=nick,
-            attempted_username=uname,
-            login_method="PASSWORD",
-            status="FAILURE",
-            failure_reason="ACCOUNT_DISABLED",
-            error_code="ACCOUNT_DISABLED",
-            duration_ms=auth_ctx.clock.now_ms() - started_ms,
-            client_ip?=ip,
-            user_agent?=ua,
-            trace_id=tid,
-          )
-          raise @common.err_forbidden(
-            "account is disabled",
-            code="ACCOUNT_DISABLED",
-          )
-        }
+        // Verify password BEFORE checking account status to prevent disabled-account enumeration
         if !verify_password(req.password, stored_hash) {
           record_login_log(
             auth_ctx,
@@ -87,6 +81,27 @@ pub fn mount_auth_routes(
           raise @common.err_unauthorized(
             "invalid username or password",
             code="INVALID_CREDENTIALS",
+          )
+        }
+        if status != 1 {
+          record_login_log(
+            auth_ctx,
+            operator_id=uid,
+            operator_name=uname,
+            operator_nickname=nick,
+            attempted_username=uname,
+            login_method="PASSWORD",
+            status="FAILURE",
+            failure_reason="ACCOUNT_DISABLED",
+            error_code="ACCOUNT_DISABLED",
+            duration_ms=auth_ctx.clock.now_ms() - started_ms,
+            client_ip?=ip,
+            user_agent?=ua,
+            trace_id=tid,
+          )
+          raise @common.err_forbidden(
+            "account is disabled",
+            code="ACCOUNT_DISABLED",
           )
         }
         // Update last_login metadata via `without_audit()` so AuditHook does not overwrite `updated_at`/`updated_by`
@@ -156,13 +171,13 @@ pub fn mount_auth_routes(
   // Protected auth endpoints share a single authenticated guard_group
   ignore(
     api.guard_group(
-      bearer_auth=true,
+      security=[@ciallo.bearer_security()],
       before_handle=[@security.require_authenticated()],
       tags=["auth"],
       api => {
         // POST /auth/logout
         ignore(
-          api.post_no_content_unit(
+          api.post_no_content(
             "/auth/logout",
             ctx => {
               let sess = current_session(ctx)
@@ -191,11 +206,23 @@ pub fn mount_auth_routes(
 
         // POST /auth/open-safe
         ignore(
-          api.post_no_content(
+          api.post_no_content_typed(
             "/auth/open-safe",
             (ctx, req : OpenSafeReq) => {
               let sess = current_session(ctx)
               let uid = current_user_id(ctx)
+              enforce_auth_rate_limit(
+                auth_ctx,
+                key_prefix="ciallo-admin:rl:safe:user:",
+                key=uid.to_string(),
+                limit=auth_ctx.safe_auth_limit,
+              )
+              enforce_auth_rate_limit(
+                auth_ctx,
+                key_prefix="ciallo-admin:rl:safe:ip:",
+                key=ctx.client_ip().unwrap_or("unknown"),
+                limit=auth_ctx.login_ip_limit,
+              )
               let rows : Array[@orm_schema.SqlRow] = auth_ctx.db.find_all(
                 @orm_ast.SelectAst::SelectAst(
                   from_table="sys_user",

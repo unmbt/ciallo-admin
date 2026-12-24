@@ -14,7 +14,11 @@ pub fn mount_service_center_routes(
   }
   ignore(
     api.guard_group(
-      bearer_auth=sc_ctx.require_auth,
+      security=if sc_ctx.require_auth {
+        [@ciallo.bearer_security()]
+      } else {
+        []
+      },
       before_handle=guards,
       tags=["service-center"],
       g => {

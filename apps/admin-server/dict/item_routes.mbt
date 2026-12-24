@@ -22,7 +22,7 @@ fn mount_dict_item_read_routes(
         operation_id="system_dict_item_list",
         summary="List all dictionary items under a dictionary type",
         tags=["system-dict-item"],
-        bearer_auth=require_auth,
+        security=if require_auth { [@ciallo.bearer_security()] } else { [] },
         before_handle=@common.perm_guards(
           "system:dict-item:query", require_auth,
         ),
@@ -56,7 +56,7 @@ fn mount_dict_item_read_routes(
         operation_id="system_dict_item_page",
         summary="Page dictionary items under a dictionary type",
         tags=["system-dict-item"],
-        bearer_auth=require_auth,
+        security=if require_auth { [@ciallo.bearer_security()] } else { [] },
         before_handle=@common.perm_guards(
           "system:dict-item:query", require_auth,
         ),
@@ -84,7 +84,7 @@ fn mount_dict_item_read_routes(
         operation_id="system_dict_item_ancestors",
         summary="Get ordered ancestor chain for a dictionary item",
         tags=["system-dict-item"],
-        bearer_auth=require_auth,
+        security=if require_auth { [@ciallo.bearer_security()] } else { [] },
         before_handle=@common.perm_guards(
           "system:dict-item:query", require_auth,
         ),
@@ -115,7 +115,7 @@ fn mount_dict_item_read_routes(
         operation_id="system_dict_item_get",
         summary="Get dictionary item detail by ID",
         tags=["system-dict-item"],
-        bearer_auth=require_auth,
+        security=if require_auth { [@ciallo.bearer_security()] } else { [] },
         before_handle=@common.perm_guards(
           "system:dict-item:query", require_auth,
         ),
@@ -208,7 +208,7 @@ fn mount_dict_item_delete_route(
         operation_id="system_dict_item_delete",
         summary="Soft-delete an unreferenced dictionary item",
         tags=["system-dict-item"],
-        bearer_auth=require_auth,
+        security=if require_auth { [@ciallo.bearer_security()] } else { [] },
         before_handle=@common.perm_guards(
           "system:dict-item:delete", require_auth,
         ),

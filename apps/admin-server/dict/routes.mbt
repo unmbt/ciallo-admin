@@ -25,16 +25,20 @@ pub fn mount_dict_routes(
     []
   }
   ignore(
-    api.guard_group(bearer_auth=require_auth, before_handle=guards, api => {
-      mount_dict_type_routes(
-        api, db, id_factory, clock, require_auth, repeat_guard,
-      )
-      mount_dict_item_read_routes(api, db, require_auth)
-      mount_dict_item_write_routes(
-        api, db, id_factory, clock, require_auth, repeat_guard,
-      )
-      mount_dict_item_delete_route(api, db, clock, require_auth)
-      mount_dict_lookup_routes(api, db, require_auth)
-    }),
+    api.guard_group(
+      security=if require_auth { [@ciallo.bearer_security()] } else { [] },
+      before_handle=guards,
+      api => {
+        mount_dict_type_routes(
+          api, db, id_factory, clock, require_auth, repeat_guard,
+        )
+        mount_dict_item_read_routes(api, db, require_auth)
+        mount_dict_item_write_routes(
+          api, db, id_factory, clock, require_auth, repeat_guard,
+        )
+        mount_dict_item_delete_route(api, db, clock, require_auth)
+        mount_dict_lookup_routes(api, db, require_auth)
+      },
+    ),
   )
 }

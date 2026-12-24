@@ -1,6 +1,7 @@
 import {
   "moonbitlang/core/json",
   "unmbt/webstd/http",
+  "unmbt/webstd/url",
   "unmbt/ciallo",
   "unmbt/ciallo/runtime",
   "unmbt/ciallo/schema",

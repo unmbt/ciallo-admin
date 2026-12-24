@@ -270,3 +270,84 @@ async test "CA-12: login updates last_login_at via without_audit() without overw
   assert_eq(last_login_at, Some(login_ts))
   assert_eq(updated_after, updated_before)
 }
+
+///|
+async test "login does not enumerate disabled accounts and enforces rate limit" {
+  let handle = @common.open_database(":memory:")
+  defer (@async.protect_from_cancel(() => handle.close()) catch { _ => () })
+  ignore(@common.migrate_and_seed(handle, now_ms=10_000L))
+  let clock = @runtime.FixedClock::FixedClock(start_micros=20_000_000L)
+  let kv = @runtime.MemoryKv::MemoryKv(clock~)
+  let sessions = @security.TokenSessionManager::TokenSessionManager(kv~, clock~)
+  let ids = @common.IdFactory::IdFactory(worker_id=1, now_ms=() => {
+    @runtime.Clock::now_ms(clock)
+  })
+  // Disable admin account
+  ignore(
+    @orm_query.raw_exec(
+      handle.db,
+      "UPDATE sys_user SET status = 0 WHERE user_name = 'admin'",
+    ),
+  )
+  let auth_ctx = @auth.AuthContext::AuthContext(
+    db=handle.db,
+    sessions~,
+    ids~,
+    kv~,
+    clock~,
+    login_ip_limit=100,
+    login_user_limit=3,
+  )
+  let app = @ciallo.App::App(clock~)
+    .on_error(@orm_plugin.data_error_mapper)
+    .use_bundle(@auth.build_token_session_bundle(db=handle.db, sessions~))
+  let api = @ciallo.App::App(clock~)
+  @auth.mount_auth_routes(api, auth_ctx)
+  let client = @testing.TestClient::TestClient(app.mount("/api/v1", api))
+
+  // 1. Disabled account with WRONG password returns 401 (no account enumeration)
+  let bad_pw = client.post_json(
+    "/api/v1/auth/login",
+    Json::object(
+      Map([
+        ("userName", Json::string("admin")),
+        ("password", Json::string("wrong-pass")),
+      ]),
+    ),
+  )
+  assert_eq(bad_pw.status, 401)
+
+  // 2. Disabled account with CORRECT password returns 403 ACCOUNT_DISABLED
+  let ok_pw = client.post_json(
+    "/api/v1/auth/login",
+    Json::object(
+      Map([
+        ("userName", Json::string("admin")),
+        ("password", Json::string("admin123")),
+      ]),
+    ),
+  )
+  assert_eq(ok_pw.status, 403)
+
+  // 3. Exceeding login_user_limit=3 triggers 429 TOO_MANY_REQUESTS
+  let third = client.post_json(
+    "/api/v1/auth/login",
+    Json::object(
+      Map([
+        ("userName", Json::string("admin")),
+        ("password", Json::string("wrong-pass")),
+      ]),
+    ),
+  )
+  assert_eq(third.status, 401)
+  let fourth = client.post_json(
+    "/api/v1/auth/login",
+    Json::object(
+      Map([
+        ("userName", Json::string("admin")),
+        ("password", Json::string("wrong-pass")),
+      ]),
+    ),
+  )
+  assert_eq(fourth.status, 429)
+}

@@ -19,7 +19,7 @@ impl @schema.Schema for RawAdminConfig with fn schema_node(_proxy) -> @schema.Sc
       @schema.field_of("aead_key_id", (None : String?), required=false),
       @schema.field_of("storage_local_root", (None : String?), required=false),
       @schema.field_of("job_server_url", (None : String?), required=false),
-      @schema.field_of("job_server_token", (None : @config.Secret[String]?), required=false),
+      @schema.field_of("job_internal_token", (None : @config.Secret[String]?), required=false),
       @schema.field_of("cors_allowed_origins", (None : Array[String]?), required=false),
       @schema.field_of("cors_allow_localhost_any_port", (None : Bool?), required=false),
       @schema.field_of("trust_proxy", (None : Bool?), required=false),

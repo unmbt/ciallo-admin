@@ -9,7 +9,7 @@ pub fn mount_rbac_routes(
 ) -> Unit raise @ciallo.AppBuildError {
   ignore(
     api.guard_group(
-      bearer_auth=true,
+      security=[@ciallo.bearer_security()],
       before_handle=[@security.require_authenticated()],
       g => {
         ignore(
